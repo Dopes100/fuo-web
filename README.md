@@ -43,4 +43,5 @@ Full instructions, including running without Docker, tests and the mobile app: *
 | Tips and waiting fees | `apps/api/src/lib/money.ts` | 100% to driver |
 | Card fees | ledger account `gateway_fees` | paid by FUO |
 | Prices per class | table `ride_classes` and `price_rules` | from the prototype |
+| FUO Getaway prices | `apps/api/src/modules/getaway/pricing.ts`; override with the `getaway_rules` platform setting | R7/km, R700 per driver day, R700 per accommodation night; book 5+ days ahead; max 700 km and 10 h a day |
 | Driver matching: nearest first, widening circles | `.env`: `DISPATCH_RINGS_M`, `OFFER_TIMEOUT_S`, `SEARCH_TIMEOUT_S`, `DISPATCH_RADIUS_M` | 1.5 → 3 → 5 → 8 → 12 km; 15 s per driver; 180 s in total |

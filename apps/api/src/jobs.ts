@@ -7,6 +7,7 @@ import { many } from './db/pool.js';
 import { getSetting } from './lib/settings.js';
 import { notify } from './lib/notify.js';
 import { expireSplits } from './modules/payments/splits.js';
+import { getawayTick } from './modules/getaway/service.js';
 
 const LOCK = 727_001;
 
@@ -16,7 +17,7 @@ export async function backgroundTick(ctx: Ctx) {
     const got = (await c.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK])).rows[0].ok;
     if (!got) return { skipped: true };
     try {
-      return { flights: await refreshFlights(ctx), splits: await expireSplits(ctx), retention: await applyRetention(ctx) };
+      return { flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), retention: await applyRetention(ctx) };
     } finally {
       await c.query('SELECT pg_advisory_unlock($1)', [LOCK]);
     }

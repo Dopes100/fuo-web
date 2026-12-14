@@ -27,6 +27,7 @@ import { supportRoutes } from './modules/support/routes.js';
 import { identityRoutes } from './modules/identity/routes.js';
 import { tripExtraRoutes } from './modules/trips/extrasRoutes.js';
 import { paymentRoutes } from './modules/payments/routes.js';
+import { getawayRoutes } from './modules/getaway/routes.js';
 import { metricsText } from './lib/metrics.js';
 
 export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {}): Promise<FastifyInstance> {
@@ -68,6 +69,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
   identityRoutes(app, ctx);
   tripExtraRoutes(app, ctx);
   paymentRoutes(app, ctx);
+  getawayRoutes(app, ctx);
 
   // Prometheus metrics. Off unless METRICS_TOKEN is set; scrape with "Authorization: Bearer <token>".
   app.get('/metrics', async (req, reply) => {

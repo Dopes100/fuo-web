@@ -232,6 +232,38 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 |---|---|---|
 | `GET` | `/v1/places/search` | Search places by name (typo-tolerant) |
 | `POST` | `/v1/places/match` | Voice booking: turn what the rider said into places and a ride class |
+## FUO Getaway
+
+Holiday travel with a private driver. Shuttle categories only. All money in cents. The booking is confirmed only when it is fully paid and a driver has accepted.
+
+| Method and path | Who | What it does |
+|---|---|---|
+| `GET /v1/getaway/catalogue` | anyone | Vehicle categories, arrangements A–D and the price rules |
+| `POST /v1/getaway/quote` | rider | Distances, nights, vehicles that fit, all four arrangements priced. Refuses departures less than 5 days away |
+| `POST /v1/getaway/bookings` | rider | Book; offers it to eligible drivers |
+| `GET /v1/getaway/bookings` | rider | My holidays |
+| `GET /v1/getaway/bookings/:id` | organiser, contributor, driver | My Getaway dashboard |
+| `PUT /v1/getaway/bookings/:id/split` | organiser | Full, equal, custom (amounts or percentages) or by passengers. Locked once anyone has paid |
+| `POST /v1/getaway/bookings/:id/split/adjust` | organiser | Move amounts between unpaid shares; the total stays the same |
+| `POST /v1/getaway/bookings/:id/contributors/:cid/replace` | organiser | Replace someone who has not paid |
+| `POST /v1/getaway/bookings/:id/contributors/:cid/invite` | organiser | SMS, WhatsApp link, email, app, secure link, QR |
+| `GET`, `POST /v1/getaway/pay/:token` | anyone with the link | See and pay one share without the app (rate-limited) |
+| `POST /v1/getaway/bookings/:id/pay` | contributor | Pay my share with a saved card or wallet |
+| `POST /v1/getaway/bookings/:id/cover` | organiser | Pay everything still outstanding |
+| `POST /v1/getaway/bookings/:id/cancel` | organiser | Cancel with refunds by the published scale |
+| `POST /v1/getaway/bookings/:id/changes` | organiser | Price an extra stop, extension, new collection time or extra service |
+| `POST /v1/getaway/bookings/:id/changes/:cid/approve` | organiser | Approve the cost; the driver must then accept |
+| `POST /v1/getaway/bookings/:id/expenses` | organiser | Extra expense paid by me or as a new group request |
+| `POST /v1/getaway/bookings/:id/rate` | organiser | Rate the driver |
+| `GET /v1/driver/getaway/offers` | driver | Offers with the full itinerary, earnings, commission and payout |
+| `POST /v1/driver/getaway/offers/:id/accept`, `/decline` | driver | Whole booking only. Accepting reserves the dates (`409 driver_busy` on overlap) |
+| `POST /v1/driver/getaway/bookings/:id/withdraw` | driver | Emergency: hand over to a replacement driver |
+| `POST /v1/driver/getaway/bookings/:id/start`, `/complete` | driver | Start releases the allowance if not yet paid; complete pays the driver |
+| `POST /v1/driver/getaway/changes/:id/:decision` | driver | Accept or decline a change the customer approved |
+| `GET /v1/admin/getaway/bookings` | admin, support | All holidays, filter by status |
+| `POST /v1/admin/getaway/bookings/:id/replace-driver` | admin, support | Replace the driver |
+| `PUT /v1/admin/vehicles/:id/getaway` | admin | Approve a vehicle for a Getaway category after inspection |
+
 ## Also available
 
 | Path | What it is |

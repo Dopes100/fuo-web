@@ -15,10 +15,10 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **140 / 140 pass** against PostgreSQL 16 + PostGIS and Redis 7 (4 test files: unit, integration, coverage of every older endpoint, and the new features) |
-| Every API endpoint has a test | Yes. The 135 endpoints in [API.md](API.md) are each called at least once by the tests. |
+| Automated tests (`npm test`) | **172 / 172 pass** against PostgreSQL 16 + PostGIS and Redis 7 (5 test files: unit, integration, coverage of every older endpoint, the new features, and FUO Getaway with 32 tests) |
+| Every API endpoint has a test | Yes. The 163 endpoints in [API.md](API.md) (135 before, plus 28 for FUO Getaway) are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
-| Database | All 10 migrations apply to an empty database. Demo data loads, and loads again safely. |
+| Database | All 11 migrations apply to an empty database. Demo data loads, and loads again safely. |
 | API type-check and build | Clean |
 | Docker | **Verified.** The API image builds; in the container the migrations and demo data ran, `/health` was green, and a smoke test passed (sign-in, file upload, place search, voice match, 12 prices, `/docs`). This found and fixed one real bug (the container crashed looking for a development-only log formatter). Note: where this was made, the build needed the sandbox's proxy certificate added; on a normal machine `docker compose up --build` needs nothing extra. |
 | Load test | `apps/api/scripts/load-test.mjs`, one 4-core machine, 15 s per endpoint, **0 errors**: `/health` 8,377 req/s (p99 12 ms); place search 2,249 req/s (p99 35 ms); one price 1,505 req/s (p99 50 ms); all 12 prices at once 177 req/s (p99 161 ms). This is a single-machine check, not a production capacity test. |
@@ -72,6 +72,30 @@ Labels used here:
 | Configuration | ✅ | Fixed in this round: `npm run dev` now reads `.env` (before, only Docker did), and `OTP_DEV_ECHO=false` in `.env` was read as "on" |
 | `/metrics` for monitoring (Prometheus, needs a token) and `/health` | ✅ | |
 | Road distance for prices | 🟡 | `straight` (as the crow flies × 1.3). OSRM and Google adapters ⚪ |
+
+## FUO Getaway (holiday travel with a private driver)
+
+Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service, routes), migration `db/migrations/011_getaway.sql`, tests `apps/api/test/getaway.test.ts`.
+
+| Area | Status | Notes |
+|---|---|---|
+| Shuttle categories only: 4×4 double cab bakkie, SUV/4×4, Executive Shuttle, VIP V-Class. Vehicles filtered by passengers (excluding the driver) and bags | ✅ | Staff approve each vehicle for a category after inspection (`PUT /v1/admin/vehicles/:id/getaway`). Economy cars, motorbikes, parcel and truck classes can never be offered |
+| Plan: pickup, destination, stopovers, departure and return, adults, children, bags, special luggage, child seats, instructions; distance, days and nights worked out | ✅ | Booking at least **5 days** before departure is enforced by the server |
+| Pricing: R7/km, R700 per driver day, R700 per accommodation night; four arrangements (A dedicated chauffeur, B stay park & return with a disclosed standby fee, C drop off & collect with empty km, D one-way with repositioning); compare side by side | ✅ | Tolls, parking, standby fee, local km per day and child seats are **placeholders** for FUO to confirm (`getaway_rules` setting). Prices include VAT |
+| Driver accommodation: included (R700/night, allowance paid to the driver 24 h before departure) or customer-provided room (bed, bathroom, privacy) | ✅ | If the driver is replaced before departure, the allowance is taken back and goes to the new driver (bug found and fixed by the tests) |
+| Split fare: full, equal, custom (amounts or percentages), by family/group; invites by SMS, WhatsApp link, email, app, secure link and QR; pay without the app; organiser dashboard; daily reminders; cover the balance; replace contributors; adjust unpaid shares; split locked once anyone has paid | 🟡 | Card payments and SMS run on the test-mode providers. WhatsApp returns a wa.me link (no WhatsApp Business account yet). Email is queued as a notification row; no email provider is connected 🔴 |
+| Confirmed only when **fully paid and a driver has accepted** | ✅ | |
+| Driver offer with the full itinerary, earnings, 18% commission and payout; accept or decline the whole booking; dates reserved | ✅ | The database itself refuses overlapping reservations for a driver (PostgreSQL exclusion constraint) |
+| Emergency replacement driver (driver withdraws or staff replace) | ✅ | |
+| My Getaway: itinerary, countdown, driver and vehicle, schedule, arrangement, accommodation, price, split status, expenses, changes, cancellation | ✅ | API only. **Live tracking during the holiday reuses the normal trip tracking and is not wired to Getaway yet** 🔴 |
+| Changes (extra stop, extend, collection time, extra service): customer approves the cost, then the driver must accept | ✅ | |
+| Extra expenses paid by one person or as a new group request | ✅ | |
+| Cancellation and refund scale | ✅ | The scale (100% / 75% / 50% / 0%) is a **placeholder** for FUO's lawyers to confirm |
+| Rest rules: max 700 km and 10 working hours a day, breaks, no 24-hour service | ✅ | Enforced in pricing and booking; driving-hour logging on the road is not built 🔴 |
+| Mobile app screens for Getaway | 🔴 | Built in the clickable prototype only. The Expo app does not have the Getaway screens yet |
+| Staff console page for Getaway | 🔴 | API endpoints exist (`GET /v1/admin/getaway/bookings`, replace driver); no console page yet |
+| 3D vehicle: white double cab bakkie with canopy | ✅ | `assets/vehicles/getaway-bakkie-canopy/` (glTF model, renders, source). A procedural model: clean but simpler than the photo-real renders of the other classes. A 3D artist should refine it before app-store screenshots |
+| Destination photography | 🔴 | The prototype uses drawn illustrations. Licensed photos are needed |
 
 ## Mobile app (`apps/mobile`)
 

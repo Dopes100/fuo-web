@@ -75,6 +75,9 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
         dmc ? `DEMO-INS-${dr.key.toUpperCase()}` : null, dmc && dr.key === 'd26']);
       await c.query(`INSERT INTO vehicles (driver_id, ride_class, make_model, colour, plate, seats) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (plate) DO NOTHING`,
         [id, dr.rideClass, dr.vehicle, dr.colour, dr.plate, dr.seats]);
+      // FUO Getaway: inspected shuttle-type vehicles (demo). Quantum → Executive Shuttle, V-Class → VIP, large SUVs → SUV / 4×4.
+      const ga = /Quantum|Sprinter/.test(dr.vehicle) ? 'exec_shuttle' : /V-Class/.test(dr.vehicle) ? 'vip_vclass' : /Fortuner|Everest|Land Cruiser/.test(dr.vehicle) ? 'suv_4x4' : null;
+      if (ga && approved) await c.query('UPDATE vehicles SET getaway_category = $2 WHERE plate = $1 AND getaway_category IS NULL', [dr.plate, ga]);
       if (!(await one(c, 'SELECT 1 FROM driver_documents WHERE driver_id = $1', [id]))) {
         const map: Record<string, string> = { licence: 'licence', pdp: 'pdp', vehicle: 'vehicle_registration', bank: 'bank_confirmation' };
         for (const [k, st] of Object.entries(dr.docs as Record<string, string>))

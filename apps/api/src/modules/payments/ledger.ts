@@ -12,6 +12,7 @@
  *   platform_revenue        revenue    FUO's commission (the 18%)
  *   gateway_fees            expense    card fees, paid by FUO, never by the driver
  *   promotions              expense    vouchers / wallet credits given by FUO
+ *   getaway_held:B          liability  FUO Getaway payments for booking B, held until the holiday is delivered
  */
 import type { Q } from '../../db/pool.js';
 import { splitFare, assertCents } from '../../lib/money.js';
@@ -31,11 +32,12 @@ export async function account(q: Q, code: string): Promise<string> {
   else {
     const [prefix, id] = code.split(':');
     if (!id) throw new Error(`Unknown ledger account ${code}`);
-    owner = prefix === 'corporate_receivable' || prefix === 'split_receivable' ? null : id;
+    owner = prefix === 'corporate_receivable' || prefix === 'split_receivable' || prefix === 'getaway_held' ? null : id;
     if (prefix === 'rider_wallet') { kind = 'liability'; name = 'Rider wallet'; }
     else if (prefix === 'driver_payable') { kind = 'liability'; name = 'Driver earnings payable'; }
     else if (prefix === 'corporate_receivable') { kind = 'asset'; name = 'Corporate receivable'; }
     else if (prefix === 'split_receivable') { kind = 'asset'; name = 'Split fare shares still owed'; }
+    else if (prefix === 'getaway_held') { kind = 'liability'; name = 'Getaway payments held until the holiday is delivered'; }
     else throw new Error(`Unknown ledger account ${code}`);
   }
   const r = await q.query(

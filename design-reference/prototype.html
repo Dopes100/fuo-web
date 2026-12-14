@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FUO</title>
-<meta name="claude:search" content="FUO is an interactive prototype of a safety-first ride-hailing platform with five connected modules: passenger app, night-mode driver app, security company control room, admin dashboard and corporate portal. Request a ride, verify the driver by PIN or QR, watch cars drive a stylised city map with AI route-deviation and unusual-stop detection, press SOS and dispatch a patrol, approve drivers and moderate safety reports. Polished phone mock-ups beside deep teal dashboards, similar to Uber or Bolt with built-in armed-response dispatch.">
+<meta name="claude:search" content="FUO is an interactive prototype of a safety-first ride-hailing platform with five connected modules: passenger app, night-mode driver app, security company control room, admin dashboard and corporate portal. Request a ride, verify the driver by PIN or QR, watch cars drive a stylised city map with AI route-deviation and unusual-stop detection, drag the booking panel down to see the full map, pan and zoom it, drop a pin to set any pickup or destination, watch the driver search widen in circles from 1.5 to 12 km, press SOS and dispatch a patrol, approve drivers and moderate safety reports. Polished phone mock-ups beside deep teal dashboards, similar to Uber or Bolt with built-in armed-response dispatch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -62,6 +62,31 @@ main{max-width:1320px;margin:0 auto;padding:28px max(3vw,16px) 56px}
 .night .bnav button[aria-current=true] svg{color:var(--acc)}
 .mapbox{margin:0 -16px;position:relative;overflow:hidden;background:var(--st);flex:none}
 .mapbox.tall{aspect-ratio:1/1.02}.mapbox.short{aspect-ratio:1/.66}.mapbox.mid{aspect-ratio:1/.86}
+.scr.fm{position:relative;overflow:hidden;padding:0}
+.scr.fm>.mapbox{position:absolute;inset:0;margin:0;aspect-ratio:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.scr.fm>.mapbox:active{cursor:grabbing}
+.scr.fm>.sheet{position:absolute;left:0;right:0;bottom:0;margin:0;height:var(--shh,55%);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;transition:height .28s cubic-bezier(.2,.8,.2,1);padding-top:0;padding-bottom:18px}
+.scr.fm>.sheet::-webkit-scrollbar{display:none}
+.scr.fm>.sheet.drag{transition:none}
+.scr.fm .grab{position:sticky;top:0;z-index:3;display:block;width:calc(100% + 32px);height:28px;margin:0 -16px 4px;padding:0;border:0;background:var(--pan);border-radius:26px 26px 0 0;cursor:ns-resize;touch-action:none}
+.scr.fm .grab::before{content:"";position:absolute;left:50%;top:10px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--line)}
+.scr.fm .grab:focus-visible{outline:2px solid var(--brand2);outline-offset:-4px}
+.mrc{position:absolute;right:14px;bottom:calc(var(--shh,55%) + 12px);z-index:4;transition:bottom .28s}
+.msos{position:absolute;left:14px;bottom:calc(var(--shh,55%) + 12px);z-index:4;display:flex;align-items:center;gap:6px;height:44px;padding:0 18px 0 14px;border:0;border-radius:99px;background:var(--sos);color:#fff;font-weight:800;font-size:15px;box-shadow:0 8px 20px -8px #000a;transition:bottom .28s}.msos svg{width:20px;height:20px}
+.pinc{position:absolute;left:50%;top:31%;width:40px;height:52px;transform:translate(-50%,-100%);z-index:4;pointer-events:none;filter:drop-shadow(0 6px 6px #0005)}
+.pinc+i{position:absolute;left:50%;top:31%;width:12px;height:5px;margin:-2px 0 0 -6px;border-radius:50%;background:#0006;z-index:3;pointer-events:none}
+.pina{display:flex;gap:10px;align-items:center;background:var(--pan2);border-radius:14px;padding:12px 14px;margin:12px 0}
+.pina .i{width:22px;height:22px;color:var(--brand2);flex:none}
+.wq{display:grid;gap:2px;margin:6px 0 4px}
+.m-ring{fill:color-mix(in srgb,var(--brand2) 9%,transparent);stroke:var(--brand2);stroke-width:2;vector-effect:non-scaling-stroke}
+.m-ring.old{fill:none;opacity:.4;stroke-dasharray:4 5}
+.m-ring.cur{animation:rpl 1.6s ease-in-out infinite}
+@keyframes rpl{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}
+@media(prefers-reduced-motion:reduce){.m-ring.cur{animation:none}.scr.fm>.sheet,.mrc{transition:none}}
+.rgs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 6px}
+.rgs span{padding:6px 10px;border-radius:99px;background:var(--pan2);font-size:13px;font-weight:700;color:var(--mut)}
+.rgs span.on{background:var(--brand2);color:#fff}.rgs span.done{color:var(--ink);text-decoration:line-through;text-decoration-thickness:1px}
+.askb{height:6px;border-radius:3px;background:var(--pan2);overflow:hidden;margin-top:8px}.askb i{display:block;height:100%;background:var(--acc);transition:width .7s linear}
 .mapfloat{position:absolute;left:14px;right:14px;top:54px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:3}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--pan);color:var(--ink);border-radius:99px;padding:7px 12px 7px 8px;font-size:13px;font-weight:700;box-shadow:var(--sh)}
 .chip .dot{width:22px;height:22px;border-radius:50%;background:var(--brand2);color:#fff;display:grid;place-items:center;font-size:11px}
@@ -481,6 +506,95 @@ tr:last-child td{border-bottom:0}
 .langs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.langs button{border:1px solid var(--line);background:var(--pan2);color:inherit;border-radius:99px;padding:7px 12px;font-weight:700;font-size:13px}.langs button[aria-pressed=true]{background:var(--ink);color:var(--pan);border-color:var(--ink)}
 .auth .langs.sm{justify-content:flex-end;margin:0}.auth .langs.sm button{padding:5px 9px;font-size:11px}
 .passc{border-radius:20px;padding:16px;margin-top:14px;background:linear-gradient(135deg,#8C846A,#5E5844);color:#fff}.passc .li{border-color:#ffffff22;background:transparent!important;color:#fff;padding-left:0}.passc .i{color:#EFD9A6}.passc .btn.ghost{color:#fff;border-color:#ffffff55}
+/* FUO Getaway */
+.gwx{position:absolute;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.gwh{display:flex;align-items:center;gap:10px;padding:46px 14px 8px}
+.gwh .roundb{flex:none;width:40px;height:40px}
+.gwsteps{display:flex;gap:4px;padding:2px 16px 8px}.gwsteps i{flex:1;height:4px;border-radius:4px;background:var(--line)}.gwsteps i.on{background:var(--acc)}.gwsteps i.cur{background:var(--ink)}
+.gwb{flex:1;overflow-y:auto;padding:4px 16px 120px;scrollbar-width:none;overscroll-behavior:contain}.gwb::-webkit-scrollbar{display:none}
+.gwf{position:absolute;left:0;right:0;bottom:0;padding:22px 16px 28px;background:linear-gradient(to bottom,transparent,var(--bg) 34%)}
+.gwf .btn .cp{margin-left:auto}.gwf .btn{justify-content:center}.gwf .btn:has(.cp){justify-content:space-between}
+.gwhero{position:relative;border-radius:24px;overflow:hidden;color:#fff;min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;padding:16px 18px;isolation:isolate}
+.gwhero.sm{min-height:150px}
+.gwhero .scn{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.gwhero h2{font-size:27px;line-height:1.05;letter-spacing:-.02em;color:#fff;margin:4px 0 2px;text-shadow:0 2px 14px #0006}
+.gwhero p{text-shadow:0 1px 8px #0007}
+.gwhcar{position:absolute;right:-18px;top:46px;width:68%;filter:drop-shadow(0 10px 18px #0006);z-index:-1}
+.gwtag{display:inline-flex;gap:5px;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-style:normal}.gwtag .i{width:13px;height:13px}
+.gwdest{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.gwdest button{position:relative;height:92px;border-radius:16px;overflow:hidden;border:0;padding:0;color:#fff;text-align:left;isolation:isolate}
+.gwdest .scn{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.gwdest span{position:absolute;left:10px;bottom:8px;right:8px;font-size:11.5px;line-height:1.25;text-shadow:0 1px 6px #000a}
+.gwdest b{display:block;font-size:13.5px}
+.gwdest button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.gwmap{background:var(--pan);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:10px}
+.gwmap svg{display:block;width:100%;height:auto}
+.gwml{font-size:9px;font-weight:600;fill:var(--mut);paint-order:stroke;stroke:var(--pan);stroke-width:3px}.gwml.b{font-size:10.5px;font-weight:800;fill:var(--ink)}
+.gwpin{cursor:pointer}
+@keyframes gwdash{to{stroke-dashoffset:-20}}.gwroute{stroke-dasharray:8 6;animation:gwdash 1.4s linear infinite}
+.gwstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.gwstats div{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:9px 6px;text-align:center}.gwstats b{display:block;font-size:16px;white-space:nowrap}.gwstats span{font-size:11px;color:var(--mut)}
+.gwchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gwchips button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--pan);color:inherit;border-radius:99px;padding:7px 12px;font-weight:700;font-size:13px}
+.gwchips button .i{width:15px;height:15px}
+.gwchips button[aria-pressed=true]{background:var(--ink);color:var(--pan);border-color:var(--ink)}
+.gwchips button:disabled{opacity:.45}
+.gwrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cnt{display:flex;align-items:center;gap:12px}.cnt button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--pan);color:inherit;display:grid;place-items:center}.cnt button:disabled{opacity:.35}.cnt .i{width:16px;height:16px}.cnt b{min-width:18px;text-align:center;font-size:17px}
+.gwfld{display:block;margin-top:10px}.gwfld span{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-bottom:4px}
+.gwfld input,.gwfld textarea,.gwb .pair input,.gwchat input{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--pan);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:15px}
+.gwchk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:600}
+.gwveh{display:block;width:100%;text-align:left;border:2px solid var(--line);border-radius:20px;background:var(--pan);color:inherit;padding:0 0 12px;margin-top:10px;overflow:hidden}
+.gwveh[aria-pressed=true]{border-color:var(--ink);box-shadow:0 10px 26px -18px #000a}
+.gwveh.off{opacity:.5}
+.gwvimg{position:relative;background:radial-gradient(ellipse at 50% 85%,var(--pan2),transparent 70%),linear-gradient(var(--pan),var(--pan2));aspect-ratio:960/440;overflow:hidden}
+.gwvimg img{width:100%;display:block;margin-top:-2%}
+.gw3d{position:absolute;right:10px;top:10px;display:inline-flex;gap:5px;align-items:center;background:var(--ink);color:var(--pan);border-radius:99px;font-size:11.5px;font-weight:800;padding:5px 10px}.gw3d .i{width:14px;height:14px}
+.gwvt{display:flex;justify-content:space-between;gap:10px;padding:8px 14px 0}.gwvt b{font-size:14px;line-height:1.3;display:block}.gwvp{text-align:right;white-space:nowrap}.gwvp b{font-size:17px}
+.gwvspec{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 14px 0;font-size:12px;font-weight:600}.gwvspec span{display:inline-flex;gap:4px;align-items:center}.gwvspec .i{width:14px;height:14px;color:var(--acc)}
+.gwam{display:flex;flex-wrap:wrap;gap:4px;padding:8px 14px 0}.gwam span{font-size:11px;background:var(--pan2);border-radius:8px;padding:3px 7px}
+.gwveh>.xs{padding:0 14px}
+.gwarr{display:block;width:100%;text-align:left;border:2px solid var(--line);border-radius:18px;padding:12px 14px;margin-top:8px;background:var(--pan);color:inherit}
+.gwarr[aria-pressed=true]{border-color:var(--ink)}.gwarr:disabled{opacity:.55}
+.gwarr .L{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--ink);color:var(--pan);font-weight:800;margin-right:9px;font-size:13px}
+.gwarr p .i{width:13px;height:13px;vertical-align:-2px;margin-right:4px;color:var(--ok)}
+.gwreq{display:flex;flex-direction:column;gap:3px;margin-top:8px;font-size:12.5px;font-weight:600}.gwreq .i{width:14px;height:14px;vertical-align:-2px;margin-right:5px;color:var(--ok)}
+.gwtbl{overflow-x:auto;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:4px 10px;margin-top:8px}
+.gwcmp{width:100%;border-collapse:collapse;font-size:12px}.gwcmp th,.gwcmp td{padding:7px 3px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.gwcmp tr:last-child td{border:0}.gwcmp th:first-child,.gwcmp td:first-child{text-align:left;color:var(--mut)}
+.gwln{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0}.gwln>span:first-child{color:var(--mut)}.gwln>span:last-child{text-align:right;font-weight:600}
+.gwtot{display:flex;justify-content:space-between;font-size:19px;font-weight:800;padding-top:8px;border-top:1px solid var(--line);margin-top:6px}
+.gwp{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line)}
+.gwinv{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.gwinv button{font-size:11px;font-weight:700;padding:4px 8px;border-radius:99px;border:1px solid var(--line);background:var(--pan);color:inherit}.gwinv button.on{background:var(--ink);color:var(--pan);border-color:var(--ink)}
+.gwamt{width:92px;text-align:right;border:1px solid var(--line);background:var(--pan);color:var(--ink);border-radius:10px;padding:6px 8px;font:inherit;font-weight:700}
+.gwprog{height:10px;border-radius:9px;background:var(--pan2);overflow:hidden}.gwprog i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--ok));border-radius:9px;transition:width .6s}
+.gwdash{border:0!important;background:linear-gradient(160deg,var(--pan),var(--pan2))}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:4px;margin-top:6px}.seg2 button{border:0;background:none;color:inherit;border-radius:10px;padding:10px;font-weight:700;font-size:14px}.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--pan)}.seg2 button:disabled{opacity:.4}
+.gwtl{position:relative;padding-left:22px}.gwtl>div{position:relative;padding:5px 0 9px}.gwtl>div:before{content:'';position:absolute;left:-18px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--pan);border:2.5px solid var(--acc);box-sizing:border-box}.gwtl>div:first-child:before,.gwtl>div:last-child:before{background:var(--acc)}.gwtl:before{content:'';position:absolute;left:8px;top:16px;bottom:22px;width:2px;background:var(--line)}
+.gwcd{display:flex;gap:6px}.gwcd div{background:#0005;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:12px;padding:6px 12px;text-align:center;min-width:44px}.gwcd b{display:block;font-size:22px;line-height:1.1}.gwcd span{font-size:10px;opacity:.85}
+.gwgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.gwgrid .card{margin-top:0;padding:12px}.gwgrid .card b{font-size:14px;line-height:1.3;display:block;margin-top:2px}
+.gwck{display:grid;gap:8px;margin-top:6px}.gwck>div{display:flex;gap:10px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px}.gwck>div>.i{width:22px;height:22px;color:var(--mut)}.gwck>div.ok>.i{color:var(--ok)}.gwck b{display:block;font-size:14px}
+@keyframes gwrad{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 45%,transparent)}100%{box-shadow:0 0 0 26px transparent}}
+.gwradar{width:62px;height:62px;border-radius:50%;background:var(--ink);color:var(--pan);display:grid;place-items:center;margin:4px auto 0;animation:gwrad 1.6s ease-out infinite}.gwradar .i{width:28px;height:28px}
+.gwdrv .av.lg{width:52px;height:52px;font-size:18px}
+.gwvcar{display:flex;gap:10px;align-items:center;margin-top:10px;background:var(--pan2);border-radius:14px;padding:6px 10px}.gwvcar img{width:120px}.gwvcar b{font-size:13.5px;line-height:1.25;display:block}
+.gwchat>div{display:flex;flex-direction:column;align-items:flex-start;margin-top:6px}.gwchat>div.me{align-items:flex-end}.gwchat>div span{background:var(--pan2);border-radius:14px;padding:8px 11px;font-size:13.5px;max-width:85%}.gwchat>div.me span{background:var(--ink);color:var(--pan)}.gwchat time{font-size:10px;color:var(--mut);margin-top:2px}
+.gwentry{display:block;width:100%;position:relative;border:0;border-radius:20px;overflow:hidden;margin-top:14px;color:#fff;text-align:left;padding:0;height:146px;isolation:isolate;box-shadow:0 14px 30px -20px #000c}
+.gwentry .scn{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.gwentry img{position:absolute;right:-16px;bottom:-4px;width:64%;filter:drop-shadow(0 8px 14px #0007);z-index:-1}
+.gwentry span{position:absolute;left:14px;top:13px;right:38%;display:flex;flex-direction:column;gap:4px}.gwentry b{font-size:17px;line-height:1.12;text-shadow:0 1px 10px #0008}.gwentry small{font-size:12px;opacity:.95;text-shadow:0 1px 8px #0009;line-height:1.3}
+.gwhow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.gwhow div{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;font-size:11px;font-weight:700;line-height:1.2}.gwhow b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--pan);margin:0 auto 4px;font-size:11px}
+.gwmine{display:block;position:relative;width:100%;height:82px;border:0;border-radius:16px;overflow:hidden;color:#fff;text-align:left;margin-top:8px;padding:0;isolation:isolate}.gwmine .scn{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.gwmine span{position:absolute;left:12px;bottom:9px;right:10px;font-size:12px;text-shadow:0 1px 6px #000a}.gwmine b{display:block;font-size:15px}
+.gwurl{display:flex;gap:6px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:99px;padding:8px 12px;font-size:12.5px;font-weight:600;color:var(--mut);overflow:hidden;white-space:nowrap}.gwurl .i{width:14px;height:14px;color:var(--ok);flex:none}
+.gwcardf{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:8px}.gwcardf span{border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,monospace;font-size:13px;background:var(--pan2)}
+.gwoff{border:2px solid var(--acc)!important}.gwoff .ey .i{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
+.gwearn{background:var(--pan2);border-radius:14px;padding:8px 12px;margin-top:8px}
+.gw3dv{position:absolute;inset:0;z-index:13;background:radial-gradient(ellipse at 50% 70%,#f6f6f3,#d9d8d2);display:flex;flex-direction:column}.gw3dv iframe{flex:1;border:0;width:100%}.gw3dv .roundb{position:absolute;top:48px;right:14px}.gw3dv p{position:absolute;bottom:26px;left:0;right:0;text-align:center;color:#25221b}
+
+.gwmap svg{--k:1}.gwmap svg circle,.gwmap svg polyline{vector-effect:non-scaling-stroke}.gwmap .gwml{font-size:calc(9px * var(--k))}.gwmap .gwml.b{font-size:calc(10.5px * var(--k))}
+.gwchk input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--acc)}
+.gwarr .row>b,.gwarr .row b:last-child{white-space:nowrap}.gwarr .row.between{align-items:flex-start}
+.gwvt{display:grid;grid-template-columns:minmax(0,1fr) auto}.gwvp b{font-size:16px}
+.gwln>span:last-child{white-space:nowrap}
+.gwf .btn .cp{white-space:nowrap;padding-left:10px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'dark'</script>
@@ -799,7 +913,8 @@ function migrate(){
  S.sched=S.sched||[];S.sess=S.sess||{p:true,d:true};S.sec=S.sec||secseed();
  if(!(S.ver>=11)){S.lang=S.lang||'en';S.pass=S.pass||{on:false};S.pts=S.pts==null?320:S.pts;S.biz=S.biz||{on:false,email:'amahle@work.example.com'};S.fam=S.fam||seed().fam;S.ver=11}
  S.drivers.forEach((d,i)=>{if(d.child==null){d.child=!['bike','parcel','bakkie','van'].includes(d.cls)&&i%3!==2;d.pet=['saver','economy','electric','business'].includes(d.cls)&&i%2===0;d.wav=d.uid==='d23'||d.uid==='d25'}});
- S.prefs=S.prefs||{chat:'any',wait:true};S.ls=S.ls||{stage:2};
+ S.pins=S.pins||[];for(const q of S.pins)if(!PL.some(p=>p.id===q.id))PL.push(q);if(S.ui&&!S.ui.snap)S.ui.snap='half';
+ S.prefs=S.prefs||{chat:'any',wait:true};S.gw=S.gw||{list:[]};S.ls=S.ls||{stage:2};
  for(const d of S.drivers)if(!CK[d.cls])d.cls=OLDC[d.cls]||'saver';
  if(S.ui&&!CN[S.ui.cls])S.ui.cls='saver';
 }
@@ -875,6 +990,12 @@ function tileLayer(key,v,th,k){
  return L.el}
 function mountTiles(){document.querySelectorAll('svg[data-mk]').forEach(ph=>{const v=ph.getAttribute('viewBox').split(' ').map(Number);const el=tileLayer(ph.dataset.mk,v,ph.dataset.th,Number(ph.dataset.k));ph.replaceWith(el)})}
 function fitView(list,minW,ar){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of list){if(!p)continue;x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}const pad=4;const w=Math.max(minW,x1-x0+pad*2,(y1-y0+pad*2)/ar)*1.12,h=w*ar;return [(x0+x1)/2-w/2,(y0+y1)/2-h/2-h*.05,w,h]}
+const SNP={peek:.3,half:.55,full:.92},RINGS=[15,30,50,80,120];let CURK='',DRAG=0,NOCLK=0;
+const fmW=()=>ui.fmW||382,fmH=()=>ui.fmH||712;
+function fmAr(){const f=ui.pk?.38:(SNP[ui.snap]||.55);return Math.max(140,fmH()*(1-f)-58)/fmW()}
+function fmExt(v){const u=v[2]/fmW();return [v[0],v[1]-48*u,v[2],fmH()*u]}
+function fmView(list,minW,key){CURK=key;if(ui.mv&&ui.mvk===key)return ui.mv;return fmExt(fitView(list,minW,fmAr()))}
+function pinName(c){let b=null,bd=1e9;for(const p of PL){if(/^pin/.test(p.id))continue;const d=dist(p.p,c);if(d<bd){bd=d;b=p}}let sb='',sd=1e9;for(const [x,y,nm] of (LB&&LB.sub)||[]){const d=dist([x,y],c);if(d<sd){sd=d;sb=nm}}const sub=sb?sb.replace(/\w\S*/g,w=>w[0].toUpperCase()+w.slice(1).toLowerCase()):'';return {n:bd<5?`Pin near ${b.n}`:sub?`Pin in ${sub}`:'Pinned spot',a:(sub||'Map pin')+` · ${(bd*KM).toFixed(1)} km from ${b?b.n:'a landmark'}`}}
 const every=(r,n)=>r.filter((_,i)=>i%n===0||i===r.length-1);
 function camTrip(t,ar){const l=t.state==='enroute'?[t.pos,...every(t.approach.slice(t.aidx,t.aidx+12),3)]:t.state==='ontrip'?[t.pos,...every((t.det&&t.dev?t.det.slice(t.di,t.di+12):t.route.slice(t.idx,t.idx+12)),3)]:[t.pos];const v=fitView(l,t.state==='arrived'?12:24,ar);if(t.pos){const [x,y]=t.pos;if(y<v[1]+v[3]*.5||y>v[1]+v[3]*.7)v[1]=y-v[3]*.62;if(x<v[0]+v[2]*.2||x>v[0]+v[2]*.8)v[0]=x-v[2]*.5}return v}
 function labels(v,k,used){
@@ -907,6 +1028,7 @@ function map(o={}){
  if(o.trip&&S.trip&&S.trip.pos){const d=D(S.trip.did);s+=car(S.trip.pos,S.trip.hd||0,d.cls,d.color,true,k)}
  if(o.incidents)for(const i of S.incidents)if(i.status!=='Resolved')s+=`<circle class="m-inc pulse" cx="${F(i.pos[0])}" cy="${F(i.pos[1])}" r="${f(9)}"/><circle class="m-inc" cx="${F(i.pos[0])}" cy="${F(i.pos[1])}" r="${f(8)}" stroke="#fff" stroke-width="${f(2.5)}"/><text class="m-incl" transform="translate(${F(i.pos[0])} ${F(i.pos[1])}) scale(${k.toFixed(4)})" x="12" y="20" font-size="12" stroke-width="3.5">${esc(i.id)}</text>`;
  if(o.patrols)for(const p of S.patrols){const z=7*k;s+=`<rect class="m-pat" x="${F(p.pos[0]-z)}" y="${F(p.pos[1]-z)}" width="${F(z*2)}" height="${F(z*2)}" rx="${f(2.5)}" transform="rotate(45 ${F(p.pos[0])} ${F(p.pos[1])})"/><text class="m-patl" transform="translate(${F(p.pos[0])} ${F(p.pos[1])}) scale(${k.toFixed(4)})" x="13" y="4" font-size="12" stroke-width="3.5">${p.id}</text>`}
+ if(o.rings){const [cx,cy]=o.rings.c;o.rings.r.forEach((r,i,a)=>{s+=`<circle class="m-ring ${i===a.length-1?'cur':'old'}" cx="${cx}" cy="${cy}" r="${r}"/>`});const lr=o.rings.r[o.rings.r.length-1];s+=`<text class="m-sub" x="${cx}" y="${F(cy-lr-4*k)}" text-anchor="middle" font-size="${f(11)}" stroke-width="${f(3)}">${(lr*KM).toFixed(1).replace('.0','')} KM</text>`}
  if(o.from)s+=`<circle cx="${o.from[0]}" cy="${o.from[1]}" r="${f(9)}" fill="var(--brand2)" stroke="#fff" stroke-width="${f(3)}"/><circle cx="${o.from[0]}" cy="${o.from[1]}" r="${f(3)}" fill="#fff"/>`;
  if(o.stops)o.stops.forEach((q,i)=>{s+=`<circle cx="${F(q[0])}" cy="${F(q[1])}" r="${f(8)}" fill="var(--acc)" stroke="#fff" stroke-width="${f(2.5)}"/><text x="${F(q[0])}" y="${F(q[1])}" font-size="${f(9)}" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#1d1b15">${i+1}</text>`});
  if(o.to)s+=`<rect x="${F(o.to[0]-8*k)}" y="${F(o.to[1]-8*k)}" width="${f(16)}" height="${f(16)}" rx="${f(2)}" fill="var(--ink)" stroke="#fff" stroke-width="${f(3)}"/><rect x="${F(o.to[0]-2.5*k)}" y="${F(o.to[1]-2.5*k)}" width="${f(5)}" height="${f(5)}" fill="var(--pan)"/>`;
@@ -960,16 +1082,21 @@ function request(){
  audit(U(S.me.p).name,`Requested trip ${S.trip.id}`);
 }
 function match(){
- const t=S.trip,A=P(t.from);const c=eligible().sort((a,b)=>fitRank(a,t.cls,t.pax||1)-fitRank(b,t.cls,t.pax||1)||dist(a.pos,A.p)-dist(b.pos,A.p));
+ const t=S.trip,A=P(t.from);t.ring=t.ring||0;t.asked=t.asked||[];const c0=eligible().sort((a,b)=>fitRank(a,t.cls,t.pax||1)-fitRank(b,t.cls,t.pax||1)||dist(a.pos,A.p)-dist(b.pos,A.p));
+ const RR=RINGS[t.ring],MX=RINGS[RINGS.length-1],inMx=c0.filter(d=>dist(d.pos,A.p)<=MX);let c=c0.filter(d=>dist(d.pos,A.p)<=RR||d.uid===t.pick);
+ if(!c.length&&c0.length&&t.ring>=RINGS.length-1){c=c0.slice();t.far=true}
+ if(!c.length&&c0.length&&t.ring<RINGS.length-1){t.ring++;t.tick=0;t.note=`No free verified driver within ${(RR*KM).toFixed(1).replace('.0','')} km. Searching wider: ${(RINGS[t.ring]*KM).toFixed(1).replace('.0','')} km.`;feed(`Trip ${t.id}: nobody free within ${(RR*KM).toFixed(1).replace('.0','')} km, widening to ${(RINGS[t.ring]*KM).toFixed(1).replace('.0','')} km`);return}
  if(t.pick){const i=c.findIndex(x=>x.uid===t.pick);if(i>0)c.unshift(...c.splice(i,1))}
  if(!c.length){t.note=t.pax>1?`No verified vehicle for ${t.pax} passengers free nearby. Retrying…`:'No verified drivers free nearby. Retrying…';return}
  const d=c[0],u=U(d.uid);
- t.did=d.uid;t.state='offer';t.tick=0;
- t.note=`${t.pick===d.uid?'Your choice: ':'Matched '}${short(u.name)}${PAX[t.cls]?` (${esc(d.car)}, ${capOf(d)+1} seats for ${t.pax})`:''}: ${(dist(d.pos,A.p)*KM).toFixed(1)} km away, ${u.rating.toFixed(2)} rating, ID, licence and PDP verified, no open safety flags. Skipped ${S.drivers.length-c.length} drivers who are offline, unverified or busy.`;
+ t.did=d.uid;t.state='offer';t.tick=0;t.miss=!t.asked.length&&inMx.length>1&&!t.pick&&d.uid!==S.me.d;t.asked.push({uid:d.uid,km:dist(d.pos,A.p)*KM,res:'ask'});
+ t.note=(t.far?'Nobody free within 12 km. The real app keeps searching inside 12 km; this demo asks the nearest driver further away instead. ':'')+`${t.pick===d.uid?'Your choice: ':'Matched '}${short(u.name)}${PAX[t.cls]?` (${esc(d.car)}, ${capOf(d)+1} seats for ${t.pax})`:''}: ${(dist(d.pos,A.p)*KM).toFixed(1)} km away, ${u.rating.toFixed(2)} rating, ID, licence and PDP verified, no open safety flags. Skipped ${S.drivers.length-c.length} drivers who are offline, unverified or busy.`;
  feed(`AI matched ${u.name} (${c.length} eligible drivers checked)`);
 }
-function accept(){const t=S.trip;if(!t||t.state!=='offer')return;const d=D(t.did);t.state='enroute';t.approach=path(d.pos,P(t.from).p,false,40);delete RT[d.uid];t.aidx=0;t.pos=d.pos.slice();feed(`${U(t.did).name} accepted and is on the way`,'k');if(t.did===S.me.d&&D(t.did).kin!==false)feed(`Live location shared with ${S.dcon.map(c=>c.name.split(' ')[0]).join(' and ')} for trip ${t.id}`,'k');if(t.rider){const d2=D(t.did);feed(`SMS to ${t.rider.n}: ${short(U(t.did).name)} is coming in a ${d2.color} ${d2.car} (${d2.plate}). Your trip PIN is ${t.pin}.`,'a')}}
-function decline(){const t=S.trip;if(!t||t.state!=='offer')return;t.declined.push(t.did);feed(`${U(t.did).name} declined; re-matching`);t.did=null;t.state='searching';t.tick=0}
+function askRes(t,r){const a=(t.asked||[]).slice(-1)[0];if(a)a.res=r}
+function noReply(){const t=S.trip;askRes(t,'none');feed(`${short(U(t.did).name)} did not answer within 15 s. Asking the next nearest driver`,'a');t.declined.push(t.did);t.did=null;t.state='searching';t.tick=1;t.miss=false}
+function accept(){const t=S.trip;if(!t||t.state!=='offer')return;askRes(t,'yes');const d=D(t.did);t.state='enroute';t.approach=path(d.pos,P(t.from).p,false,40);delete RT[d.uid];t.aidx=0;t.pos=d.pos.slice();feed(`${U(t.did).name} accepted and is on the way`,'k');if(t.did===S.me.d&&D(t.did).kin!==false)feed(`Live location shared with ${S.dcon.map(c=>c.name.split(' ')[0]).join(' and ')} for trip ${t.id}`,'k');if(t.rider){const d2=D(t.did);feed(`SMS to ${t.rider.n}: ${short(U(t.did).name)} is coming in a ${d2.color} ${d2.car} (${d2.plate}). Your trip PIN is ${t.pin}.`,'a')}}
+function decline(){const t=S.trip;if(!t||t.state!=='offer')return;askRes(t,'no');t.declined.push(t.did);feed(`${U(t.did).name} declined; re-matching`);t.did=null;t.state='searching';t.tick=0}
 function rejoin(){const t=S.trip;if(!t||!t.det){if(t){t.dev=false;t.off=0}return}const B=P(nextStop(t)||t.to).p;const nr=path(t.pos,B,t.avoid,Math.max(20,90-t.idx)).concat(restAfter(t));t.route=t.route.slice(0,t.idx+1).concat(t.det.slice(0,t.di+1),nr.slice(1));t.idx=t.idx+1+t.di;t.det=null;t.dev=false;t.off=0;fixS(t)}
 function deviate(){const t=S.trip;const a=t.route[Math.max(0,t.idx-2)],b=t.route[Math.min(t.route.length-1,t.idx+3)];const L=dist(a,b)||1;const side=Math.random()<.5?1:-1;const tg=[t.pos[0]-(b[1]-a[1])/L*28*side+(b[0]-a[0])/L*8,t.pos[1]+(b[0]-a[0])/L*28*side+(b[1]-a[1])/L*8];t.det=dens(roads(t.pos,snap(tg),false),1.6);t.di=0;t.dev=true}
 function avoidZone(){const t=S.trip;if(!t||t.state!=='ontrip')return;const B=P(nextStop(t)||t.to).p;const nr=path(t.pos,B,true,Math.max(20,90-t.idx)).concat(restAfter(t));t.avoid=true;const still=hotOn(nr.slice(1)).filter(h=>dist(t.pos,h.pos)>h.r);if(still.length&&hotOn(t.route.slice(t.idx)).length<=still.length){toast('No safer road around this zone. Stay alert, doors locked.');return}t.route=t.route.slice(0,t.idx+1).concat(nr.slice(1));fixS(t);feed(`Trip ${t.id} rerouted around the high-risk zone`,'k');audit('system',`Rerouted ${t.id} around hotspot`)}
@@ -1012,6 +1139,7 @@ function patrolStep(p,i){
  R.i=Math.min(R.r.length-1,R.i+1);p.pos=R.r[R.i].slice();
 }
 function tick(){
+ gwTick();
  for(const d of S.drivers)if(d.online&&!busy(d.uid))drift(d);
  for(const p of S.patrols)if(p.status==='En route'){const i=S.incidents.find(x=>x.id===p.target);if(!i){p.status='Available';continue}const dd=dist(p.pos,i.pos);if(dd<1.6||(RT['p:'+p.id]&&RT['p:'+p.id].i>=RT['p:'+p.id].r.length-1&&RT['p:'+p.id].tg===i.id)){delete RT['p:'+p.id];p.status='On scene';i.status='On scene';i.log.push({t:Date.now(),m:`${p.id} on scene`});i.resp=Math.max(1,Math.round((Date.now()-i.dT)/60000));feed(`${p.id} arrived on scene at ${i.id}`,'k')}else patrolStep(p,i)}
  else if(p.status==='On scene'){const i=S.incidents.find(x=>x.id===p.target);if(i)p.pos=i.pos.slice()}
@@ -1023,7 +1151,8 @@ function tick(){
   t.tick++;const prev=t.pos&&t.pos.slice();
   if(ui.call)ui.call.st=(ui.call.st||0)+1;
   if(t.state==='searching'&&t.tick>=2)match();
-  else if(t.state==='offer'&&t.did!==S.me.d&&t.tick>=2)accept();
+  else if(t.state==='offer'&&t.did!==S.me.d&&t.miss){if(t.tick>=6)noReply()}
+  else if(t.state==='offer'&&t.did!==S.me.d&&t.tick>=3)accept();
   else if(t.state==='offer'&&t.tick>=12){feed('Driver did not respond; auto-accepted for the demo');accept()}
   if(t.did&&t.rp>0&&--t.rp===0){const l=[...(t.msgs||[])].reverse().find(m=>m.f==='p');if(l)say('d',autoRep(l.x,t))}
   if(t.state==='enroute'&&t.aidx===2&&!(t.msgs||[]).length){const d2=D(t.did);say('d',`Hi ${(t.rider?t.rider.n.replace(/^.*\((.+)\).*$/,'$1'):U(t.pid).name).split(' ')[0]}, I'm on my way in a ${d2.color.toLowerCase()} ${d2.car}. See you soon.`)}
@@ -1050,7 +1179,7 @@ function tick(){
  const ae=document.activeElement;
  if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
  if(W.on||(ui.psh==='add'&&ui.ac&&ui.ac.step==='scan'))return;
- if(Date.now()-SCRT<1500)return;
+ if(Date.now()-SCRT<1500||DRAG)return;
  render();
 }
 
@@ -1120,10 +1249,15 @@ function pRide(){
   const hs=h.length,dl=ok?lsDead(r):0;
   const extra=[hs?h.map(x=>x.label).join(', '):'',dl?`${dl} traffic light${dl>1?'s':''} out (Stage ${lsStage()})`:''].filter(Boolean).join(' · ');
   const where=`<div class="where wh2"><div class="lnk" style="grid-row:span ${3+2*ST.length}"><b></b>${ST.map(()=>'<i></i><s></s>').join('')}<i></i><u></u></div><button class="wf" data-a="wto" data-v="from"><span class="xs mut">${T('Pickup')}</span><b>${esc(A.n)}</b></button><hr>${ST.map((x,i)=>`<div class="wtrow"><button class="wf" data-a="wto" data-v="s${i}"><span class="xs mut">Stop ${i+1}</span><b>${x?esc(x.n):'Choose a stop'}</b></button><button class="sx" data-a="rmstop" data-v="${i}" aria-label="Remove stop ${i+1}">${ic('x')}</button></div><hr>`).join('')}<div class="wtrow"><button class="wf ${B?'':'wph'}" data-a="wto" data-v="to">${B?`<span class="xs mut">${ST.length?'Final stop':T('Destination')}</span><b>${esc(B.n)}</b>`:`<b>${ST.length?'Add the next stop':T('Where to?')}</b>`}</button><button class="mic" data-a="mic" data-v="wto" aria-label="Say where you're going">${ic('mic')}</button></div></div>`;
-  const map0=`<div class="mapbox ${ok?'short':'tall'}">${map({drivers:true,route:r,alt:r2,stops:ST.filter(Boolean).map(x=>x.p),from:A.p,to:ok?B.p:null,key:'p',view:fitView(ok?[...every(r,6),...every(r2,6)]:[A.p],24,ok?.66:1.02)})}<div class="mapfloat"><span class="chip"><span class="dot">${esc(ini(me.name))}</span>${me.idv==='verified'?'Verified rider':'Unverified'}</span>${lsStage()?`<span class="chip lsc">${ic('bolt')}Stage ${lsStage()}</span>`:''}<button class="roundb" data-a="ptab" data-v="safety" aria-label="Safety centre">${ic('shield')}</button></div></div>`;
+  if(ui.pk){const lb=ui.pk==='from'?'pickup':ui.pk==='to'?'destination':'stop';const v=fmView([A.p],40,'B'+[ui.from,...(ui.stops||[]),ui.to].join(','));const c=[v[0]+v[2]/2,v[1]+v[3]*.31],nm=pinName(c);
+   return `<div class="mapbox tall">${map({drivers:true,key:'p',px:fmW(),view:v})}</div><svg class="pinc" viewBox="0 0 40 52" aria-hidden="true"><path d="M20 51C20 51 38 31 38 19A18 18 0 0 0 2 19C2 31 20 51 20 51Z" fill="var(--brand2)" stroke="#fff" stroke-width="2.5"/><circle cx="20" cy="19" r="6.5" fill="#fff"/></svg><i></i>
+   <div class="sheet"><div class="grab"></div><h3 style="font-size:20px">Choose your ${lb}</h3><p class="sm mut" style="margin-top:2px">Drag the map to put the pin on the exact spot. Pinch, or scroll with a mouse, to zoom.</p>
+   <div class="pina">${ic('pin')}<div><b>${esc(nm.n)}</b><div class="xs mut">${esc(nm.a)}</div></div></div>
+   <div class="pair"><button class="btn ghost" data-a="pkx">Cancel</button><button class="btn pri" data-a="pkset">Set ${lb}</button></div></div>`}
+  const map0=`<div class="mapbox ${ok?'short':'tall'}">${map({drivers:true,route:r,alt:r2,stops:ST.filter(Boolean).map(x=>x.p),from:A.p,to:ok?B.p:null,key:'p',px:fmW(),view:fmView(ok?[...every(r,6),...every(r2,6)]:[A.p],ok?24:40,'B'+[ui.from,...(ui.stops||[]),ui.to].join(','))})}<div class="mapfloat"><span class="chip"><span class="dot">${esc(ini(me.name))}</span>${me.idv==='verified'?'Verified rider':'Unverified'}</span>${lsStage()?`<span class="chip lsc">${ic('bolt')}Stage ${lsStage()}</span>`:''}<button class="roundb" data-a="ptab" data-v="safety" aria-label="Safety centre">${ic('shield')}</button></div></div>`;
   if(!ok)return `${map0}<div class="sheet"><div class="grab"></div>${LOGO}<h3 style="font-size:21px">${greet()}, ${esc(me.name.split(' ')[0])}</h3>${where}
   <div class="rec"><p class="ey" style="margin:14px 2px 2px">${T('Recent')}</p>${['home','work','airport','rosebank'].map(id=>{const p=P(id);return `<button class="recb" data-a="goto" data-v="${p.id}"><span class="ic">${ic(p.id==='airport'?'plane':p.id==='home'?'home':p.id==='work'?'building':'clock')}</span><span><b>${esc(p.n)}</b><span class="xs mut">${esc(p.a)}</span></span></button>`}).join('')}</div>
-  <div class="promo2"><button data-a="cgo" data-v="dmc">${pic('car/fuo/dmc.webp')}<b>Drive My Car</b><span class="xs mut">Tired or had a drink? We drive your car home. A support car follows.</span></button><button data-a="cgo" data-v="exec">${pic('car/fuo/exec.webp')}<b>Executive Shuttle</b><span class="xs mut">Up to 5 people. Book a trip or hire by the day.</span></button></div></div>`;
+  ${gwEntry()}<div class="promo2"><button data-a="cgo" data-v="dmc">${pic('car/fuo/dmc.webp')}<b>Drive My Car</b><span class="xs mut">Tired or had a drink? We drive your car home. A support car follows.</span></button><button data-a="cgo" data-v="exec">${pic('car/fuo/exec.webp')}<b>Executive Shuttle</b><span class="xs mut">Up to 5 people. Book a trip or hire by the day.</span></button></div></div>`;
   const n=optN(),sum=optSum(),pr=priceOf(r,ui.cls,paxOf(ui.cls)),sp=splitN();
   const chips=[`<button class="ochip" data-a="sh" data-v="when" aria-pressed="${!!ui.when}">${ic('clock')}${ui.when?esc(whenTxt(ui.when)):T('Now')}${ic('down')}</button>`,
    HIRE.includes(ui.cls)?`<button class="ochip" data-a="sh" data-v="hire" aria-pressed="${hireOn(ui.cls)}">${ic('cal')}${hireOn(ui.cls)?`${ui.hire.days} day${ui.hire.days>1?'s':''}`:'Multi-day'}${ic('down')}</button>`:'',
@@ -1141,17 +1275,20 @@ function pRide(){
   <button class="btn pri full xl cta" data-a="request"><span>${hireOn(ui.cls)?T('Book'):ui.when?T('Schedule'):T('Choose')} ${CN[ui.cls]}${PAX[ui.cls]?` · ${paxOf(ui.cls)}`:''}${hireOn(ui.cls)?` · ${ui.hire.days}d`:''}</span><span class="cp">${R(sp?Math.round(pr/(sp+1)*100)/100:pr)}${sp?'<small>your share</small>':''}</span></button></div></div>`;
  }
  const d=t.did&&D(t.did),du=t.did&&U(t.did);
- if(t.state==='searching'||t.state==='offer')return `<div class="mapbox tall">${map({drivers:true,route:t.route,from:P(t.from).p,to:P(t.to).p,key:'p',view:fitView(every(t.route,5),24,1.02)})}</div>
+ if(t.state==='searching'||t.state==='offer'){const pk=P(t.from).p,rr=RINGS[t.ring||0],ak=(t.asked||[]).slice(-1)[0],lim=t.miss?6:3;return `<div class="mapbox tall">${map({drivers:true,route:t.route,from:pk,to:P(t.to).p,key:'p',px:fmW(),rings:{c:pk,r:RINGS.slice(0,(t.ring||0)+1)},view:fmView([[pk[0]-rr,pk[1]-rr],[pk[0]+rr,pk[1]+rr],d&&d.pos],24,'T'+t.id+'s')})}</div>
   <div class="sheet"><div class="grab"></div><div class="row nw between" style="align-items:center"><h3 style="font-size:20px">${t.state==='searching'?(isParcel(t.cls)?'Finding your verified courier':'Finding your verified driver'):`Waiting for ${esc(short(du.name))} to accept`}</h3>${pic(t.state==='offer'?carImg(d.car,d.color,d.cls):carImg(CK[t.cls].rep[0],CK[t.cls].rep[1],t.cls))}</div>
-  <div class="prog"><i style="width:${t.state==='searching'?35:70}%"></i></div>
+  <p class="ey" style="margin:12px 2px 0">Nearest drivers first, then wider</p>
+  <div class="rgs" aria-label="Search circles">${RINGS.map((r,i)=>`<span class="${i===(t.ring||0)?'on':i<(t.ring||0)?'done':''}">${(r*KM).toFixed(1).replace('.0','')} km</span>`).join('')}</div>
+  ${t.state==='offer'&&d?`<div class="soft" style="margin-top:8px"><div class="row between nw"><b>Asking ${esc(short(du.name))}</b><span class="sm mut">${(dist(d.pos,pk)*KM).toFixed(1)} km away</span></div><div class="askb"><i style="width:${t.did===S.me.d?100:Math.max(0,100-t.tick/lim*100)}%"></i></div><p class="xs mut" style="margin-top:6px">Each driver gets 15 seconds to answer, then the next nearest is asked. This demo runs faster than real time.</p></div>`:''}
+  ${(t.asked||[]).filter(a=>a.res!=='ask').length?`<div class="list sm">${t.asked.filter(a=>a.res!=='ask').map(a=>`<div class="li"><span>${esc(short(U(a.uid).name))} · ${a.km.toFixed(1)} km</span><span class="mut">${{none:'No answer',no:'Declined',yes:'Accepted'}[a.res]}</span></div>`).join('')}</div>`:''}
   <div class="list sm">${[['shieldc','ID and selfie match checked'],['doc','Licence, PDP and vehicle documents valid'],['flag','No open safety flags'],['nav','Nearest by live GPS']].map(([i,x])=>`<div class="li"><span class="lrow"><span class="ic">${ic(i)}</span>${x}</span><span style="color:var(--ok)">${ic('check')}</span></div>`).join('')}</div>
   ${t.note?`<p class="note">${esc(t.note)}</p>`:''}
   ${t.state==='offer'&&t.did===S.me.d?`<p class="note">This request is waiting in the Driver app tab. It auto-accepts after a few seconds if you stay here.</p>`:''}
-  <button class="btn ghost full" data-a="cancel">Cancel request</button></div>`;
+  <button class="btn ghost full" data-a="cancel">Cancel request</button></div>`}
  if(t.state==='done')return `<div style="padding-top:20px;text-align:center"><div class="badge">${ic('check')}</div><p class="mut sm" style="margin-top:12px">You've arrived at ${esc(P(t.to).n)}</p><div class="big" style="margin-top:6px">${R(t.fare)}</div>${t.split&&t.split.length?`<p class="sm" style="margin-top:4px;font-weight:700">You paid ${R(t.fare/(t.split.length+1))} · split ${t.split.length+1} ways</p>`:''}<p class="sm mut" style="margin-top:6px">Paid with ${esc(t.paid||pmTxt(t.pm))} · no cash</p></div>
   <div class="card"><div class="list sm" style="margin-top:0"><div class="li"><span>${esc(P(t.from).n)} to ${esc(P(t.to).n)}</span><b>${t.km.toFixed(1)} km</b></div><div class="li"><span>Trip fare</span><b>${R(t.fare)}</b></div>${t.flags.length?`<div class="li"><span>Safety events</span><b>${esc(t.flags.join(', '))}</b></div>`:''}</div></div>
   <div class="card" style="text-align:center"><div class="row nw" style="justify-content:center">${av(du.name,true)}</div><h3 style="margin-top:10px">How was your trip with ${esc(du.name.split(' ')[0])}?</h3>${stars(ui.stars)}<p class="xs mut" style="margin-top:12px">Add a tip. 100% goes to ${esc(du.name.split(' ')[0])}, in the app.</p><div class="tips">${[0,10,20,30].map(v=>`<button data-a="tip" data-v="${v}" aria-pressed="${(ui.tip||0)===v}">${v?'R'+v:'No tip'}</button>`).join('')}</div><button class="btn pri full xl" data-a="rate" ${ui.stars?'':'disabled'}>Submit rating</button></div>`;
- if(t.state==='dropoff'){const left=Math.max(0,180-t.wt*4),c=2*Math.PI*30;return `<div class="mapbox mid">${map({key:'p',trip:true,drivers:true,stops:tStops(t),to:P(t.to).p,view:camTrip(t,.86)})}</div>
+ if(t.state==='dropoff'){const left=Math.max(0,180-t.wt*4),c=2*Math.PI*30;return `<div class="mapbox mid">${map({key:'p',trip:true,drivers:true,stops:tStops(t),to:P(t.to).p,px:fmW(),view:(CURK='T'+t.id+'W',ui.mv&&ui.mvk===CURK?ui.mv:fmExt(camTrip(t,fmAr())))})}</div>
   <div class="sheet"><div class="grab"></div><div class="row between nw" style="align-items:flex-start"><div><h3 style="font-size:20px">You've arrived</h3><p class="sm mut">${esc(P(t.to).n)}</p></div>${tag('ok','Driver waiting','home')}</div>${incBanner()}
   <div class="waitc"><div class="wring"><svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="30" fill="none" stroke="var(--pan2)" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="var(--acc)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-left/180)).toFixed(1)}" transform="rotate(-90 35 35)"/></svg><b>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</b></div><div><b>${esc(short(du.name))} is waiting with headlights on</b><p class="sm mut" style="margin-top:2px">Walk to your door. Tap below once you're inside and locked, and we'll tell ${S.contacts.map(x=>esc(x.name.split(' ')[0])).join(' and ')||'your contacts'} you're home safe.</p></div></div>
   <button class="btn pri full xl" data-a="inside">${ic('home')}I'm inside safely</button>
@@ -1159,7 +1296,7 @@ function pRide(){
  const eta={enroute:mins(plen(t.approach.slice(t.aidx))),arrived:0,ontrip:mins(plen(t.route.slice(t.idx)))}[t.state];
  const title={enroute:`Driver arriving in ${eta} min`,arrived:'Your driver has arrived',ontrip:nextStop(t)?`Next stop: ${esc(P(nextStop(t)).n)}`:`${eta} min to ${esc(P(t.to).n)}`}[t.state];
  const safe=t.state==='ontrip'?(t.stopped?tag('warn','Stopped'):t.off>3?tag('bad','Off route'):tag('ok','On route','shieldc')):t.state==='arrived'?tag('warn','Check PIN'):tag('blue','On the way','nav');
- return `<div class="mapbox mid">${map({key:'p',trip:true,drivers:true,stops:tStops(t),route:t.state==='ontrip'?t.route:null,det:t.dev&&t.det?t.det.slice(0,t.di+1):null,done:t.idx,approach:t.state==='enroute'?t.approach.slice(t.aidx):null,from:t.state!=='ontrip'?P(t.from).p:null,to:P(t.to).p,view:camTrip(t,.86)})}</div>
+ return `<div class="mapbox mid">${map({key:'p',trip:true,drivers:true,stops:tStops(t),route:t.state==='ontrip'?t.route:null,det:t.dev&&t.det?t.det.slice(0,t.di+1):null,done:t.idx,approach:t.state==='enroute'?t.approach.slice(t.aidx):null,from:t.state!=='ontrip'?P(t.from).p:null,to:P(t.to).p,px:fmW(),view:(CURK='T'+t.id+'L',ui.mv&&ui.mvk===CURK?ui.mv:fmExt(camTrip(t,fmAr())))})}</div>
  <div class="sheet"><div class="grab"></div><div class="row between nw"><h3 style="font-size:20px">${title}</h3>${safe}</div>
  ${t.state==='ontrip'?`<div class="prog"><i style="width:${t.idx/(t.route.length-1)*100}%"></i></div><p class="xs mut" style="margin-top:6px">AI safety monitor is watching for route deviations and unusual stops.</p>`:''}
  ${incBanner()}
@@ -1195,7 +1332,7 @@ function pSafety(){
  <button class="btn pri full" data-a="report">Submit for moderation</button>
  ${S.reports.filter(r=>r.by===U(S.me.p).name).map(r=>`<div class="li" style="margin-top:8px"><span class="sm">${esc(r.text.slice(0,50))}</span>${r.status==='Approved'?tag('ok','Published'):r.status==='Rejected'?tag('bad','Not published'):tag('warn','In moderation')}</div>`).join('')}</div>`;
 }
-function pTrips(){const l=S.trips.filter(t=>t.pid===S.me.p).sort((a,b)=>b.t-a.t);return `<h3 style="font-size:26px;margin-top:8px">${T('Your trips')}</h3>${upc()}${l.length&&(S.sched||[]).length?'<p class="ey" style="margin-top:20px">Past</p>':''}<div class="list" style="margin-top:10px">${l.map(t=>`<div class="li"><span class="lrow"><span class="ic">${ic('car')}</span><span><b>${esc(P(t.to).n)}</b><br><span class="sm mut">${dm(t.t)} · from ${esc(P(t.from).n)}</span><br><span class="xs mut">${esc(short(U(t.did).name))} · rated ${t.rating||'-'}</span><br><span class="row nw" style="gap:14px"><button class="lnkb" data-a="rcpt" data-v="${t.id}">${ic('receipt')}Receipt</button><button class="lnkb" data-a="hdesk" data-v="p:${t.id}">Lost item or help</button></span></span></span><b>${R(t.fare)}</b></div>`).join('')}</div>`}
+function pTrips(){const l=S.trips.filter(t=>t.pid===S.me.p).sort((a,b)=>b.t-a.t);return `<h3 style="font-size:26px;margin-top:8px">${T('Your trips')}</h3>${S.gw.list.filter(g=>g.org===S.me.p).map(g=>`<button class="gwmine" data-a="gwmy" data-v="${g.id}">${gwScene(GWDI[g.d.to].sc)}<span><b>${esc(GWDI[g.d.to].n)}</b>FUO Getaway · ${gwDay(g.d.dep)} · ${g.id} · ${esc(gwStTxt(g))}</span></button>`).join('')}${upc()}${l.length&&(S.sched||[]).length?'<p class="ey" style="margin-top:20px">Past</p>':''}<div class="list" style="margin-top:10px">${l.map(t=>`<div class="li"><span class="lrow"><span class="ic">${ic('car')}</span><span><b>${esc(P(t.to).n)}</b><br><span class="sm mut">${dm(t.t)} · from ${esc(P(t.from).n)}</span><br><span class="xs mut">${esc(short(U(t.did).name))} · rated ${t.rating||'-'}</span><br><span class="row nw" style="gap:14px"><button class="lnkb" data-a="rcpt" data-v="${t.id}">${ic('receipt')}Receipt</button><button class="lnkb" data-a="hdesk" data-v="p:${t.id}">Lost item or help</button></span></span></span><b>${R(t.fare)}</b></div>`).join('')}</div>`}
 function pAccount(){const u=U(S.me.p);return `<div class="row nw" style="gap:14px;margin-top:12px">${av(u.name,true)}<div><h3 style="font-size:20px">${esc(u.name)}</h3><div class="sm mut">${esc(u.phone)} · ${esc(u.email)}</div></div></div>
  <div class="card"><h3>Verification</h3><div class="list sm">${[['phone','Phone number'],['msg','Email address'],['doc','Government ID'],['camera','Selfie face match · '+u.face]].map(([i,k])=>`<div class="li"><span class="lrow"><span class="ic">${ic(i)}</span>${k}</span>${tag('ok','Passed','check')}</div>`).join('')}</div></div>
  ${secCard('p')}
@@ -1259,7 +1396,7 @@ function wizNext(){
 function dDrive(){
  const d=D(S.me.d),u=U(S.me.d),t=S.trip&&S.trip.did===S.me.d?S.trip:null;
  const head=`<div class="row between nw" style="margin:4px 0 12px"><div><p class="xs mut" style="font-weight:700">Today's earnings</p><div style="font-size:28px;font-weight:800;letter-spacing:-.02em">${R(d.earn)}</div><p class="xs mut">${d.trips} trips · ${u.rating.toFixed(2)} rating · <b style="color:var(--ok)">cash-free car</b></p></div><button class="btn ${d.online?'acc':'ghost'}" data-a="online" ${t?'disabled':''}>${ic('power')}${d.online?'Online':'Go online'}</button></div>`;
- if(!t)return head+dRate()+`<div class="mapbox mid">${map({key:'d',dark:true,drivers:true,view:fitView([d.pos],20,.86)})}</div><div class="card" style="text-align:center"><div class="ic" style="width:52px;height:52px;border-radius:50%;background:var(--pan2);margin:0 auto;color:${d.online?'var(--acc)':'var(--mut)'}">${ic(d.online?'search':'power')}</div><h3 style="margin-top:10px">${d.online?'Finding trips near you':'You are offline'}</h3><p class="sm mut" style="margin-top:4px">${d.online?'Requests go to the nearest verified driver. Request a ride from the Passenger app to try it.':'Go online to receive verified passengers.'}</p></div>`;
+ if(!t)return head+gwDrv()+dRate()+`<div class="mapbox mid">${map({key:'d',dark:true,drivers:true,view:fitView([d.pos],20,.86)})}</div><div class="card" style="text-align:center"><div class="ic" style="width:52px;height:52px;border-radius:50%;background:var(--pan2);margin:0 auto;color:${d.online?'var(--acc)':'var(--mut)'}">${ic(d.online?'search':'power')}</div><h3 style="margin-top:10px">${d.online?'Finding trips near you':'You are offline'}</h3><p class="sm mut" style="margin-top:4px">${d.online?'Requests go to the nearest verified driver. Request a ride from the Passenger app to try it.':'Go online to receive verified passengers.'}</p></div>`;
  const pu=U(t.pid),A=P(t.from),B=P(t.to);
  if(t.state==='offer'){const left=Math.max(0,12-t.tick);return head+`<div class="mapbox mid">${map({key:'d',dark:true,from:A.p,approach:path(d.pos,A.p,false,40),drivers:true,view:fitView([d.pos,A.p],20,.86)})}</div>
   <div class="sheet" style="box-shadow:0 -2px 0 var(--acc),0 -10px 30px -18px #0008"><div class="grab"></div><div class="row between nw"><div><p class="xs mut" style="font-weight:700">New request · ${CN[t.cls]}${t.pax>1?` · ${t.pax} passengers`:''}</p><div style="font-size:30px;font-weight:800">${R(t.fare*DS)}</div><p class="xs mut">You keep 80% of ${R(t.fare)} · no hidden deductions</p></div><div class="ring" style="width:56px;height:56px;margin:0"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="var(--pan2)" stroke-width="5"/><circle cx="28" cy="28" r="24" fill="none" stroke="var(--acc)" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="${(150.8*(1-left/12)).toFixed(1)}"/></svg><b style="font-size:18px;color:var(--ink)">${left}</b></div></div>
@@ -1331,7 +1468,8 @@ function phone(k){
  let body;
  if(ui.wiz&&ui.wiz.kind===k)body=sbar()+wizView();
  else if(!S.sess[k])body=sbar()+`<div class="scr" id="au-${k}">${authView(k)}</div>`;
- else{const f={p:{ride:pRide,safety:pSafety,trips:pTrips,wallet:pWallet,account:pAccount},d:{drive:dDrive,safety:dSafety,net:dNet,earn:dEarn,account:dAccount}}[k][cur];body=(mapTop?`<div class="sbar"><span>${hm(Date.now())}</span></div>`:sbar())+`<div class="scr" id="scr-${k}">${f()}</div><nav class="bnav">${tabs.map(([v,n,i])=>`<button data-a="${k}tab" data-v="${v}" aria-current="${cur===v}">${ic(i)}${T(n)}</button>`).join('')}</nav>`}
+ else{const f={p:{ride:pRide,safety:pSafety,trips:pTrips,wallet:pWallet,account:pAccount},d:{drive:dDrive,safety:dSafety,net:dNet,earn:dEarn,account:dAccount}}[k][cur];const fm=mapTop&&cur==='ride';let inner=f();if(fm){inner=inner.replace('<div class="grab"></div>',`<button class="grab" data-a="snap" aria-label="${ui.snap==='peek'?'Show details':'Lower to see the full map'}"></button>`).replace('<div class="mapbox','<div data-mvk="'+CURK+'" class="mapbox');if(ui.mv&&ui.mvk===CURK&&!ui.pk)inner+=`<button class="roundb mrc" data-a="recentre" aria-label="Recentre the map">${ic('nav')}</button>`;if(S.trip&&['enroute','arrived','ontrip','dropoff'].includes(S.trip.state))inner+=`<button class="msos" data-a="sos" data-v="Passenger" aria-label="SOS: get help now">${ic('sos')}SOS</button>`}
+ body=(mapTop?`<div class="sbar"><span>${hm(Date.now())}</span></div>`:sbar())+`<div class="scr${fm?' fm':''}" id="scr-${k}"${fm?` style="--shh:${ui.pk?38:(SNP[ui.snap]||.55)*100}%"`:''}>${inner}</div><nav class="bnav">${tabs.map(([v,n,i])=>`<button data-a="${k}tab" data-v="${v}" aria-current="${cur===v}">${ic(i)}${T(n)}</button>`).join('')}</nav>`}
  let ov='';
  if(ui.sos&&(ui.sos.by==='Passenger')===(k==='p'))ov=sosOverlay();
  else if(k==='p'&&S.trip&&S.trip.check)ov=checkOverlay();
@@ -1344,7 +1482,8 @@ function phone(k){
  else if(k==='p'&&!S.trip&&ui.ptab==='ride'&&ui.wto)ov=wtoOverlay();
  else if(k==='p'&&!S.trip&&ui.ptab==='ride'&&ui.sh)ov=shOverlay();
  if(!S.sess[k]||(ui.wiz&&ui.wiz.kind===k))ov='';
- return `<div class="phone"><div class="in ${k==='d'&&!S.dDay?'night':''}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${ov}<div class="homei"></div></div></div>`;
+ const gwl=k==='p'&&S.sess.p&&ui.gw&&!(ui.wiz&&ui.wiz.kind==='p')?gwOverlay():'';
+ return `<div class="phone"><div class="in ${k==='d'&&!S.dDay?'night':''}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
 }
 function side(k){
  const t=S.trip;
@@ -1353,7 +1492,7 @@ function side(k){
  const lsc=`<div class="card demo"><span class="ic">${ic('bolt')}</span><div style="flex:1"><b>Load-shedding</b><p class="sm mut">${lsStage()?`Stage ${lsStage()} until ${lsUntil()}: no power in ${lsOff().map(z=>z.n).join(', ')}.`:'Power is on everywhere.'} Routes, maps and alerts change straight away.</p><div class="lsseg" role="group" aria-label="Load-shedding stage">${[0,1,2,3,4,5,6].map(n=>`<button type="button" data-a="ls" data-v="${n}" aria-pressed="${lsStage()===n}">${n?n:'Off'}</button>`).join('')}</div></div></div>`;
  const intro=k==='p'?`<h2 style="font-size:36px">Passenger app</h2><p class="lead">Book a ride and follow it end to end: verified matching, PIN check, live tracking, AI safety alerts and automatic payment. Everything you do reaches the driver app, the security control room and admin in real time.</p>`:`<h2 style="font-size:36px">Driver app</h2><p class="lead">You are ${esc(U(S.me.d).name)}, in night mode. Request a ride from Sandton City or Melrose Arch in the Passenger app and the offer lands here: accept it, then enter the passenger's PIN to start.</p>`;
  const oi=openIncs();
- return `${intro}${ctl}${dur}${lsc}${oi.length?`<div class="alert sos" style="align-items:center">${ic('sos')}<b style="flex:1">${oi.length} open incident${oi.length>1?'s':''} in the control room</b><button class="btn sm" data-go="security" style="background:#fff;color:#111">Open portal</button></div>`:''}
+ return `${intro}${k==='p'?gwSide():''}${ctl}${dur}${lsc}${oi.length?`<div class="alert sos" style="align-items:center">${ic('sos')}<b style="flex:1">${oi.length} open incident${oi.length>1?'s':''} in the control room</b><button class="btn sm" data-go="security" style="background:#fff;color:#111">Open portal</button></div>`:''}
  <h2>Live system feed</h2><div class="feed">${S.feed.slice(0,12).map(f=>`<div class="${f.k}"><time>${hm(f.t)}</time><span>${esc(f.m)}</span></div>`).join('')||'<p class="mut sm">Events from every module appear here.</p>'}</div>
  <button class="btn sm ghost" data-a="reset" style="margin-top:16px">Reset demo data</button>`;
 }
@@ -1452,7 +1591,8 @@ function vCorp(){
 const VIEWS=[['passenger','Passenger','user'],['driver','Driver','car'],['security','Security','shield'],['admin','Admin','grid'],['corporate','Corporate','building']];
 const VID=VIEWS.map(v=>v[0]);
 function render(){
- const keep={};document.querySelectorAll('.scr').forEach(e=>{if(e.id)keep[e.id]=e.scrollTop});const kss=[...document.querySelectorAll('.shs,.cmsgs2')].map(e=>e.scrollTop);
+ const keep={};document.querySelectorAll('.scr').forEach(e=>{if(e.id)keep[e.id]=e.scrollTop});const kss=[...document.querySelectorAll('.shs,.cmsgs2')].map(e=>e.scrollTop);const fe0=document.querySelector('.scr.fm>.sheet'),fst=fe0?fe0.scrollTop:0,fk0=fe0&&fe0.parentNode.querySelector(':scope>.mapbox')?.dataset.mvk;
+ const gb0=document.getElementById('gwb0'),gbk=gb0&&gb0.dataset.k,gbs=gb0?gb0.scrollTop:0;
  const v=ui.view;
  $('#nav').innerHTML=VIEWS.map(([k,n,i])=>`<button data-go="${k}" aria-current="${k===v}">${ic(i)}${n}</button>`).join('');
  let h='';
@@ -1463,8 +1603,11 @@ function render(){
  else h=vCorp();
  $('#app').innerHTML=h;mountTiles();
  for(const k in keep){const e=document.getElementById(k);if(e)e.scrollTop=keep[k]}
+ {const fe1=document.querySelector('.scr.fm>.sheet');if(fe1&&fk0&&fe1.parentNode.querySelector(':scope>.mapbox')?.dataset.mvk===fk0)fe1.scrollTop=fst}
  document.querySelectorAll('.shs,.cmsgs2').forEach((e,i)=>{if(kss[i])e.scrollTop=kss[i]});
  document.querySelectorAll('.cmsgs').forEach(e=>e.scrollTop=e.scrollHeight);
+ {const fe=document.querySelector('.scr.fm');if(fe&&fe.clientWidth){ui.fmW=fe.clientWidth;ui.fmH=fe.clientHeight}}
+ {const gb=document.getElementById('gwb0');if(gb&&gb.dataset.k===gbk)gb.scrollTop=gbs}
  sbSync();
 }
 function sbSync(){document.querySelectorAll('.scr').forEach(e=>{const b=e.closest('.phone')?.querySelector('.sbar');if(b)b.classList.toggle('sc',e.scrollTop>40)})}
@@ -1537,13 +1680,13 @@ function wResHTML(){
  if(W.on&&W.target==='wto')return `<div class="listen"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span><p class="ltxt" id="ltxt">${esc((W.fin+' '+W.partial).trim())||'Listening…'}</p><p class="sm mut">Say a place in your own words, like “Rosebank Gautrain” or “the airport”. Tap the mic again when you're done.</p></div>`;
  if(!W.q.trim()){const f=ui.wto;const sug=(f==='from'?['sandton','home','work','melrose']:['home','work','airport','rosebank','gautrb']).filter(id=>id!==(f==='from'?ui.to:ui.from)).map(P);
   return `<p class="ey" style="margin:8px 2px 2px">Suggested</p>${sug.map(p=>cand(p)).join('')}<p class="aiby">${ic('mic')}Don't feel like typing? Tap the mic and say where you're going.</p>`}
- if(!W.res.length)return W.busy?`<p class="aiby"><span class="spin"></span>FUO AI is finding the place…</p>`:`<p class="note">No place matches “${esc(W.q)}”. Try a landmark, mall or suburb.</p>`;
+ if(!W.res.length)return W.busy?`<p class="aiby"><span class="spin"></span>FUO AI is finding the place…</p>`:`<p class="note">No place on this demo map matches “${esc(W.q)}”. The demo map covers Johannesburg only. The real app searches streets and places anywhere in the world. You can also choose the spot on the map.</p>`;
  return `${W.heard?`<div class="heard">We heard<b>“${esc(W.heard)}”</b></div><p class="sm" style="margin:8px 2px 0;font-weight:700">Is this the right place?</p>`:''}${W.res.map((m,i)=>cand(P(m.id),m.s,i===0)).join('')}<p class="aiby">${W.busy?'<span class="spin"></span>FUO AI is double-checking what you said…':W.by==='ai'?ic('bolt')+'Matched by FUO AI to what you said. Tap to confirm.':ic('search')+'Matched on your phone. Tap to confirm.'}</p>`}
 function wRes(){const e=document.getElementById('wto-res');if(e)e.innerHTML=wResHTML()}
 function wtoOverlay(){const f=ui.wto;const lis=W.on&&W.target==='wto';
  return `<div class="wov"><div class="wtop"><button class="roundb flat" data-a="wtox" aria-label="Back">${ic('back')}</button><b>${f==='from'?'Change pickup':/^s\d$/.test(f)?'Change stop '+(+f.slice(1)+1):'Where to?'}</b></div>
  <div class="wsrch"><span class="ic">${ic('search')}</span><input id="wto-q" autocomplete="off" aria-label="${f==='from'?'Search pickup':'Search destination'}" placeholder="${f==='from'?'Search pickup':'Say or type a place'}" value="${esc(W.q)}"><button class="mic ${lis?'on':''}" data-a="mic" data-v="wto" aria-label="${lis?'Stop listening':'Say the place'}">${ic('mic')}</button></div>
- <div id="wto-res">${wResHTML()}</div></div>`}
+ <div class="wq"><button class="recb" data-a="pk" data-v="${esc(f||'to')}"><span class="ic">${ic('pin')}</span><span><b>Choose on the map</b><span class="xs mut">Drag the map and drop a pin on the exact spot</span></span></button></div><div id="wto-res">${wResHTML()}</div><p class="xs mut" style="margin:14px 4px 0">This demo's map covers Johannesburg. The real FUO app searches streets and places anywhere in the world.</p></div>`}
 
 /* ---- chat ---- */
 const QRP=["I'm at the main entrance","Please wait 2 minutes","I'm wearing a red jacket","I have luggage","Call me when you arrive"];
@@ -1848,7 +1991,376 @@ function helpOverlay(k){const h=ui.hsh;const L=k==='p'?HCP:HCD;const cat=L.find(
   <button class="btn pri full xl" data-a="hsend" style="margin-top:14px">${h.cat==='lost'?'Contact my driver':h.cat==='found'?'Report found item':'Send to FUO help desk'}</button>`}
  return `<div class="ovl"><div class="sheet shs"><button class="roundb flat shc" data-a="hx" aria-label="Close">${ic('x')}</button>${body}</div></div>`}
 
+/* ===================== FUO Getaway: holiday travel with a private driver =====================
+   Same pricing rules as the platform API (apps/api/src/modules/getaway/pricing.ts). In this demo,
+   payments, invitations, drivers and tracking are simulated; nothing is charged or sent. */
+const GWR={perKm:7,night:700,day:700,standby:350,localKm:60,toll:.30,park:50,seat:150,maxKm:700,maxH:10,lead:5,vat:.15,fee:.18,payH:72,payBeforeH:48,canc:[[7,1],[2,.75],[0,.5]]};
+const GWC=[
+ {k:'bakkie_4x4',n:'4×4 Double Cab Bakkie',img:'car/fuo/getaway_bakkie.webp',models:'Ford Ranger · Toyota Hilux · Isuzu D-Max · VW Amarok',pax:4,bags:6,am:['Secure lockable canopy','Air conditioning','4×4 for gravel roads and parks','USB charging'],fit:'Couples and small families with plenty of gear',car:'Ford Ranger 2.0 XLT double cab with canopy',plate:'HG 41 KX GP',m3d:true},
+ {k:'suv_4x4',n:'SUV / 4×4',img:'car/fuo/business.webp',models:'Toyota Fortuner · Ford Everest · Toyota Land Cruiser',pax:6,bags:4,am:['Air conditioning','Third-row seats','4×4','Leather seats'],fit:'Families of up to six',car:'Toyota Fortuner 2.8 GD-6 4×4',plate:'JK 22 PL GP'},
+ {k:'exec_shuttle',n:'Executive Shuttle',img:'car/fuo/shuttle.webp',models:'Toyota Quantum · Mercedes-Benz Sprinter',pax:13,bags:13,am:['Air conditioning','Reclining seats','Luggage space for everyone','USB charging'],fit:'Big families, friends, church and team groups',car:'Toyota Quantum 2.8 14-seater',plate:'FT 09 QM GP'},
+ {k:'vip_vclass',n:'VIP V-Class',img:'car/fuo/exec.webp',models:'Mercedes-Benz V250 · V300',pax:7,bags:6,am:['Climate control','Wi-Fi','Captain seats','Water and charging at every seat'],fit:'Premium family holidays and celebrations',car:'Mercedes-Benz V300d Avantgarde',plate:'VC 300 GP'}];
+const GWCK=Object.fromEntries(GWC.map(c=>[c.k,c]));
+const GWAR=[
+ {k:'dedicated',L:'A',n:'Dedicated chauffeur',s:'Your driver stays with you and drives you every day during agreed hours.'},
+ {k:'stay_park',L:'B',n:'Stay, Park & Return',s:'Your driver stays nearby on standby and drives you home at the end. Standby days are charged.'},
+ {k:'drop_collect',L:'C',n:'Drop Off & Collect Later',s:'We drop you, the driver goes home, then comes back to fetch you. Empty kilometres are charged.'},
+ {k:'one_way',L:'D',n:'One-way transfer',s:'We take you there. The vehicle drives back to base empty, which is charged.'}];
+const GWARK=Object.fromEntries(GWAR.map(a=>[a.k,a]));
+/* Road distances from Johannesburg are typical N-road figures; the live app routes the real road. */
+const GWD=[
+ {id:'umhlanga',n:'Umhlanga & Durban',r:'KwaZulu-Natal coast',km:580,ll:[31.08,-29.72],sc:'beach',b:'Warm Indian Ocean, promenade walks'},
+ {id:'kruger',n:'Kruger National Park',r:'Skukuza, Mpumalanga',km:470,ll:[31.59,-24.99],sc:'bush',b:'Big Five game drives at sunrise'},
+ {id:'capetown',n:'Cape Town',r:'Western Cape',km:1400,ll:[18.42,-33.92],sc:'table',b:'Table Mountain, beaches and winelands'},
+ {id:'drakensberg',n:'Drakensberg',r:'Champagne Valley',km:380,ll:[29.38,-29.07],sc:'mountain',b:'Hikes, rock pools and clean air'},
+ {id:'ballito',n:'Ballito',r:'Dolphin Coast',km:620,ll:[31.21,-29.54],sc:'beach',b:'Tidal pools and family beaches'},
+ {id:'suncity',n:'Sun City & Pilanesberg',r:'North West',km:170,ll:[27.09,-25.33],sc:'bush',b:'Resort fun and a malaria-free reserve'},
+ {id:'clarens',n:'Clarens',r:'Free State',km:300,ll:[28.42,-28.52],sc:'mountain',b:'Sandstone cliffs, art and craft beer'},
+ {id:'knysna',n:'Knysna',r:'Garden Route',km:1150,ll:[23.05,-34.04],sc:'lagoon',b:'Lagoon, forests and oysters'},
+ {id:'graskop',n:'Graskop & Panorama Route',r:'Mpumalanga',km:400,ll:[30.84,-24.93],sc:'mountain',b:'God\'s Window and waterfalls'}];
+const GWDI=Object.fromEntries(GWD.map(d=>[d.id,d]));
+const GWS=[{id:'harrismith',n:'Harrismith (N3)',ll:[29.13,-28.27]},{id:'dullstroom',n:'Dullstroom',ll:[30.1,-25.42]},{id:'bloem',n:'Bloemfontein (N1)',ll:[26.21,-29.12]},{id:'colesberg',n:'Colesberg (N1)',ll:[25.1,-30.72]},{id:'pmb',n:'Pietermaritzburg',ll:[30.38,-29.6]},{id:'hazyview',n:'Hazyview',ll:[31.06,-25.05]}];
+const GWSI=Object.fromEntries(GWS.map(s=>[s.id,s]));
+/* Usual stopovers on the main road to each destination (N3, N4, N1, N12). */
+const GWWAY={umhlanga:['harrismith','pmb'],ballito:['harrismith','pmb'],drakensberg:['harrismith'],clarens:['harrismith'],kruger:['dullstroom','hazyview'],graskop:['dullstroom'],capetown:['bloem','colesberg'],knysna:['bloem','colesberg'],suncity:[]};
+const gwOnWay=(sid,to)=>(GWWAY[to]||[]).includes(sid);
+const GWSTEPS=['Plan','Vehicle','Arrangement','Accommodation','Review','Pay or split','Driver','Enjoy'];
+const GWTAG=['Don\'t feel like driving this holiday? We\'ve got you.','Your holiday starts at your doorstep.','FUO Getaway — You relax. We drive.','Travel together. Pay together. Enjoy together.','Your destination. Your people. Your private driver.'];
+const GWDRV=[{uid:'gx1',n:'Bongani Zwane',r:4.96,trips:212},{uid:'gx2',n:'Mpho Radebe',r:4.93,trips:187},{uid:'gx3',n:'Johan Pretorius',r:4.91,trips:164}];
+const JHB=[28.05,-26.2];
+
+const RR=n=>{const [i,f]=Math.abs(n).toFixed(2).split('.');return (n<0?'−':'')+'R'+i.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+'.'+f};
+const gwT=s=>new Date(s).getTime();
+const gwDay=s=>new Date(s).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
+const gwDT=s=>gwDay(s)+' · '+hm(gwT(s));
+const gwIso=t=>{const d=new Date(t);d.setSeconds(0,0);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+const gwR2=n=>Math.round(n*100)/100;
+const gwPax=d=>d.ad+d.ch;
+const gwG=id=>(S.gw.list||[]).find(g=>g.id===id);
+function gwDraft(){const n=new Date();n.setDate(n.getDate()+14);n.setHours(7,0,0,0);const r=new Date(n);r.setDate(r.getDate()+6);r.setHours(10,0,0,0);
+ return {from:'home',to:'umhlanga',stops:['harrismith'],dep:gwIso(n),ret:gwIso(r),ad:2,ch:2,bags:4,seats:1,spec:'Two surfboards',instr:'Please stop every 2 hours for the children.',cat:'',arr:'dedicated',hs:'08:00',he:'18:00',acc:'inc'}}
+function gwKm(d){const D=GWDI[d.to];return {out:D.km+(d.stops||[]).length*12,back:D.km}} /* each stopover adds about 12 km of detour */
+function gwNights(d){if(!d.ret)return 0;const a=new Date(d.dep.slice(0,10)+'T00:00'),b=new Date(d.ret.slice(0,10)+'T00:00');return Math.max(0,Math.round((b-a)/864e5))}
+function gwHours(d){const [a,b]=d.hs.split(':').map(Number),[c,e]=d.he.split(':').map(Number);return (c*60+e-a*60-b)/60}
+function gwCheckPlan(d){const e=[];const lead=gwT(d.dep)-Date.now();
+ if(!(lead>=GWR.lead*864e5))e.push(`Book at least ${GWR.lead} days before departure. The earliest you can leave is ${gwDay(Date.now()+GWR.lead*864e5+36e5)}.`);
+ if(d.arr!=='one_way'&&!(gwT(d.ret)>gwT(d.dep)))e.push('The return must be after the departure.');
+ if(d.seats>d.ch)e.push('You asked for more child seats than children.');
+ if(gwPax(d)<1)e.push('Add at least one passenger.');return e}
+/* The quote: same formulas as the server. */
+function gwQ(arr,d){
+ const R0=GWR,{out,back}=gwKm(d),df=k=>k>0?Math.ceil(k/R0.maxKm):0;
+ const nights=arr==='one_way'?0:gwNights(d),days=nights+1,oD=df(out),bD=df(back),notes=[];
+ let kO=out,kB=back,empty=0,local=0,sd=0,acc=0,er=0,sb=0,pd=0,ok=true,why='';
+ if(arr==='dedicated'){const dd=Math.max(0,days-oD-bD);local=dd*R0.localKm;sd=days;acc=nights;er=Math.max(0,oD-1)+Math.max(0,bD-1);pd=dd;notes.push(`Your driver works up to ${R0.maxH} hours a day (${d.hs}–${d.he}) with breaks and a full night's rest. It is not a 24-hour service.`)}
+ else if(arr==='stay_park'){sd=Math.min(days,oD+bD);acc=nights;er=Math.max(0,oD-1)+Math.max(0,bD-1);sb=Math.max(0,days-sd);pd=Math.max(0,days-oD-bD);notes.push('Extra trips during the holiday are charged per kilometre and depend on the driver being available.');if(sb)notes.push(`Standby fee: ${RR(R0.standby)} for each of the ${sb} day${sb>1?'s':''} your driver waits without driving.`)}
+ else if(arr==='drop_collect'){empty=out+back;const dt=df(out*2),ct=df(back*2);sd=dt+ct;er=Math.max(0,dt-1)+Math.max(0,ct-1);acc=er;if(dt+ct>days+1){ok=false;why='The holiday is too short for the driver to go home and come back. Choose A or B.'}notes.push('The driver goes home after dropping you off and drives back to collect you. Those empty kilometres are charged.');if(acc)notes.push('Accommodation is charged only for overnight stops on the road.')}
+ else{kB=0;empty=out;const t=df(out*2);sd=t;er=Math.max(0,t-1);acc=er;notes.push('No return collection is booked. The vehicle drives back to its base empty, which is charged.')}
+ if(d.acc==='own'&&(arr==='dedicated'||arr==='stay_park')){acc=er;notes.push('You provide the driver\'s private room with a bed, bathroom access and privacy. The driver must accept this before the booking is confirmed.')}
+ const kt=kO+kB+empty+local,pk=R0.perKm;
+ const L=(k,l,q,u,to)=>({k,l,q,u,a:gwR2(q*u),to});
+ const lines=[L('out','Outbound journey',kO,pk,'c'),L('back','Return journey',kB,pk,'c'),L('empty',arr==='one_way'?'Vehicle repositioning (empty)':'Driver going home and back (empty)',empty,pk,'c'),
+  L('local',arr==='dedicated'?'Holiday driving (estimate)':'Extra trips',local,pk,'c'),L('days','Driver service days',sd,R0.day,'c'),L('standby','Driver standby days',sb,R0.standby,'c'),
+  L('acc','Driver accommodation nights',acc,R0.night,'f'),L('seats','Child seats',d.seats||0,R0.seat,'c'),L('tolls','Toll fees (estimate)',kt,R0.toll,'p'),L('park','Parking (estimate)',pd,R0.park,'p')].filter(l=>l.a>0||l.k==='out');
+ const sum=f=>gwR2(lines.filter(f).reduce((s,l)=>s+l.a,0));
+ const tot=sum(()=>true),com=sum(l=>l.to==='c'),allow=sum(l=>l.to==='f'),reim=sum(l=>l.to==='p'),fee=gwR2(com*R0.fee);
+ return {arr,ok,why,days,nights,km:{out:kO,back:kB,empty,local,tot:kt},sd,acc,er,sb,lines,tot,vat:gwR2(tot*R0.vat/(1+R0.vat)),drv:{com,fee,allow,reim,pay:gwR2(com-fee+allow+reim)},notes}}
+function gwFits(c,d){return gwPax(d)<=c.pax&&d.bags<=c.bags}
+function gwAlloc(amount,w){const c=Math.round(amount*100),tw=w.reduce((a,b)=>a+b,0)||1;const raw=w.map(x=>c*x/tw),fl=raw.map(Math.floor);let left=c-fl.reduce((a,b)=>a+b,0);raw.map((x,i)=>[x-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){fl[i]++;left--}});return fl.map(x=>x/100)}
+function gwRefund(daysBefore){if(daysBefore<0)return 0;for(const [d,p] of GWR.canc)if(daysBefore>=d)return p;return 0}
+function gwPaid(g){return gwR2(g.people.reduce((s,p)=>s+(p.paid||0),0))}
+function gwState(g){const paid=gwPaid(g);return {paid,out:gwR2(g.q.tot-paid),pend:g.people.filter(p=>p.st==='pending').length,pct:Math.min(100,paid/g.q.tot*100)}}
+function gwBusy(uid,g){const a=gwT(g.d.dep),b=g.d.ret?gwT(g.d.ret):a+2*864e5;return S.gw.list.some(x=>x!==g&&x.driver&&x.driver.uid===uid&&!['cancelled','completed'].includes(x.status)&&a<(x.d.ret?gwT(x.d.ret):gwT(x.d.dep)+2*864e5)&&gwT(x.d.dep)<b)}
+function gwConfirm(g){if(['pending','replacing'].includes(g.status)&&g.driver&&gwPaid(g)>=g.q.tot-0.004){g.status='confirmed';g.conf=Date.now();feed(`Getaway ${g.id} confirmed: fully paid and ${g.driver.n} accepted`,'k');toast(`${g.id} is confirmed. Enjoy your holiday!`);if(ui.gw&&ui.gw.id===g.id&&ui.gw.s>=5)ui.gw.s=7}}
+function gwMe(){return U(S.me.p)}
+
+/* ---------- pictures: illustrated scenes (stand-ins for licensed photography) ---------- */
+let GWN=0;
+function gwScene(kind){const u='g'+(GWN++);const G=(id,a,b,c)=>`<linearGradient id="${u}${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/>${c?`<stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/>`:`<stop offset="1" stop-color="${b}"/>`}</linearGradient>`;
+ const shade=`<linearGradient id="${u}sh" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient>`;
+ let defs='',body='';
+ if(kind==='beach'||kind==='lagoon'){defs=G('s','#5fb3d9','#bfe3ef','#f7dcae')+G('w','#1f86ad','#2aa3c4');body=`<rect width="400" height="240" fill="url(#${u}s)"/><circle cx="300" cy="92" r="26" fill="#fff4d6" opacity=".9"/><rect y="128" width="400" height="56" fill="url(#${u}w)"/>${[138,150,162,172].map((y,i)=>`<path d="M${i*40} ${y}q30 -5 60 0t60 0t60 0t60 0t60 0t60 0t60 0" stroke="#fff" stroke-opacity=".45" stroke-width="2" fill="none"/>`).join('')}<path d="M0 180 Q200 166 400 184 V240 H0Z" fill="#ead2a0"/>${kind==='lagoon'?'<path d="M0 128 L60 96 L120 112 L190 84 L260 110 L330 90 L400 116 V130 H0Z" fill="#2f5a3d"/>':'<path d="M62 240 C70 190 78 160 96 130" stroke="#3b2a1a" stroke-width="7" fill="none"/><g fill="#2c4a2a"><path d="M96 130 q-40 -6 -62 14 q30 -20 62 -12z"/><path d="M96 130 q-20 -30 -50 -30 q34 6 50 28z"/><path d="M96 130 q10 -34 40 -40 q-26 16 -38 40z"/><path d="M96 130 q40 -10 60 10 q-30 -14 -60 -8z"/></g>'}`}
+ else if(kind==='table'){defs=G('s','#7fb6dc','#d9e8ef','#f4dcc0');body=`<rect width="400" height="240" fill="url(#${u}s)"/><path d="M40 150 L90 92 L130 86 L290 84 L320 92 L370 150Z" fill="#56656c"/><path d="M90 92 L130 86 L290 84 L320 92 L300 100 L110 102Z" fill="#6f7f86"/><path d="M0 150 L40 150 L60 120 L80 150 L370 150 L400 140 V168 H0Z" fill="#3f4d52"/><rect y="160" width="400" height="80" fill="#2c86a9"/>${[0,1,2,3,4,5,6,7,8,9].map(i=>`<rect x="${30+i*34}" y="${146-(i%3)*6}" width="14" height="${14+(i%3)*6}" fill="#e9e4da" opacity=".85"/>`).join('')}<path d="M0 196 Q200 184 400 200 V240 H0Z" fill="#ead6ad"/>`}
+ else if(kind==='bush'){defs=G('s','#f3a95d','#e07448','#8a3f55');body=`<rect width="400" height="240" fill="url(#${u}s)"/><circle cx="250" cy="150" r="44" fill="#ffd38a" opacity=".95"/><path d="M0 168 Q120 156 220 166 T400 160 V240 H0Z" fill="#8a5a2c"/><path d="M0 190 Q200 176 400 196 V240 H0Z" fill="#5a3a1e"/><g fill="#24160e"><path d="M96 190 V150" stroke="#24160e" stroke-width="5"/><path d="M40 146 Q96 118 160 144 Q120 132 96 134 Q70 132 40 146Z"/><path d="M96 150 L80 140 M96 150 L114 140" stroke="#24160e" stroke-width="3"/></g><g fill="#24160e"><rect x="318" y="150" width="4" height="40"/><rect x="330" y="150" width="4" height="40"/><path d="M314 150 h26 v-10 h-26z"/><path d="M336 142 L350 96 L356 98 L344 146Z"/><path d="M348 96 h12 v6 h-12z"/></g>`}
+ else{defs=G('s','#8fb9d8','#dfe9ee');body=`<rect width="400" height="240" fill="url(#${u}s)"/><path d="M0 150 L60 96 L110 128 L170 70 L230 120 L290 82 L350 124 L400 100 V240 H0Z" fill="#8ea4b4"/><path d="M170 70 L186 86 L176 84 L164 92Z M290 82 L304 96 L292 94Z" fill="#fff" opacity=".85"/><path d="M0 170 L80 130 L150 160 L220 118 L300 156 L360 136 L400 150 V240 H0Z" fill="#62798b"/><path d="M0 196 Q120 170 230 190 T400 184 V240 H0Z" fill="#5f8a47"/><path d="M0 220 Q200 200 400 222 V240 H0Z" fill="#4a7338"/>`}
+ return `<svg class="scn" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${defs}${shade}</defs>${body}<rect width="400" height="240" fill="url(#${u}sh)"/></svg>`}
+
+/* ---------- South Africa route map (illustrative outline) ---------- */
+const GWSA=[[16.45,-28.63],[17.1,-29.9],[17.9,-31.3],[18.2,-32.6],[18,-32.9],[18.4,-33.9],[18.8,-34.4],[19.4,-34.6],[20,-34.8],[20.9,-34.4],[21.8,-34.4],[22.6,-33.95],[23.4,-34.05],[24.4,-34.1],[25.6,-33.95],[26.5,-33.75],[27.4,-33.2],[28.2,-32.6],[29,-31.9],[29.9,-31.1],[30.6,-30.3],[31.1,-29.6],[31.5,-29.2],[32,-28.6],[32.4,-28],[32.6,-27.2],[32.9,-26.85],[32.1,-26.8],[31.95,-25.95],[31.95,-24.4],[31.55,-23.5],[31.3,-22.4],[30.2,-22.3],[29.4,-22.2],[28.3,-22.6],[27.3,-23.4],[26.8,-24.2],[26,-24.7],[25.6,-25.6],[24.8,-25.8],[23.5,-25.3],[22.8,-25.6],[21.6,-26.8],[20.8,-26.85],[20.6,-26.4],[20,-24.8],[20,-28.4],[19,-28.9],[18.2,-28.9],[17.4,-28.7]];
+const GWLS=[[27.4,-29.6],[28,-28.9],[28.7,-28.6],[29.4,-29.2],[29.2,-29.9],[28.4,-30.6],[27.6,-30.4]];
+const gwP=([lo,la])=>[((lo-16)*20).toFixed(1),((-22-la)*22).toFixed(1)];
+function gwMap(d,o={}){const pts=[JHB,...(d.stops||[]).map(s=>GWSI[s].ll),GWDI[d.to].ll];const pp=pts.map(gwP);
+ const dl=-((Date.now()%1400)/1000);
+ 
+ const xs=pp.map(p=>+p[0]),ys=pp.map(p=>+p[1]);let vw=Math.max(130,(Math.max(...xs)-Math.min(...xs))*1.5+40),vh=vw*250/300;if((Math.max(...ys)-Math.min(...ys))*1.4+36>vh){vh=(Math.max(...ys)-Math.min(...ys))*1.4+36;vw=vh*300/250}vw=Math.min(vw,320);vh=Math.min(vh,vw*250/300);const vx=Math.max(0,Math.min(340-vw,(Math.min(...xs)+Math.max(...xs))/2-vw/2)),vy=Math.max(0,Math.min(300-vh,(Math.min(...ys)+Math.max(...ys))/2-vh/2)),k=vw/300;
+ const jl=+pp.at(-1)[0]>+pp[0][0],K=o.pick?1:k;
+ const vR=o.pick?320:vx+vw,dR=jl&&+pp.at(-1)[0]+9*K+GWDI[d.to].n.length*5.9*K<vR;
+ let live='';if(o.prog!=null){const segs=[];let tot=0;for(let i=1;i<pp.length;i++){const l=Math.hypot(pp[i][0]-pp[i-1][0],pp[i][1]-pp[i-1][1]);segs.push(l);tot+=l}let r=o.prog*tot,i=0;while(i<segs.length-1&&r>segs[i]){r-=segs[i];i++}const f=Math.min(1,r/segs[i]),x=+pp[i][0]+(pp[i+1][0]-pp[i][0])*f,y=+pp[i][1]+(pp[i+1][1]-pp[i][1])*f;live=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(11*K).toFixed(2)}" fill="var(--acc)" opacity=".25"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(6*K).toFixed(2)}" fill="var(--acc)" stroke="#fff" stroke-width="2.5"/>`}
+ return `<div class="gwmap"><svg viewBox="${o.pick?'20 40 300 250':`${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`}" style="--k:${o.pick?1:k.toFixed(3)}" role="img" aria-label="Route map from Johannesburg to ${esc(GWDI[d.to].n)}"><path d="M${GWSA.map(gwP).join('L')}Z" fill="var(--pan2)" stroke="var(--line)" stroke-width="1.5"/><path d="M${GWLS.map(gwP).join('L')}Z" fill="var(--bg)" stroke="var(--line)"/>
+ ${o.pick?GWD.map(x=>{const [a,b]=gwP(x.ll);return `<g class="gwpin" data-a="gwset" data-v="to:${x.id}"><circle cx="${a}" cy="${b}" r="${(9*K).toFixed(2)}" fill="transparent"/><circle cx="${a}" cy="${b}" r="${(3.5*K).toFixed(2)}" fill="${x.id===d.to?'var(--ink)':'var(--mut)'}"/></g>`}).join(''):''}
+ <polyline points="${pp.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--ink)" stroke-opacity=".18" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+ <polyline class="gwroute" style="animation-delay:${dl}s" points="${pp.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+ ${pp.slice(1,-1).map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${(4*K).toFixed(2)}" fill="var(--pan)" stroke="var(--acc)" stroke-width="2"/><text x="${+p[0]+7*K}" y="${+p[1]+4*K}" class="gwml">${esc(GWSI[d.stops[i]].n.replace(/ \(.*\)/,''))}</text>`).join('')}
+ <circle cx="${pp[0][0]}" cy="${pp[0][1]}" r="${(5.5*K).toFixed(2)}" fill="var(--ink)" stroke="#fff" stroke-width="2"/><text x="${+pp[0][0]+(jl?-8:8)*K}" y="${+pp[0][1]-6*K}" text-anchor="${jl?'end':'start'}" class="gwml b">Johannesburg</text>
+ <circle cx="${pp.at(-1)[0]}" cy="${pp.at(-1)[1]}" r="${(6.5*K).toFixed(2)}" fill="var(--acc)" stroke="#fff" stroke-width="2.5"/><text x="${+pp.at(-1)[0]+(dR?9:-9)*K}" y="${+pp.at(-1)[1]+(dR?4:-10)*K}" text-anchor="${dR?'start':'end'}" class="gwml b">${esc(GWDI[d.to].n)}</text>${live}</svg>
+ <p class="xs mut" style="padding:0 12px 10px">${o.pick?'Tap a dot to choose a destination. ':''}Illustrative map. The live app shows the real road route.</p></div>`}
+
+/* ---------- small building blocks ---------- */
+const gwCnt=(lab,sub,k,v,min=0,max=20)=>`<div class="gwrow"><div><b>${lab}</b>${sub?`<div class="xs mut">${sub}</div>`:''}</div><div class="cnt"><button data-a="gwn" data-v="${k}:-1" aria-label="Fewer ${esc(lab)}" ${v<=min?'disabled':''}>${ic('minus')}</button><b>${v}</b><button data-a="gwn" data-v="${k}:1" aria-label="More ${esc(lab)}" ${v>=max?'disabled':''}>${ic('plus')}</button></div></div>`;
+const gwLn=(a,b,c='')=>`<div class="gwln ${c}"><span>${a}</span><span>${b}</span></div>`;
+function gwLines(q,full){return q.lines.map(l=>gwLn(`${esc(l.l)}${full?`<span class="xs"> · ${l.k==='tolls'?`${l.q} km × R${l.u.toFixed(2)}`:`${l.q} × ${RR(l.u)}`}</span>`:''}`,RR(l.a))).join('')+`<div class="gwtot"><span>Total</span><span>${RR(q.tot)}</span></div><p class="xs mut" style="margin-top:4px">Includes VAT of ${RR(q.vat)} and FUO's platform charge. Tolls and parking are estimates passed on at cost.</p>`}
+function gwHead(t,sub,back){return `<div class="gwh"><button class="roundb" data-a="${back}" aria-label="Back">${ic('back')}</button><div style="flex:1;min-width:0"><p class="ey">${sub}</p><h3 style="font-size:19px;line-height:1.15">${t}</h3></div><button class="roundb" data-a="gwclose" aria-label="Close Getaway">${ic('x')}</button></div>`}
+function gwSteps(s){return `<div class="gwsteps" aria-label="Step ${s+1} of 8">${GWSTEPS.map((n,i)=>`<i class="${i<s?'on':i===s?'cur':''}" title="${n}"></i>`).join('')}</div>`}
+
+/* ---------- the landing page ---------- */
+function gwIntro(){const mine=S.gw.list.filter(g=>g.org===S.me.p&&g.status!=='cancelled');const tg=GWTAG[Math.floor(Date.now()/4000)%GWTAG.length];
+ return `<div class="gwh"><button class="roundb" data-a="gwclose" aria-label="Close">${ic('back')}</button><div style="flex:1"><p class="ey">FUO Getaway</p></div></div><div class="gwb">
+ <div class="gwhero" style="min-height:300px">${gwScene('beach')}<span class="gwtag">${ic('star')}Holiday & Getaway</span><h2 style="margin-top:6px">You relax.<br>We drive.</h2><p class="sm" style="opacity:.92;margin-top:6px;min-height:36px">${esc(tg)}</p><img src="car/fuo/getaway_bakkie.webp" alt="" class="gwhcar"></div>
+ <p class="sm" style="margin-top:14px">Your own verified driver takes your family or group from your door to the coast, the bush or the mountains, in a spacious shuttle vehicle. No long drive, no fatigue, no parking stress.</p>
+ ${mine.length?`<p class="ey" style="margin-top:18px">Your getaways</p>${mine.map(g=>`<button class="gwmine" data-a="gwmy" data-v="${g.id}">${gwScene(GWDI[g.d.to].sc)}<span><b>${esc(GWDI[g.d.to].n)}</b>${gwDay(g.d.dep)} · ${g.id} · ${gwStTxt(g)}</span></button>`).join('')}`:''}
+ <p class="ey" style="margin-top:18px">How it works</p><div class="gwhow">${GWSTEPS.map((n,i)=>`<div><b>${i+1}</b><span>${n}</span></div>`).join('')}</div>
+ <p class="ey" style="margin-top:18px">Popular this season</p><div class="gwdest">${GWD.slice(0,4).map(x=>`<button data-a="gwplan" data-v="${x.id}">${gwScene(x.sc)}<span><b>${esc(x.n)}</b>${x.km} km · from ${RR(gwQ('dedicated',{...gwDraft(),to:x.id,stops:[],seats:0}).tot)}</span></button>`).join('')}</div>
+ <p class="xs mut" style="margin-top:6px">From-prices: 2 adults, 2 children, 6 nights with a dedicated chauffeur. Scenes are illustrations; licensed destination photos go here in the live app.</p>
+ <div class="card"><h3>${ic('shieldc')} Safe, rested, verified</h3><p class="sm mut" style="margin-top:6px">Every driver is ID-verified with a valid licence and PDP, insured, and drives a roadworthy vehicle. Drivers take breaks every 2 hours, drive at most ${GWR.maxKm} km a day, work at most ${GWR.maxH} hours a day and rest every night. SOS, live trip sharing and secure payments come with every booking.</p></div>
+ <div class="card"><h3>${ic('users')} Travel together. Pay together.</h3><p class="sm mut" style="margin-top:6px">Split the cost with family and friends. Each person gets a secure link to pay their share, no app needed. Your holiday is confirmed once it is fully paid and your driver has accepted.</p></div>
+ </div><div class="gwf"><button class="btn pri full xl" data-a="gwplan">${ic('cal')}Plan your holiday</button></div>`}
+function gwStTxt(g){const s=gwState(g);return {pending:g.driver?`Waiting for ${RR(s.out)} payment`:s.out>0?'Waiting for payment and a driver':'Waiting for a driver',replacing:'Arranging a replacement driver',confirmed:'Confirmed',live:'On the road',holiday:'On holiday',completed:'Completed',cancelled:'Cancelled'}[g.status]||g.status}
+
+/* ---------- step 1: plan ---------- */
+function gwPlan(){const d=ui.gwd,D=GWDI[d.to],{out,back}=gwKm(d),n=gwNights(d),err=gwCheckPlan(d),A0=P(d.from);
+ const minD=gwIso(Date.now()+GWR.lead*864e5+36e5);
+ const dur=d.arr==='one_way'?'One way':`${n+1} day${n?'s':''} · ${n} night${n===1?'':'s'}`;
+ return `${gwHead('Plan your holiday','Step 1 of 8','gwback')}${gwSteps(0)}<div class="gwb">
+ <div class="gwhero sm">${gwScene(D.sc)}<span class="gwtag">${esc(D.r)}</span><h2>${esc(D.n)}</h2><p class="sm" style="opacity:.9">${esc(D.b)}</p></div>
+ <div class="gwstats"><div><b>${out+(d.arr==='one_way'?0:back)} km</b><span>${d.arr==='one_way'?'one way':'there and back'}</span></div><div><b>${d.arr==='one_way'?'—':n}</b><span>nights away</span></div><div><b>${Math.ceil(out/GWR.maxKm)} day${out>GWR.maxKm?'s':''}</b><span>to get there</span></div></div>
+ <p class="xs mut" style="margin-top:6px">${dur}. Long trips are split into days of at most ${GWR.maxKm} km so your driver stays rested.</p>
+ <p class="ey" style="margin-top:16px">Pickup</p><div class="gwchips">${['home','work','airport','rosebank'].map(id=>P(id)).filter(Boolean).map(p=>`<button data-a="gwset" data-v="from:${p.id}" aria-pressed="${d.from===p.id}">${ic(p.id==='airport'?'plane':p.id==='home'?'home':'building')}${esc(p.n)}</button>`).join('')}</div>
+ <p class="xs mut" style="margin-top:4px">${esc(A0?A0.a:'')}</p>
+ <p class="ey" style="margin-top:16px">Destination</p><div class="gwdest">${GWD.map(x=>`<button data-a="gwset" data-v="to:${x.id}" aria-pressed="${d.to===x.id}">${gwScene(x.sc)}<span><b>${esc(x.n)}</b>${x.km} km</span></button>`).join('')}</div>
+ ${gwMap(d,{pick:true})}
+ <p class="ey" style="margin-top:16px">Stopovers on the way</p><div class="gwchips">${GWS.filter(s=>gwOnWay(s.id,d.to)).map(s=>`<button data-a="gwstop" data-v="${s.id}" aria-pressed="${d.stops.includes(s.id)}">${d.stops.includes(s.id)?ic('check'):ic('plus')}${esc(s.n)}</button>`).join('')||'<span class="xs mut">No usual stopovers on this road. Your driver stops for a break every 2 hours.</span>'}</div>
+ <p class="ey" style="margin-top:16px">When</p>
+ <label class="gwfld"><span>Departure</span><input type="datetime-local" data-m="gwd.dep" value="${d.dep}" min="${minD}"></label>
+ ${d.arr==='one_way'?'':`<label class="gwfld"><span>Return</span><input type="datetime-local" data-m="gwd.ret" value="${d.ret}" min="${d.dep}"></label>`}
+ <label class="gwchk"><input type="checkbox" data-a="gwoneway" ${d.arr==='one_way'?'checked':''}> One way only, no return trip</label>
+ <p class="ey" style="margin-top:16px">Who and what</p>
+ ${gwCnt('Adults','',"ad",d.ad,1,13)}${gwCnt('Children','Under 12',"ch",d.ch,0,12)}${gwCnt('Bags','Suitcases and holdalls','bags',d.bags,0,13)}${gwCnt('Child seats',`${RR(GWR.seat)} each for the trip`,'seats',d.seats,0,Math.max(0,d.ch))}
+ <label class="gwfld"><span>Special luggage</span><input data-m="gwd.spec" value="${esc(d.spec)}" placeholder="Bikes, surfboards, cooler box, pram…"></label>
+ <label class="gwfld"><span>Special instructions</span><textarea data-m="gwd.instr" rows="2" placeholder="Anything your driver should know">${esc(d.instr)}</textarea></label>
+ ${err.length?`<div class="alert warn">${ic('alert')}<div>${err.map(esc).join('<br>')}</div></div>`:''}
+ </div><div class="gwf"><button class="btn pri full xl" data-a="gwnext" ${err.length?'disabled':''}>Choose a vehicle${ic('arrow')}</button></div>`}
+
+/* ---------- step 2: vehicle ---------- */
+function gwVeh(){const d=ui.gwd,q=c=>gwQ(d.arr,{...d});const fit=GWC.filter(c=>gwFits(c,d));if(d.cat&&!gwFits(GWCK[d.cat],d))d.cat='';if(!d.cat&&fit[0])d.cat=fit[0].k;
+ return `${gwHead('Choose your vehicle','Step 2 of 8','gwback')}${gwSteps(1)}<div class="gwb">
+ <p class="sm mut">Shuttle categories only. Showing vehicles for <b>${gwPax(d)} passenger${gwPax(d)>1?'s':''}</b> and <b>${d.bags} bag${d.bags===1?'':'s'}</b>; seats exclude the driver.</p>
+ ${GWC.map(c=>{const ok=gwFits(c,d),pr=q(c).tot;return `<button class="gwveh ${ok?'':'off'}" data-a="gwset" data-v="cat:${c.k}" aria-pressed="${d.cat===c.k}" ${ok?'':'disabled'}><div class="gwvimg"><img src="${c.img}" alt="${esc(c.n)}" decoding="async">${c.m3d?`<span class="gw3d" data-a="gw3d" role="button" tabindex="0">${ic('layers')}View in 3D</span>`:''}</div>
+ <div class="gwvt"><div><p class="ey">${esc(c.n)}</p><b>${esc(c.models)}</b></div><div class="gwvp"><b>${RR(pr)}</b><span class="xs mut">estimate</span></div></div>
+ <div class="gwvspec"><span>${ic('user')}${c.pax} passengers</span><span>${ic('bag')}${c.bags} bags</span><span>${ic('thermo')}Air con</span><span>${ic('star')}Driver rating once assigned</span></div>
+ <div class="gwam">${c.am.map(a=>`<span>${esc(a)}</span>`).join('')}</div><p class="xs mut" style="margin-top:6px">${ok?esc(c.fit):`Too small: seats ${c.pax}, fits ${c.bags} bags.`}</p></button>`}).join('')}
+ <p class="xs mut" style="margin-top:8px">Vehicle pictures show the category. You get the exact make, model and registration once a driver accepts.</p>
+ </div><div class="gwf"><button class="btn pri full xl" data-a="gwnext" ${d.cat?'':'disabled'}>Choose how your driver works${ic('arrow')}</button></div>`}
+
+/* ---------- step 3: arrangement and comparison ---------- */
+function gwArr(){const d=ui.gwd,qs=GWAR.map(a=>gwQ(a.k,d)),h=gwHours(d);
+ const rows=[['Driving km',q=>q.km.tot],['Empty km',q=>q.km.empty||'—'],['Service days',q=>q.sd],['Standby days',q=>q.sb||'—'],['Driver nights',q=>q.acc||'—'],['Total',q=>`<b>${RR(q.tot)}</b>`]];
+ return `${gwHead('How should your driver work?','Step 3 of 8','gwback')}${gwSteps(2)}<div class="gwb">
+ <p class="sm mut">Every option is charged at <b>R7 per km</b>, <b>R700 per driver day</b> and <b>R700 per accommodation night</b>. Compare them side by side.</p>
+ ${GWAR.map((a,i)=>{const q=qs[i];if(d.ret==null&&a.k!=='one_way')return '';const dis=!q.ok||(a.k!=='one_way'&&d.arr==='one_way'&&false);return `<button class="gwarr" data-a="gwset" data-v="arr:${a.k}" aria-pressed="${d.arr===a.k}" ${q.ok?'':'disabled'}><div class="row between nw"><div class="row nw" style="gap:0"><span class="L">${a.L}</span><b>${a.n}</b></div><b>${RR(q.tot)}</b></div><p class="sm mut" style="margin-top:6px">${a.s}</p>${q.ok?'':`<p class="xs" style="color:var(--warn);margin-top:4px">${esc(q.why)}</p>`}${d.arr===a.k?q.notes.map(n=>`<p class="xs" style="margin-top:4px">${ic('check')}${esc(n)}</p>`).join(''):''}</button>`}).join('')}
+ ${d.arr==='dedicated'?`<div class="card"><h3>${ic('clock')} Daily driving hours</h3><p class="sm mut" style="margin-top:4px">Agree the hours your driver is available each day. At most ${GWR.maxH} hours, with breaks.</p><div class="pair" style="margin-top:8px"><label class="gwfld"><span>From</span><input type="time" data-m="gwd.hs" value="${d.hs}"></label><label class="gwfld"><span>Until</span><input type="time" data-m="gwd.he" value="${d.he}"></label></div>${h>GWR.maxH||h<=0?`<div class="alert warn">${ic('alert')}<div>That is ${h.toFixed(1)} hours. Choose at most ${GWR.maxH} hours so your driver can rest.</div></div>`:`<p class="xs mut">${h.toFixed(h%1?1:0)} hours a day.</p>`}</div>`:''}
+ <p class="ey" style="margin-top:16px">Side by side</p><div class="gwtbl"><table class="gwcmp"><tr><th></th>${GWAR.map(a=>`<th>${a.L}</th>`).join('')}</tr>${rows.map(([n,f])=>`<tr><td>${n}</td>${qs.map(q=>`<td>${q.ok?f(q):'—'}</td>`).join('')}</tr>`).join('')}</table></div>
+ <p class="xs mut" style="margin-top:6px">A ${GWAR[0].n} · B ${GWAR[1].n} · C ${GWAR[2].n} · D ${GWAR[3].n}. Prices include VAT, estimated tolls and parking.</p>
+ </div><div class="gwf"><button class="btn pri full xl" data-a="gwnext" ${!gwQ(d.arr,d).ok||(d.arr==='dedicated'&&(h>GWR.maxH||h<=0))?'disabled':''}>Driver accommodation${ic('arrow')}</button></div>`}
+
+/* ---------- step 4: accommodation ---------- */
+function gwAcc(){const d=ui.gwd,qi=gwQ(d.arr,{...d,acc:'inc'}),qo=gwQ(d.arr,{...d,acc:'own'}),can=d.arr==='dedicated'||d.arr==='stay_park';if(!can)d.acc='inc';
+ return `${gwHead('Where will your driver sleep?','Step 4 of 8','gwback')}${gwSteps(3)}<div class="gwb">
+ ${can?`<button class="gwarr" data-a="gwset" data-v="acc:inc" aria-pressed="${d.acc==='inc'}"><div class="row between nw"><b>Include driver accommodation</b><b>+${RR(qi.acc*GWR.night)}</b></div><p class="sm mut" style="margin-top:6px">${qi.acc} night${qi.acc===1?'':'s'} × ${RR(GWR.night)}. Your driver books a safe, clean room near you. FUO pays the allowance into the driver's account 24 hours before departure, so the money is there before it is needed.</p></button>
+ <button class="gwarr" data-a="gwset" data-v="acc:own" aria-pressed="${d.acc==='own'}"><div class="row between nw"><b>I will provide accommodation</b><b>${qo.acc?`+${RR(qo.acc*GWR.night)}`:'R0.00'}</b></div><p class="sm mut" style="margin-top:6px">No nightly charge at your destination once the driver accepts your room.${qo.acc?` Overnight stops on the road (${qo.acc}) are still paid.`:''}</p>
+ <div class="gwreq"><span>${ic('check')}A bed in a private room</span><span>${ic('check')}Access to a bathroom</span><span>${ic('check')}Privacy and a door that locks</span></div></button>`
+ :`<div class="card"><h3>${ic('home')} Accommodation on the road only</h3><p class="sm mut" style="margin-top:6px">With ${esc(GWARK[d.arr].n)}, your driver is not with you during the holiday. ${qi.acc?`You only pay for ${qi.acc} overnight stop${qi.acc>1?'s':''} on the road (${RR(qi.acc*GWR.night)}).`:'No accommodation is needed on this trip.'}</p></div>`}
+ <div class="card"><h3>${ic('shield')} Rest rules we follow</h3><p class="sm mut" style="margin-top:6px">A break every 2 hours, at most ${GWR.maxKm} km and ${GWR.maxH} working hours a day, and a full night's rest. Your driver never drives through the night.</p></div>
+ </div><div class="gwf"><button class="btn pri full xl" data-a="gwnext">Review your holiday${ic('arrow')}</button></div>`}
+
+/* ---------- step 5: review ---------- */
+function gwRev(){const d=ui.gwd,q=gwQ(d.arr,d),c=GWCK[d.cat],a=GWARK[d.arr],D=GWDI[d.to];
+ return `${gwHead('Review your holiday','Step 5 of 8','gwback')}${gwSteps(4)}<div class="gwb">
+ <div class="gwhero sm">${gwScene(D.sc)}<span class="gwtag">${esc(a.L+' · '+a.n)}</span><h2>${esc(D.n)}</h2><p class="sm">${gwDT(d.dep)}${d.arr==='one_way'?' · one way':` → ${gwDT(d.ret)}`}</p></div>
+ <div class="card"><div class="gwtl"><div><b>${esc(P(d.from).n)}</b><div class="xs mut">Pickup ${gwDT(d.dep)}</div></div>${d.stops.map(s=>`<div><b>${esc(GWSI[s].n)}</b><div class="xs mut">Stopover</div></div>`).join('')}<div><b>${esc(D.n)}</b><div class="xs mut">${q.nights} night${q.nights===1?'':'s'}${d.arr==='dedicated'?` · driver ${d.hs}–${d.he} daily`:''}</div></div>${d.arr==='one_way'?'':`<div><b>${esc(P(d.from).n)}</b><div class="xs mut">Home ${gwDT(d.ret)}</div></div>`}</div></div>
+ <div class="card"><div class="row nw" style="gap:12px"><img src="${c.img}" alt="" style="width:110px"><div><b>${esc(c.n)}</b><div class="xs mut">${esc(c.models)}</div><div class="xs">${gwPax(d)} passengers · ${d.bags} bags${d.seats?` · ${d.seats} child seat${d.seats>1?'s':''}`:''}${d.spec?` · ${esc(d.spec)}`:''}</div></div></div>${d.instr?`<p class="xs mut" style="margin-top:8px">“${esc(d.instr)}”</p>`:''}</div>
+ <div class="card"><h3>Price</h3><div style="margin-top:8px">${gwLines(q,true)}</div><p class="xs mut" style="margin-top:6px">${q.km.tot} km in total · ${d.acc==='own'?'you provide the driver\'s room':'driver accommodation included'}</p></div>
+ <div class="card"><h3>${ic('receipt')} Cancellation and refunds</h3><div style="margin-top:6px">${gwLn('7 days or more before departure','100% back')}${gwLn('2 to 6 days before','75% back')}${gwLn('Less than 2 days before','50% back')}${gwLn('After departure','No refund')}</div><p class="xs mut">What is kept pays the driver who reserved these dates (82%) and FUO (18%).</p></div>
+ <div class="alert" style="background:var(--pan2)">${ic('lock')}<div class="sm">Your booking is confirmed only when it is <b>fully paid</b> and a <b>driver has accepted</b>. Pay by ${gwDT(gwIso(Math.min(Date.now()+GWR.payH*36e5,gwT(d.dep)-GWR.payBeforeH*36e5)))}.</div></div>
+ </div><div class="gwf"><button class="btn pri full xl" data-a="gwbook"><span>Book and choose payment</span><span class="cp">${RR(q.tot)}</span></button></div>`}
+
+/* ---------- step 6: pay in full or split ---------- */
+function gwPay(){const g=gwG(ui.gw.id);if(!g)return gwIntro();const s=gwState(g),locked=g.people.some(p=>p.paid>0),me=gwMe();
+ const dl=g.deadline-Date.now(),dlT=dl>0?`${Math.floor(dl/36e5)} h ${Math.floor(dl%36e5/6e4)} min left`:'Deadline passed';
+ const ppl=g.people.map(p=>{const st=p.st==='paid'?tag('ok','Paid','check'):p.st==='covered'?tag('blue','Covered'):tag('warn','Pending');return `<div class="gwp"><div class="av">${esc(ini(p.n))}</div><div><b>${esc(p.n)}${p.org?' (you)':''}</b><div class="xs mut">${p.org?'Organiser':esc(p.ph||'')}${g.mode==='group'?` · ${p.pax} traveller${p.pax>1?'s':''}`:''}${p.via&&p.via.length?` · invited by ${p.via.join(', ')}`:''}</div>
+ ${!p.org&&p.st==='pending'?`<div class="gwinv">${['WhatsApp','SMS','Email','App','Link','QR'].map(c=>`<button data-a="gwinv" data-v="${p.id}:${c}" class="${(p.via||[]).includes(c)?'on':''}">${c}</button>`).join('')}<button data-a="gwlink" data-v="${p.id}">Open their link</button>${!locked||p.st==='pending'?`<button data-a="gwrepl" data-v="${p.id}">Replace</button>`:''}</div>`:''}</div>
+ <div style="text-align:right">${g.mode==='custom'&&p.st==='pending'?`<input class="gwamt" data-m="gwc.${p.id}" inputmode="decimal" value="${ui.gwc&&ui.gwc[p.id]!=null?esc(ui.gwc[p.id]):p.share.toFixed(2)}" aria-label="Amount for ${esc(p.n)}">`:`<b>${RR(p.share)}</b>`}<div>${st}</div></div></div>`}).join('');
+ return `${gwHead('Pay in full or split the fare','Step 6 of 8 · '+g.id,'gwpayback')}${gwSteps(5)}<div class="gwb">
+ <div class="seg2"><button data-a="gwmode" data-v="full" aria-pressed="${g.mode==='full'}" ${locked&&g.mode!=='full'?'disabled':''}>Pay full amount</button><button data-a="gwmode" data-v="equal" aria-pressed="${g.mode!=='full'}" ${locked&&g.mode==='full'?'disabled':''}>Split the fare</button></div>
+ ${g.mode!=='full'?`<div class="gwchips" style="margin-top:10px">${[['equal','Equal'],['group','By family or group'],['custom','Custom amounts']].map(([k,n])=>`<button data-a="gwmode" data-v="${k}" aria-pressed="${g.mode===k}" ${locked?'disabled':''}>${n}</button>`).join('')}</div>`:''}
+ <div class="card gwdash"><div class="row between nw"><div><p class="ey">Organiser dashboard</p><div style="font-size:26px;font-weight:800">${RR(g.q.tot)}</div></div><div style="text-align:right"><p class="ey">Deadline</p><b class="sm">${gwDT(gwIso(g.deadline))}</b><div class="xs mut">${dlT}</div></div></div>
+ <div class="gwprog" style="margin-top:10px"><i style="width:${s.pct}%"></i></div>
+ <div class="gwstats"><div><b>${RR(s.paid)}</b><span>paid</span></div><div><b>${RR(s.out)}</b><span>outstanding</span></div><div><b>${g.people.length}</b><span>${s.pend} pending</span></div></div></div>
+ ${g.mode!=='full'?`<p class="ey" style="margin-top:14px">Contributors</p>`:''}${ppl}
+ ${g.mode==='custom'&&!locked?`<div class="row" style="margin-top:8px"><button class="btn sm" data-a="gwcustom">Apply amounts</button><span class="xs mut">They must add up to ${RR(g.q.tot)}.</span></div>`:''}
+ ${g.mode!=='full'&&!locked?`<div class="gwchips" style="margin-top:10px">${FR.filter(f=>!g.people.some(p=>p.n===f[0])).slice(0,3).map(f=>`<button data-a="gwadd" data-v="${esc(f[0])}">${ic('plus')}${esc(f[0])}</button>`).join('')}</div>`:''}
+ ${g.mode==='group'&&!locked?`<div style="margin-top:6px">${g.people.map(p=>gwCnt(esc(p.n.split(' ')[0])+' travellers','',`pax:${p.id}`,p.pax,1,13)).join('')}</div>`:''}
+ ${locked&&g.mode!=='full'?`<div class="alert" style="background:var(--pan2)">${ic('lock')}<div class="sm">Someone has paid, so the split is locked. You can still adjust unpaid shares, replace someone who hasn't paid, or cover the rest. Changing a paid share needs FUO support with a refund or adjustment.</div></div>`:''}
+ ${g.mode!=='full'?`<div class="card"><h3>${ic('clock')} Automatic reminders</h3><p class="sm mut" style="margin-top:4px">Unpaid contributors get a reminder by SMS and WhatsApp every day at 09:00 and a final one 48 hours before departure. ${g.rem?`Last sent ${hm(g.rem)}.`:''}</p><button class="btn sm" data-a="gwremind" style="margin-top:8px" ${s.pend?'':'disabled'}>Send a reminder now</button></div>`:''}
+ <p class="xs mut" style="margin-top:10px">Contributors see the trip, their amount and the deadline, and pay with a card from a secure link. No app needed. FUO holds the money until the holiday is done.</p>
+ </div><div class="gwf">${g.people.find(p=>p.org).st==='pending'?`<button class="btn pri full xl" data-a="gwpaymine"><span>${g.mode==='full'?'Pay':'Pay my share'} · Visa 4242</span><span class="cp">${RR(g.people.find(p=>p.org).share)}</span></button>`:s.out>0?`<button class="btn pri full xl" data-a="gwcover"><span>Cover the balance</span><span class="cp">${RR(s.out)}</span></button>`:`<button class="btn pri full xl" data-a="gwto6">Fully paid · see your driver${ic('arrow')}</button>`}</div>`}
+
+/* The secure pay-link page a contributor opens on their phone, without the app. */
+function gwLinkPage(){const g=gwG(ui.gw.id),p=g&&g.people.find(x=>x.id===ui.gw.page);if(!p)return '';const D=GWDI[g.d.to];
+ return `<div class="gwh"><button class="roundb" data-a="gwlinkx" aria-label="Back to the organiser view">${ic('back')}</button><div style="flex:1;min-width:0"><div class="gwurl">${ic('lock')}pay.fuo.app/g/${esc(p.tok)}</div></div></div><div class="gwb">
+ <p class="xs mut" style="margin:4px 0 8px">This is what ${esc(p.n.split(' ')[0])} sees after tapping the link in their ${esc((p.via||['SMS']).slice(-1)[0])} message. It works in any phone browser.</p>
+ <div class="gwhero sm">${gwScene(D.sc)}<span class="gwtag">FUO Getaway · ${g.id}</span><h2>${esc(gwMe().name.split(' ')[0])} invited you to ${esc(D.n)}</h2><p class="sm">${gwDay(g.d.dep)}${g.d.ret&&g.arr!=='one_way'?' – '+gwDay(g.d.ret):''} · ${esc(GWCK[g.cat].n)}</p></div>
+ <div class="card"><p class="ey">Your share</p><div style="font-size:30px;font-weight:800">${RR(p.share)}</div><p class="sm mut">of ${RR(g.q.tot)} · pay by ${gwDT(gwIso(g.deadline))}</p></div>
+ ${p.st==='pending'?`<div class="card"><p class="ey">Card details</p><div class="gwcardf"><span>4000 0000 0000 0002</span><span>12/28</span><span>•••</span></div><p class="xs mut" style="margin-top:6px">Demo card. Real card details go to the payment provider's secure form; FUO never stores them.</p></div>`:`<div class="alert ok">${ic('check')}<div><b>Paid. Thank you!</b><div class="sm">${esc(gwMe().name.split(' ')[0])} has been told. You'll get the trip details and live tracking link by SMS.</div></div></div>`}
+ </div><div class="gwf">${p.st==='pending'?`<button class="btn pri full xl" data-a="gwpaylink" data-v="${p.id}"><span>Pay my share securely</span><span class="cp">${RR(p.share)}</span></button>`:`<button class="btn full xl" data-a="gwlinkx">Back to the organiser view</button>`}</div>`}
+
+/* ---------- step 7: driver acceptance ---------- */
+function gwWait(){const g=gwG(ui.gw.id);if(!g)return gwIntro();const s=gwState(g),dv=g.driver,c=GWCK[g.cat];
+ return `${gwHead(dv?'Your driver accepted':'Waiting for a driver','Step 7 of 8 · '+g.id,'gwto5')}${gwSteps(6)}<div class="gwb">
+ <div class="gwck"><div class="${s.out<=0?'ok':''}">${ic(s.out<=0?'check':'wallet')}<span><b>Payment</b>${s.out<=0?'Fully paid':`${RR(s.out)} outstanding`}</span></div><div class="${dv?'ok':''}">${ic(dv?'check':'search')}<span><b>Driver</b>${dv?esc(dv.n)+' accepted':g.status==='replacing'?'Arranging a replacement':'Offer sent to verified drivers'}</span></div><div class="${g.status==='confirmed'?'ok':''}">${ic(g.status==='confirmed'?'check':'lock')}<span><b>Confirmed</b>${g.status==='confirmed'?'You\'re all set':'Needs both'}</span></div></div>
+ ${dv?gwDrvCard(g):`<div class="card" style="text-align:center"><div class="gwradar">${ic('car')}</div><h3 style="margin-top:10px">Asking ${g.offered} verified ${esc(c.n)} drivers</h3><p class="sm mut" style="margin-top:4px">Each driver sees the whole itinerary and their full payout, and accepts or declines the whole booking. Accepting reserves the dates in their calendar so they can't double-book.</p><p class="xs mut" style="margin-top:8px">In this demo: open the Driver app to accept as ${esc(U(S.me.d).name)}, or use the controls beside the phone.</p></div>`}
+ ${s.out>0?`<button class="btn full" style="margin-top:12px" data-a="gwto5">${ic('wallet')}Back to payments</button>`:''}
+ </div><div class="gwf"><button class="btn pri full xl" data-a="gwmy" data-v="${g.id}" ${g.status==='confirmed'?'':'disabled'}>Open My Getaway${ic('arrow')}</button></div>`}
+function gwDrvCard(g){const dv=g.driver,c=GWCK[g.cat];return `<div class="card gwdrv"><div class="row nw" style="gap:12px"><div class="av lg">${esc(ini(dv.n))}<span class="vb">${ic('check')}</span></div><div style="flex:1"><b style="font-size:17px">${esc(dv.n)}</b><div class="xs mut">${ic('star')} ${dv.r.toFixed(2)} · ${dv.trips} trips · ID, licence, PDP and criminal check verified</div></div></div>
+ <div class="gwvcar"><img src="${c.img}" alt=""><div><b>${esc(dv.car)}</b><div class="xs mut">White · ${esc(c.n)}</div><div style="margin-top:4px">${plate(dv.plate)}</div></div></div></div>`}
+
+/* ---------- step 8 and later: My Getaway dashboard ---------- */
+function gwMy(){const g=gwG(ui.gw.id);if(!g)return gwIntro();const d=g.d,D=GWDI[d.to],c=GWCK[g.cat],a=GWARK[g.arr],s=gwState(g),dv=g.driver;
+ const left=gwT(d.dep)-Date.now(),cd=[[Math.max(0,Math.floor(left/864e5)),'days'],[Math.max(0,Math.floor(left%864e5/36e5)),'hours'],[Math.max(0,Math.floor(left%36e5/6e4)),'min']];
+ const live=g.status==='live'||g.status==='holiday';const rf=gwRefund((gwT(d.dep)-Date.now())/864e5);
+ const ex=g.ex||[];
+ return `${gwHead('My Getaway','FUO Getaway · '+g.id,'gwhome')}<div class="gwb">
+ <div class="gwhero">${gwScene(D.sc)}<span class="gwtag">${esc(gwStTxt(g))}</span><h2>${esc(D.n)}</h2><p class="sm">${gwDT(d.dep)}${g.arr==='one_way'?'':` → ${gwDay(d.ret)}`}</p>
+ ${['confirmed','pending','replacing'].includes(g.status)&&left>0?`<div class="gwcd" style="margin-top:10px">${cd.map(([v,n])=>`<div><b>${v}</b><span>${n}</span></div>`).join('')}</div>`:''}</div>
+ ${g.status==='pending'||g.status==='replacing'?`<button class="alert warn" data-a="${s.out>0?'gwto5':'gwto6'}" style="width:100%;text-align:left;border:0">${ic('alert')}<div><b>Not confirmed yet</b><div class="sm">${esc(gwStTxt(g))}. Tap to finish.</div></div></button>`:''}
+ <p class="ey" style="margin-top:16px">Live tracking</p>${gwMap(d,{prog:live?g.prog||0:null})}<p class="xs mut" style="margin-top:4px">${g.status==='live'?`${esc(dv.n.split(' ')[0])} is driving. ${Math.round((1-(g.prog||0))*gwKm(d).out)} km to go · next break in ${(2-((g.prog||0)*10)%2).toFixed(1)} h. Shared with your emergency contacts.`:g.status==='holiday'?'You have arrived. Tracking resumes whenever your driver is driving you.':'Tracking starts when your driver sets off.'}</p>
+ ${dv?`<p class="ey" style="margin-top:16px">Your driver</p>${gwDrvCard(g)}<div class="pair" style="margin-top:8px"><button class="btn" data-a="gwmsgopen">${ic('chat')}Message</button><button class="btn" data-a="callsh" data-v="p" disabled title="Calls connect from 48 h before departure">${ic('phone')}Call</button></div>
+ ${ui.gwmsg?`<div class="card gwchat">${(g.msgs||[]).map(m=>`<div class="${m.me?'me':''}"><span>${esc(m.t)}</span><time>${hm(m.at)}</time></div>`).join('')||'<p class="xs mut">Say hello, share your gate code or ask about stops.</p>'}<div class="row nw" style="margin-top:8px"><input id="gw-msg" placeholder="Message ${esc(dv.n.split(' ')[0])}" style="flex:1"><button class="btn sm pri" data-a="gwmsg">Send</button></div></div>`:''}`:''}
+ <p class="ey" style="margin-top:16px">Schedule</p><div class="card"><div class="gwtl"><div><b>${gwDT(d.dep)}</b><div class="xs mut">Pickup at ${esc(P(d.from).n)}</div></div>${d.stops.map(x=>`<div><b>${esc(GWSI[x].n)}</b><div class="xs mut">Stopover and break</div></div>`).join('')}<div><b>${esc(D.n)}</b><div class="xs mut">${g.arr==='dedicated'?`Driver available ${d.hs}–${d.he} every day`:g.arr==='stay_park'?'Driver on standby nearby':g.arr==='drop_collect'?'Driver goes home and comes back for you':'Drop-off'}</div></div>${g.arr==='one_way'?'':`<div><b>${gwDT(d.ret)}</b><div class="xs mut">${g.arr==='drop_collect'?'Collection':'Return'} home</div></div>`}</div></div>
+ <div class="gwgrid"><div class="card"><p class="ey">Arrangement</p><b>${a.L} · ${esc(a.n)}</b></div><div class="card"><p class="ey">Accommodation</p><b>${d.acc==='own'?'You provide the room':`Included · ${g.q.acc} night${g.q.acc===1?'':'s'}`}</b><div class="xs mut">${g.allow?'Allowance paid to driver':'Allowance paid 24 h before departure'}</div></div>
+ <div class="card"><p class="ey">Vehicle</p><b>${esc(dv?dv.car:c.n)}</b>${dv?`<div style="margin-top:4px">${plate(dv.plate)}</div>`:''}</div><div class="card"><p class="ey">Price</p><b>${RR(g.q.tot+(g.extra||0))}</b><div class="xs mut">${s.out>0?`${RR(s.out)} outstanding`:'Fully paid'}${g.mode!=='full'?` · split ${g.people.length} ways`:''}</div></div></div>
+ ${g.mode!=='full'?`<p class="ey" style="margin-top:16px">Split status</p><div class="card"><div class="gwprog"><i style="width:${s.pct}%"></i></div>${g.people.map(p=>gwLn(esc(p.n)+(p.org?' (you)':''),`${RR(p.share)} · ${p.st}`)).join('')}</div>`:''}
+ <p class="ey" style="margin-top:16px">Change your holiday</p><div class="gwchips">${[['stop','Extra stop'],['extend','Extend 1 day'],['time','Collection time'],['service','Extra service']].map(([k,n])=>`<button data-a="gwchg" data-v="${k}" ${['confirmed','live','holiday'].includes(g.status)&&!(g.arr==='one_way'&&k!=='service')?'':'disabled'}>${ic('plus')}${n}</button>`).join('')}</div>
+ ${(g.chg||[]).map(x=>`<div class="card"><div class="row between nw"><div><b>${esc(x.n)}</b><div class="xs mut">${esc(x.why)}</div></div><b>${x.extra?'+'+RR(x.extra):'R0.00'}</b></div><div style="margin-top:8px">${x.st==='quoted'?`<button class="btn sm pri" data-a="gwchapp" data-v="${x.id}">Approve ${x.extra?RR(x.extra):''}</button> <button class="btn sm ghost" data-a="gwchx" data-v="${x.id}">Withdraw</button>`:x.st==='awaiting'?tag('warn','Waiting for '+(dv?dv.n.split(' ')[0]:'the driver')+' to accept'):x.st==='accepted'?tag('ok','Accepted and paid','check'):tag('',x.st)}</div></div>`).join('')}
+ <p class="xs mut" style="margin-top:6px">You see and approve the cost first; then your driver must accept the change.</p>
+ <p class="ey" style="margin-top:16px">Holiday expenses</p><div class="card">${ex.map(e=>gwLn(`${esc(e.n)} <span class="xs">· ${e.mode==='group'?`group, ${e.sh.filter(x=>x.paid).length}/${e.sh.length} paid`:'paid by you'}</span>`,RR(e.amt))).join('')||'<p class="xs mut">Park fees, game drives, fuel for extra trips… pay them yourself or send the group a new request.</p>'}
+ <div class="pair" style="margin-top:8px"><input data-m="gwx.n" placeholder="What for" value="${esc((ui.gwx||{}).n||'')}"><input data-m="gwx.amt" inputmode="decimal" placeholder="Amount (R)" value="${esc((ui.gwx||{}).amt||'')}"></div><div class="pair" style="margin-top:8px"><button class="btn sm" data-a="gwexp" data-v="self">I'll pay it</button><button class="btn sm" data-a="gwexp" data-v="group" ${g.people.length>1?'':'disabled'}>Ask the group</button></div></div>
+ <p class="ey" style="margin-top:16px">Help and safety</p><div class="gwgrid"><button class="btn sos" data-a="gwsos">${ic('sos')}SOS</button><button class="btn" data-a="gwshare">${ic('share')}Share trip</button><button class="btn" data-a="hdesk" data-v="p">${ic('chat')}FUO support 24/7</button><button class="btn" data-a="gwroad">${ic('tool')}Roadside help</button></div>
+ ${g.status==='completed'?`<div class="card"><h3>How was ${esc(dv?dv.n.split(' ')[0]:'your driver')}?</h3>${stars(g.rate||0).replace(/data-a="star"/g,'data-a="gwrate"')}</div>`:''}
+ ${['pending','confirmed','replacing'].includes(g.status)?`<div class="card"><h3>${ic('receipt')} Cancel</h3><p class="sm mut" style="margin-top:4px">If you cancel now you get <b>${Math.round(rf*100)}%</b> of what was paid back (${RR(gwR2(gwPaid(g)*rf))}).</p><button class="btn sm ghost" data-a="gwcancel" style="margin-top:8px">Cancel this holiday</button></div>`:''}
+ </div>`}
+
+/* ---------- the driver's side ---------- */
+function gwDrv(){const me=S.me.d,u=U(me);const offers=S.gw.list.filter(g=>['pending','replacing'].includes(g.status)&&!g.driver&&!(g.dec||[]).includes(me));const mine=S.gw.list.filter(g=>g.driver&&g.driver.uid===me&&!['cancelled','completed'].includes(g.status));
+ return offers.map(g=>{const d=g.d,q=g.q,c=GWCK[g.cat],a=GWARK[g.arr],D=GWDI[d.to],busy=gwBusy(me,g);return `<div class="card gwoff"><div class="row between nw"><p class="ey" style="color:var(--acc)">${ic('star')}Holiday offer · ${g.id}</p><span class="xs mut">${g.status==='replacing'?'Replacement needed':'New'}</span></div>
+ <h3 style="font-size:20px;margin-top:4px">${esc(P(d.from).n)} → ${esc(D.n)}</h3><p class="sm">${gwDT(d.dep)}${g.arr==='one_way'?' · one way':` → ${gwDT(d.ret)}`}</p>
+ <div class="gwln"><span>Arrangement</span><span>${a.L} · ${esc(a.n)}</span></div>${g.arr==='dedicated'?gwLn('Daily hours',`${d.hs}–${d.he} (max ${GWR.maxH} h)`):''}
+ ${gwLn('Passengers',`${d.ad} adults, ${d.ch} children`)}${gwLn('Luggage',`${d.bags} bags${d.seats?`, ${d.seats} child seat${d.seats>1?'s':''}`:''}${d.spec?`, ${esc(d.spec)}`:''}`)}${gwLn('Vehicle needed',esc(c.n))}
+ ${gwLn('Stops',d.stops.map(s=>esc(GWSI[s].n)).join(', ')||'None')}${gwLn('Distance',`${q.km.tot} km incl. ${q.km.empty} empty`)}${gwLn('Your accommodation',d.acc==='own'?'Customer provides a private room':`${q.acc} night${q.acc===1?'':'s'} × ${RR(GWR.night)}`)}
+ ${d.instr?`<p class="xs mut" style="margin:6px 0">“${esc(d.instr)}”</p>`:''}
+ <div class="gwearn">${gwLn('Kilometres and service days',RR(q.drv.com))}${gwLn(`FUO commission (${Math.round(GWR.fee*100)}%)`,'−'+RR(q.drv.fee))}${gwLn('Accommodation allowance (paid 24 h before)',RR(q.drv.allow))}${gwLn('Tolls and parking (reimbursed)',RR(q.drv.reim))}<div class="gwtot"><span>Your total payout</span><span>${RR(q.drv.pay)}</span></div></div>
+ <p class="xs mut" style="margin-top:6px">Breaks every 2 hours, at most ${GWR.maxKm} km and ${GWR.maxH} hours a day. Accept or decline the whole booking. Accepting reserves these dates.</p>
+ ${busy?`<div class="alert warn">${ic('cal')}<div class="sm">You already have a holiday on these dates. You can't accept overlapping bookings.</div></div>`:''}
+ <div class="pair" style="margin-top:10px"><button class="btn ghost" data-a="gwddec" data-v="${g.id}">Decline</button><button class="btn pri" data-a="gwdacc" data-v="${g.id}" ${busy?'disabled':''}>Accept holiday</button></div></div>`}).join('')+
+ mine.map(g=>{const pend=(g.chg||[]).filter(x=>x.st==='awaiting');return `<div class="card"><p class="ey">${ic('cal')}Reserved · ${g.id}</p><b>${esc(GWDI[g.d.to].n)}</b><div class="xs mut">${gwDay(g.d.dep)}${g.arr==='one_way'?'':' – '+gwDay(g.d.ret)} · ${esc(gwStTxt(g))} · payout ${RR(g.q.drv.pay)}${g.allow?' · allowance paid':''}</div>
+ ${pend.map(x=>`<div class="alert" style="background:var(--pan2)">${ic('route')}<div style="flex:1"><b>Change requested: ${esc(x.n)}</b><div class="xs">${esc(x.why)} · customer approved +${RR(x.extra)}</div><div class="pair" style="margin-top:8px"><button class="btn sm ghost" data-a="gwchdec" data-v="${g.id}:${x.id}">Decline</button><button class="btn sm pri" data-a="gwchacc" data-v="${g.id}:${x.id}">Accept</button></div></div></div>`).join('')}
+ <button class="lnkb" data-a="gwemerg" data-v="${g.id}" style="margin-top:8px">${ic('alert')}I can't make it: emergency replacement</button></div>`}).join('')}
+
+/* ---------- the full-screen container in the passenger phone ---------- */
+function gwOverlay(){const w=ui.gw;let h;
+ if(w.page)h=gwLinkPage();else if(w.s==='intro')h=gwIntro();else if(w.s==='my')h=gwMy();
+ else h=[gwPlan,gwVeh,gwArr,gwAcc,gwRev,gwPay,gwWait,gwWait][w.s]();
+ h=h.replace('<div class="gwb">',`<div class="gwb" id="gwb0" data-k="${w.page?'pg'+w.page:w.s+':'+(w.id||'')}">`);
+ return `<div class="gwx" id="gwx">${h}${ui.gwqr?gwQR():''}${ui.gw3d?`<div class="gw3dv"><iframe src="getaway3d.html" title="3D model of the white double-cab bakkie with canopy"></iframe><button class="roundb" data-a="gw3dx" aria-label="Close 3D view">${ic('x')}</button><p class="xs">Drag to rotate · pinch or scroll to zoom</p></div>`:''}</div>`}
+function gwQR(){const g=gwG(ui.gw.id),p=g&&g.people.find(x=>x.id===ui.gwqr);if(!p)return '';return `<div class="ovl" style="z-index:12"><div class="sheet" style="text-align:center"><h3>Scan to pay ${esc(p.n.split(' ')[0])}'s share</h3><div style="width:180px;margin:14px auto">${qr(String(p.tok.length*97+p.share|0))}</div><p class="sm mut">${RR(p.share)} · pay.fuo.app/g/${esc(p.tok)}</p><button class="btn full xl" data-a="gwqrx" style="margin-top:14px">Done</button></div></div>`}
+function gwEntry(){const mine=S.gw.list.filter(g=>g.org===S.me.p&&!['cancelled','completed'].includes(g.status)).sort((a,b)=>gwT(a.d.dep)-gwT(b.d.dep))[0];
+ return `<button class="gwentry" data-a="${mine?'gwmy':'gwopen'}" ${mine?`data-v="${mine.id}"`:''}>${gwScene(mine?GWDI[mine.d.to].sc:'beach')}<img src="car/fuo/getaway_bakkie.webp" alt=""><span><i class="gwtag">${ic('star')}Holiday & Getaway</i><b>${mine?esc(GWDI[mine.d.to].n):'Don\'t feel like driving this holiday?'}</b><small>${mine?`${gwDay(mine.d.dep)} · ${esc(gwStTxt(mine))}`:'We\'ve got you. Your own driver, door to holiday.'}</small></span></button>`}
+function gwSide(){const g=S.gw.list.filter(x=>x.org===S.me.p&&x.status!=='cancelled').slice(-1)[0];
+ return `<div class="card demo"><span class="ic">${ic('star')}</span><div style="flex:1"><b>FUO Getaway</b><p class="sm mut">${g?`Holiday ${g.id} to ${esc(GWDI[g.d.to].n)}: ${esc(gwStTxt(g))}. Simulate what other people do:`:'Tap the Holiday & Getaway card in the Passenger app to plan a holiday with a private driver.'}</p>${g?`<div class="row" style="margin-top:10px">
+ ${g.people.some(p=>!p.org&&p.st==='pending')?`<button class="btn sm" data-a="gwsimpay" data-v="${g.id}">${ic('wallet')}A contributor pays</button>`:''}
+ ${!g.driver&&['pending','replacing'].includes(g.status)?`<button class="btn sm" data-a="gwsimdrv" data-v="${g.id}">${ic('car')}Another driver accepts</button>`:''}
+ ${g.driver&&!['live','holiday','completed'].includes(g.status)?`<button class="btn sm" data-a="gwemerg" data-v="${g.id}">${ic('alert')}Driver emergency</button>`:''}
+ ${g.status==='confirmed'?`<button class="btn sm" data-a="gwgo" data-v="${g.id}">${ic('nav')}Jump to departure day</button>`:''}
+ ${['live','holiday'].includes(g.status)?`<button class="btn sm" data-a="gwdone" data-v="${g.id}">${ic('check')}Finish the holiday</button>`:''}
+ </div>`:''}<p class="xs mut" style="margin-top:8px">Simulated: payments, invites, drivers and tracking. Prices use the real FUO Getaway rules.</p></div></div>`}
+
+/* ---------- actions ---------- */
+function gwNewBooking(){const d=JSON.parse(JSON.stringify(ui.gwd)),q=gwQ(d.arr,d),me=gwMe(),n=S.gw.list.length;
+ const g={id:'G'+(101+n),org:S.me.p,d,cat:d.cat,arr:d.arr,q,status:'pending',t:Date.now(),deadline:Math.min(Date.now()+GWR.payH*36e5,gwT(d.dep)-GWR.payBeforeH*36e5),mode:'full',
+  people:[{id:'p0',n:me.name,org:true,pax:gwPax(d),share:q.tot,paid:0,st:'pending',tok:''}],driver:null,dec:[],offered:3,chg:[],ex:[],msgs:[],prog:0};
+ S.gw.list.push(g);feed(`Getaway ${g.id} booked: ${GWDI[d.to].n}, ${RR(q.tot)}. Offer sent to ${g.offered} verified ${GWCK[g.cat].n} drivers`,'a');return g}
+function gwSplit(g){const ps=g.people;const w=g.mode==='group'?ps.map(p=>p.pax):ps.map(()=>1);const sh=g.mode==='full'?[g.q.tot]:gwAlloc(g.q.tot,w);ps.forEach((p,i)=>{p.share=sh[i]??0})}
+let GWTOK=0;const gwTok=()=>Math.random().toString(36).slice(2,8)+(GWTOK++);
+const GWA={
+ gwopen:()=>{ui.gw={s:'intro'};ui.gwd=ui.gwd||gwDraft()},
+ gwclose:()=>{ui.gw=null;ui.gwqr=null;ui.gw3d=false},
+ gwhome:()=>{ui.gw={s:'intro'}},
+ gwplan:v=>{ui.gwd=gwDraft();if(v){ui.gwd.to=v;ui.gwd.stops=[]}ui.gw={s:0}},
+ gwback:()=>{const s=ui.gw.s;ui.gw={s:s>0?s-1:'intro'}},
+ gwnext:()=>{ui.gw.s++;const e=document.getElementById('gwx');if(e)e.scrollTop=0},
+ gwset:v=>{const [k,x]=v.split(':');ui.gwd[k]=x;if(k==='to')ui.gwd.stops=ui.gwd.stops.filter(s=>gwOnWay(s,x));if(k==='arr'&&x!=='one_way'&&!ui.gwd.ret){const r=new Date(gwT(ui.gwd.dep)+6*864e5);ui.gwd.ret=gwIso(r)}},
+ gwstop:v=>{const s=ui.gwd.stops;const i=s.indexOf(v);if(i>=0)s.splice(i,1);else if(s.length<3)s.push(v);else toast('Up to 3 stopovers')},
+ gwoneway:()=>{const d=ui.gwd;if(d.arr==='one_way'){d.arr='dedicated';d.ret=gwIso(gwT(d.dep)+6*864e5)}else{d.arr='one_way';d.ret=null}},
+ gwn:v=>{const [k,x]=v.split(':');if(k==='pax'){const [,id,dd]=v.split(':');const g=gwG(ui.gw.id),p=g.people.find(q=>q.id===id);p.pax=Math.max(1,p.pax+Number(dd));gwSplit(g);return}const d=ui.gwd;d[k]=Math.max(0,d[k]+Number(x));if(k==='ad')d.ad=Math.max(1,d.ad);if(d.seats>d.ch)d.seats=d.ch},
+ gwbook:()=>{const g=gwNewBooking();ui.gw={s:5,id:g.id}},
+ gwpayback:()=>{ui.gw={s:'my',id:ui.gw.id}},
+ gwmode:v=>{const g=gwG(ui.gw.id);if(g.people.some(p=>p.paid>0)){toast('The split is locked because someone has paid');return}g.mode=v;if(v!=='full'&&g.people.length<2)for(const f of FR.slice(1,3))g.people.push({id:'p'+g.people.length,n:f[0],ph:f[1],pax:1,share:0,paid:0,st:'pending',via:[],tok:gwTok()});if(v==='group'){g.people[0].pax=Math.max(1,gwPax(g.d)-(g.people.length-1));g.people.slice(1).forEach(p=>p.pax=p.pax||1)}if(v==='full')g.people=g.people.filter(p=>p.org);gwSplit(g);ui.gwc={}},
+ gwadd:v=>{const g=gwG(ui.gw.id);const f=FR.find(x=>x[0]===v);g.people.push({id:'p'+g.people.length+gwTok().slice(0,2),n:f[0],ph:f[1],pax:1,share:0,paid:0,st:'pending',via:[],tok:gwTok()});gwSplit(g)},
+ gwcustom:()=>{const g=gwG(ui.gw.id),c=ui.gwc||{};const vals=g.people.map(p=>c[p.id]!=null&&c[p.id]!==''?Number(String(c[p.id]).replace(',','.')):p.share);if(vals.some(v=>!(v>=0))){toast('Enter an amount for everyone');return}const sum=gwR2(vals.reduce((a,b)=>a+b,0));if(Math.abs(sum-g.q.tot)>0.004){toast(`Amounts add up to ${RR(sum)}, not ${RR(g.q.tot)}`);return}g.people.forEach((p,i)=>p.share=gwR2(vals[i]));ui.gwc={};toast('Shares updated')},
+ gwinv:v=>{const [id,ch]=v.split(':');const g=gwG(ui.gw.id),p=g.people.find(x=>x.id===id);p.via=p.via||[];if(!p.via.includes(ch))p.via.push(ch);const link=`pay.fuo.app/g/${p.tok}`;
+  if(ch==='QR')ui.gwqr=id;else if(ch==='Link')toast('Secure link copied: '+link);else{feed(`${ch} invite to ${p.n}: "${gwMe().name.split(' ')[0]} invited you to ${GWDI[g.d.to].n}. Your share is ${RR(p.share)}, due ${gwDay(gwIso(g.deadline))}. Pay here, no app needed: ${link}"`,'a');toast(`${ch} invite sent to ${p.n.split(' ')[0]}`)}},
+ gwqrx:()=>{ui.gwqr=null},
+ gwlink:v=>{ui.gw.page=v},gwlinkx:()=>{ui.gw.page=null},
+ gwpaylink:v=>{const g=gwG(ui.gw.id);gwPayP(g,v,'card from secure link')},
+ gwpaymine:()=>{const g=gwG(ui.gw.id);gwPayP(g,'p0','Visa •••• 4242');if(gwState(g).out<=0||g.mode==='full')ui.gw.s=6},
+ gwcover:()=>{const g=gwG(ui.gw.id);const out=gwState(g).out;for(const p of g.people)if(p.st==='pending'){p.st='covered';p.paid=p.share;p.cov=true}feed(`${gwMe().name} covered ${RR(out)} still outstanding on ${g.id}`,'k');S.pay.tx.unshift({t:Date.now(),d:`Getaway ${g.id} balance`,a:-out,how:'Visa •••• 4242'});gwConfirm(g);ui.gw.s=g.status==='confirmed'?7:6},
+ gwto5:()=>{ui.gw={s:5,id:ui.gw.id}},gwto6:()=>{ui.gw={s:6,id:ui.gw.id}},
+ gwremind:()=>{const g=gwG(ui.gw.id);g.rem=Date.now();for(const p of g.people.filter(p=>p.st==='pending'&&!p.org))feed(`Reminder to ${p.n} by SMS and WhatsApp: ${RR(p.share)} for ${g.id} is due ${gwDay(gwIso(g.deadline))}`,'a');toast('Reminders sent')},
+ gwrepl:v=>{const g=gwG(ui.gw.id),i=g.people.findIndex(p=>p.id===v),p=g.people[i];if(p.paid>0){toast('Paid shares can only be changed by FUO support');return}const f=FR.find(x=>!g.people.some(q=>q.n===x[0]));if(!f){toast('No more contacts to invite');return}feed(`${p.n} replaced by ${f[0]} on ${g.id}; ${p.n.split(' ')[0]}'s link no longer works`,'a');g.people[i]={...p,n:f[0],ph:f[1],via:[],tok:gwTok()}},
+ gwmy:v=>{ui.gw={s:'my',id:v||ui.gw.id};ui.gwmsg=false},
+ gwdacc:v=>{const g=gwG(v);if(gwBusy(S.me.d,g)){toast('You already have a holiday on these dates');return}const u=U(S.me.d),c=GWCK[g.cat];g.driver={uid:S.me.d,n:u.name,r:u.rating,trips:D(S.me.d).trips+140,car:c.car,plate:c.plate};g.dacc=Date.now();
+  feed(`${u.name} accepted holiday ${g.id}. Dates reserved ${gwDay(g.d.dep)}${g.d.ret?' – '+gwDay(g.d.ret):''}`,'k');gwConfirm(g);if(g.status!=='confirmed')feed(`${g.id} is waiting for ${RR(gwState(g).out)} before it is confirmed`,'a')},
+ gwddec:v=>{const g=gwG(v);g.dec.push(S.me.d);feed(`${U(S.me.d).name} declined holiday ${g.id}; still offered to other drivers`,'a')},
+ gwsimdrv:v=>{const g=gwG(v);const c=GWCK[g.cat],x=GWDRV.find(z=>!(g.dec||[]).includes(z.uid))||GWDRV[0];g.driver={uid:x.uid,n:x.n,r:x.r,trips:x.trips,car:c.car,plate:c.plate};g.dacc=Date.now();feed(`${x.n} accepted holiday ${g.id}`,'k');gwConfirm(g)},
+ gwsimpay:v=>{const g=gwG(v),p=g.people.find(p=>!p.org&&p.st==='pending');if(p)gwPayP(g,p.id,'card from secure link')},
+ gwemerg:v=>{const g=gwG(v);const old=g.driver;g.dec=(g.dec||[]).concat(old.uid);g.driver=null;g.status='replacing';if(g.allow){g.allow=false;feed(`Accommodation allowance taken back from ${old.n}; it goes to the replacement driver`,'a')}feed(`Emergency on ${g.id}: ${old.n} can't drive. Booking and payments are safe; asking other verified drivers`,'s');toast('Arranging a replacement driver')},
+ gwgo:v=>{const g=gwG(v);g.status='live';g.prog=0;g.allow=true;feed(`${g.id}: ${g.driver.n} picked you up. Live tracking on, shared with your contacts`,'k');ui.gw={s:'my',id:g.id}},
+ gwdone:v=>{const g=gwG(v);g.status='completed';g.prog=1;feed(`${g.id} complete. ${g.driver.n} paid ${RR(g.q.drv.pay+(g.extraDrv||0))} (after ${Math.round(GWR.fee*100)}% commission on km and days)`,'k')},
+ gwrate:v=>{const g=gwG(ui.gw.id);g.rate=Number(v);toast('Thanks for rating your driver')},
+ gwcancel:()=>{const g=gwG(ui.gw.id);const rf=gwRefund((gwT(g.d.dep)-Date.now())/864e5),paid=gwPaid(g),back=gwR2(paid*rf);g.status='cancelled';for(const p of g.people)if(p.paid>0)feed(`Refund ${RR(gwR2(p.paid*rf))} to ${p.n} for ${g.id}`,'a');feed(`${g.id} cancelled. ${Math.round(rf*100)}% refunded (${RR(back)}); dates freed for the driver`,'a');toast(`Cancelled. ${RR(back)} is being refunded`);ui.gw={s:'intro'}},
+ gwchg:v=>{const g=gwG(ui.gw.id),pk=GWR.perKm,sp=g.arr==='stay_park';const m={stop:['Extra stop: day trip to a nearby attraction',`About 40 km${sp?' plus a service day':''}`,40*pk+(sp?GWR.day:0)],extend:['Extend the holiday by 1 day','Return a day later',g.arr==='dedicated'?GWR.day+GWR.night+GWR.localKm*pk:sp?GWR.night+GWR.standby:0],time:['Change the collection time to 14:00','Same day, later pickup',0],service:['Extra service: airport run for a guest','About 120 km'+(sp?' plus a service day':''),120*pk+(sp?GWR.day:0)]}[v];
+  g.chg.push({id:'c'+(g.chg.length+1),k:v,n:m[0],why:m[1],extra:gwR2(m[2]),st:'quoted'})},
+ gwchapp:v=>{const g=gwG(ui.gw.id),x=g.chg.find(c=>c.id===v);x.st='awaiting';feed(`${g.id}: you approved "${x.n}" (${RR(x.extra)}). Waiting for ${g.driver.n} to accept`,'a')},
+ gwchx:v=>{const g=gwG(ui.gw.id);g.chg=g.chg.filter(c=>c.id!==v)},
+ gwchacc:v=>{const [gid,cid]=v.split(':');const g=gwG(gid),x=g.chg.find(c=>c.id===cid);x.st='accepted';g.extra=gwR2((g.extra||0)+x.extra);g.extraDrv=gwR2((g.extraDrv||0)+x.extra*(1-GWR.fee));if(x.k==='extend'&&g.d.ret)g.d.ret=gwIso(gwT(g.d.ret)+864e5);if(x.extra)S.pay.tx.unshift({t:Date.now(),d:`${g.id}: ${x.n}`,a:-x.extra,how:'Visa •••• 4242'});feed(`${U(S.me.d).name} accepted "${x.n}" on ${g.id}${x.extra?`; ${RR(x.extra)} charged to the organiser`:''}`,'k')},
+ gwchdec:v=>{const [gid,cid]=v.split(':');const g=gwG(gid),x=g.chg.find(c=>c.id===cid);x.st='declined by driver';feed(`${U(S.me.d).name} declined "${x.n}" on ${g.id}; nothing charged`,'a')},
+ gwexp:v=>{const g=gwG(ui.gw.id),x=ui.gwx||{};const amt=gwR2(Number(String(x.amt||'').replace(',','.')));if(!x.n||!(amt>0)){toast('Add what it is for and the amount');return}
+  const e={n:x.n,amt,mode:v,sh:[]};if(v==='group'){const sh=gwAlloc(amt,g.people.map(()=>1));e.sh=g.people.map((p,i)=>({n:p.n,a:sh[i],paid:p.org}));for(const p of g.people.filter(p=>!p.org))feed(`New group request to ${p.n}: ${RR(sh[g.people.indexOf(p)])} for "${x.n}" on ${g.id}`,'a')}else S.pay.tx.unshift({t:Date.now(),d:`${g.id}: ${x.n}`,a:-amt,how:'Visa •••• 4242'});g.ex.push(e);ui.gwx={};toast(v==='group'?'Request sent to the group':'Paid')},
+ gwmsgopen:()=>{ui.gwmsg=!ui.gwmsg},
+ gwmsg:()=>{const g=gwG(ui.gw.id),el=document.getElementById('gw-msg'),t=el&&el.value.trim();if(!t)return;g.msgs.push({me:true,t,at:Date.now()});setTimeout(()=>{g.msgs.push({me:false,t:'Thanks, noted! I\'ll be there 10 minutes early. Safe travels 🙂',at:Date.now()});save();render()},1600)},
+ gwsos:()=>{const g=gwG(ui.gw.id);feed(`SOS from Getaway ${g.id}: control room alerted with live location; ${S.contacts.map(c=>c.name.split(' ')[0]).join(' and ')} notified`,'s');toast('SOS sent. The control room is calling you now')},
+ gwshare:()=>{toast('Live trip link sent to your emergency contacts')},
+ gwroad:()=>{toast('Roadside assistance: 0800 FUO 247. A replacement vehicle is arranged if needed')},
+ gw3d:()=>{ui.gw3d=true},gw3dx:()=>{ui.gw3d=false},
+};
+function gwPayP(g,id,how){const p=g.people.find(x=>x.id===id);if(!p||p.st!=='pending')return;p.paid=p.share;p.st='paid';p.at=Date.now();feed(`${p.n} paid ${RR(p.share)} for ${g.id} with a ${how}. FUO holds it until the holiday`,'k');if(p.org)S.pay.tx.unshift({t:Date.now(),d:`Getaway ${g.id}${g.mode==='full'?'':' (my share)'}`,a:-p.share,how:'Visa •••• 4242'});gwConfirm(g)}
+function gwTick(){for(const g of S.gw.list){if(g.status==='live'){g.prog=Math.min(1,(g.prog||0)+0.012);if(g.prog>=1){g.status='holiday';feed(`${g.id}: arrived at ${GWDI[g.d.to].n}. Enjoy your holiday!`,'k')}}}}
+
 const A={
+ snap:()=>{if(Date.now()-NOCLK<400)return;ui.snap=ui.snap==='peek'?'half':'peek'},
+ recentre:()=>{ui.mv=null},
+ pk:v=>{const f=v||'to';const id=f==='from'?ui.from:f==='to'?ui.to:(ui.stops||[])[+f.slice(1)];const q=P(id)||P(ui.from);ui.pk=f;ui.wto=null;W.q='';W.res=[];if(W.on)micStop();const w=34,h=w*fmH()/fmW();ui.mv=[q.p[0]-w/2,q.p[1]-h*.31,w,h];ui.mvk='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')},
+ pkx:()=>{ui.pk=null;ui.mv=null},
+ pkset:()=>{const v=ui.mv&&ui.mvk==='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')?ui.mv:null;if(!v){ui.pk=null;return}const c=snap([v[0]+v[2]/2,v[1]+v[3]*.31]).map(x=>Math.round(x*10)/10);const nm=pinName(c);S.pins=S.pins||[];let e=S.pins.find(p=>dist(p.p,c)<.3);if(!e){e={id:'pin'+(++S.seq),n:nm.n,a:nm.a,k:'pin pinned map '+nm.n.toLowerCase(),x:1,p:c};S.pins.push(e);if(S.pins.length>12){const o=S.pins.shift();const i=PL.findIndex(p=>p.id===o.id);if(i>=0&&![ui.from,ui.to,...(ui.stops||[])].includes(o.id))PL.splice(i,1)}PL.push(e)}const f=ui.pk;ui.pk=null;ui.mv=null;ui.wto=f;A.wpick(e.id);if(ui.wto){ui.wto=null}else toast(`${f==='from'?'Pickup':f==='to'?'Destination':'Stop'} set: ${e.n}`)},
  ptab:v=>{ui.ptab=v},dtab:v=>{ui.dtab=v},atab:v=>{ui.atab=v},
  request,accept,decline,
  alt:()=>{ui.alt=!ui.alt},cls:v=>{ui.cls=v;ui.pick=null},
@@ -2027,6 +2539,37 @@ const A={
  reset:()=>{const v=ui.view;S=seed();migrate();ui=S.ui;ui.view=v;toast('Demo data reset')},
 };
 
+{const PT=new Map();let G=null;
+ const vb=m=>m.querySelector('svg.map:not(.tiles)').getAttribute('viewBox').split(' ').map(Number);
+ const setV=(m,v)=>m.querySelectorAll('svg').forEach(e=>e.setAttribute('viewBox',v.map(x=>x.toFixed(2)).join(' ')));
+ const zoomAt=(g,f,px,py)=>{const v=g.v,r=g.m.getBoundingClientRect();const nw=Math.min(320,Math.max(6,v[2]*f)),s=nw/v[2];const ux=v[0]+(px-r.left)/r.width*v[2],uy=v[1]+(py-r.top)/r.height*v[3];g.v=[ux-(ux-v[0])*s,uy-(uy-v[1])*s,nw,v[3]*s]};
+ const commit=g=>{ui.mv=g.v;ui.mvk=g.m.dataset.mvk;DRAG=0;G=null;save();render()};
+ let WT=0;
+ document.addEventListener('pointerdown',e=>{
+  const gb=e.target.closest('.scr.fm .grab');
+  if(gb){const sc=gb.closest('.scr'),sh=sc.querySelector(':scope>.sheet');G={k:'s',y:e.clientY,h:sh.offsetHeight,H:sc.clientHeight,sh,mv:0};sh.classList.add('drag');DRAG=1;try{gb.setPointerCapture(e.pointerId)}catch(x){}return}
+  const m=e.target.closest('.scr.fm>.mapbox');if(!m||e.target.closest('button,a,input'))return;
+  if(!G||G.k!=='m')G={k:'m',m,v:vb(m),mv:0};PT.set(e.pointerId,[e.clientX,e.clientY]);DRAG=1;try{m.setPointerCapture(e.pointerId)}catch(x){}
+ });
+ document.addEventListener('pointermove',e=>{
+  if(!G)return;
+  if(G.k==='s'){const dy=e.clientY-G.y;G.mv=Math.max(G.mv,Math.abs(dy));G.sh.style.height=Math.min(G.H*.94,Math.max(G.H*.2,G.h-dy))+'px';return}
+  if(!PT.has(e.pointerId))return;const r=G.m.getBoundingClientRect();
+  if(PT.size===1){const [x0,y0]=PT.get(e.pointerId);if(!G.mv&&Math.hypot(e.clientX-x0,e.clientY-y0)<4)return;G.v[0]-=(e.clientX-x0)/r.width*G.v[2];G.v[1]-=(e.clientY-y0)/r.height*G.v[3];PT.set(e.pointerId,[e.clientX,e.clientY])}
+  else{const ps=[...PT.entries()];const o=ps.find(p=>p[0]!==e.pointerId)[1],a=PT.get(e.pointerId);const d0=Math.hypot(a[0]-o[0],a[1]-o[1]),d1=Math.hypot(e.clientX-o[0],e.clientY-o[1]);PT.set(e.pointerId,[e.clientX,e.clientY]);if(d0>4&&d1>4)zoomAt(G,d0/d1,(o[0]+e.clientX)/2,(o[1]+e.clientY)/2)}
+  G.mv=1;setV(G.m,G.v);
+ });
+ const up=e=>{
+  if(!G)return;
+  if(G.k==='s'){const h=parseFloat(G.sh.style.height)||G.h,fr=h/G.H;G.sh.classList.remove('drag');if(G.mv>6){NOCLK=Date.now();ui.snap=Object.entries(SNP).sort((a,b)=>Math.abs(a[1]-fr)-Math.abs(b[1]-fr))[0][0];if(ui.mv&&!ui.pk&&CURK===ui.mvk){}G.sh.style.height='';DRAG=0;G=null;save();render()}else{G.sh.style.height='';DRAG=0;G=null}return}
+  if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);if(!PT.size){if(G.mv)commit(G);else{DRAG=0;G=null}}
+ };
+ document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+ document.addEventListener('wheel',e=>{const m=e.target.closest('.scr.fm>.mapbox');if(!m)return;e.preventDefault();if(!G||G.k!=='m')G={k:'m',m,v:vb(m)};DRAG=1;zoomAt(G,Math.pow(1.0018,e.deltaY),e.clientX,e.clientY);setV(m,G.v);clearTimeout(WT);WT=setTimeout(()=>{if(G&&G.k==='m'&&!PT.size)commit(G)},280)},{passive:false});
+}
+Object.assign(A,GWA);
+/* Test hook used by the automated demo checks. */
+window.fuoDemo={get S(){return S},get ui(){return ui},A,render,gwQ,gwG,gwIso,gwDraft,gwNewBooking};
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
@@ -2037,7 +2580,7 @@ document.addEventListener('change',e=>{
  const el=e.target;
  if(el.dataset.f){const file=el.files&&el.files[0];if(file&&ui.wiz){ui.wiz.d[el.dataset.f]=file.name;render()}return}
  bind(el);
- if(el.tagName==='SELECT')render();
+ if(el.tagName==='SELECT'||(el.dataset.m||'').startsWith('gwd.'))render();
 });
 document.addEventListener('input',e=>{if(e.target.id==='wto-q'){wType(e.target.value);return}
  if(e.target.id==='ac-n'){const d=e.target.value.replace(/\D/g,'').slice(0,19);e.target.value=d.replace(/(\d{4})(?=\d)/g,'$1 ');const b=document.getElementById('ac-br');if(b)b.innerHTML=brandB(cBrand(d))}
