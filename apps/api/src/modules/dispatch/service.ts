@@ -1,0 +1,157 @@
+/**
+ * Dispatcher: one offer at a time, nearest suitable driver first, OFFER_TIMEOUT_S to answer.
+ * Declined or expired -> next driver. 'no_driver' after SEARCH_TIMEOUT_S, or once MAX_DISPATCH_ATTEMPTS drivers declined / ignored it.
+ * Safe with several API instances: trip rows are locked (FOR UPDATE / SKIP LOCKED) and the
+ * database allows only one pending offer per trip and per driver.
+ */
+import type { Ctx } from '../../context.js';
+import { ch } from '../../context.js';
+import { one, many, tx, Tx } from '../../db/pool.js';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { rankCandidates, isNight, etaSeconds, Candidate } from './eligibility.js';
+import { assertTransition, newPin } from '../trips/stateMachine.js';
+import { nearby } from '../location/service.js';
+import { zoneAt, recordDemand } from '../hotspots/service.js';
+import { randomInt } from 'node:crypto';
+
+// Falls back to the launch list if the setting is missing, so a missing row can never let undocumented drivers through.
+const REQUIRED_DOCS = `coalesce((SELECT value FROM platform_settings WHERE key = 'required_driver_documents'), '["licence","pdp","vehicle_registration","bank_confirmation"]'::jsonb)`;
+
+async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> {
+  const near = await nearby(ctx, { lat: trip.plat, lng: trip.plng }, ctx.cfg.DISPATCH_RADIUS_M);
+  if (!near.length) return [];
+  const rows = await many(c, `
+    SELECT u.id, u.status, u.gender, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
+           dp.offers_child_seat, dp.accepts_pets, dp.wheelchair_accessible, v.ride_class, v.seats,
+           dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref,
+           NOT EXISTS (
+             SELECT 1 FROM jsonb_array_elements_text(${REQUIRED_DOCS}) k(kind)
+             WHERE NOT EXISTS (SELECT 1 FROM driver_documents d WHERE d.driver_id = u.id AND d.kind = k.kind
+                               AND d.status = 'approved' AND (d.expires_on IS NULL OR d.expires_on >= current_date))
+           ) AS docs_ok,
+           EXISTS (SELECT 1 FROM trips t WHERE t.driver_id = u.id AND t.status IN ('accepted','arrived','in_progress'))
+             OR EXISTS (SELECT 1 FROM trip_offers o WHERE o.driver_id = u.id AND o.status = 'pending') AS busy
+    FROM users u JOIN driver_profiles dp ON dp.user_id = u.id
+    LEFT JOIN vehicles v ON v.driver_id = u.id AND v.active
+    WHERE u.id = ANY($1::uuid[])`, [near.map((n) => n.driverId)]);
+  return rows.map((r) => {
+    const n = near.find((x) => x.driverId === r.id)!;
+    return {
+      driverId: r.id, rideClass: r.ride_class ?? '', online: true, locationAgeS: n.ageS, distanceM: n.distanceM,
+      userStatus: r.status, approvalStatus: r.approval_status, docsOk: r.docs_ok, busy: r.busy, seats: r.seats ?? 0,
+      gender: r.gender, womenRidersOnly: r.women_riders_only, avoidRedZonesAtNight: r.avoid_red_zones_at_night,
+      wheelchair: r.wheelchair_accessible, childSeat: r.offers_child_seat, pets: r.accepts_pets,
+      dmc: { supportPartner: !!r.support_partner, drivesManual: !!r.drives_manual, insured: !!r.dmc_insurance_ref },
+    };
+  });
+}
+
+/** Try to offer a 'requested' trip to the best driver. Returns the offer, or null. */
+export async function dispatchTrip(ctx: Ctx, tripId: string) {
+  const res = await tx(ctx.db, async (c) => {
+    const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, u.gender AS rider_gender
+      FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.id = $1 FOR UPDATE OF t SKIP LOCKED`, [tripId]);
+    if (!trip || trip.status !== 'requested') return null;
+    const declined = (await many(c, `SELECT driver_id FROM trip_offers WHERE trip_id = $1 AND status IN ('declined','expired')`, [tripId])).map((r) => r.driver_id);
+    const zone = await zoneAt(c, { lat: trip.plat, lng: trip.plng });
+    const { eligible, skipped } = rankCandidates(await loadCandidates(ctx, c, trip), {
+      rideClass: trip.ride_class, pax: trip.pax, riderGender: trip.rider_gender, womenOnly: !!trip.options.womenOnly,
+      declined, pickupZone: zone.zone, isNight: isNight(ctx.now(), ctx.cfg.TIMEZONE), options: trip.options,
+      dmc: trip.ride_class === 'dmc' && trip.dmc ? { gearbox: trip.dmc.gearbox } : null,
+    }, { maxLocationAgeS: ctx.cfg.LOCATION_STALE_S, radiusM: ctx.cfg.DISPATCH_RADIUS_M });
+
+    if (!eligible.length) {
+      // Keep searching until SEARCH_TIMEOUT_S has passed or MAX_DISPATCH_ATTEMPTS drivers declined / ignored the trip.
+      const attempts = trip.dispatch_attempts + 1;
+      const searchingS = (ctx.now().getTime() - new Date(trip.requested_at).getTime()) / 1000;
+      if (declined.length >= ctx.cfg.MAX_DISPATCH_ATTEMPTS || searchingS >= ctx.cfg.SEARCH_TIMEOUT_S) {
+        assertTransition('requested', 'no_driver', 'system');
+        await c.query(`UPDATE trips SET status = 'no_driver', dispatch_attempts = $2 WHERE id = $1`, [tripId, attempts]);
+        await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'no_driver',$2)`, [tripId, { skipped: skipped.slice(0, 20) }]);
+        await recordDemand(c, { lat: trip.plat, lng: trip.plng }, ctx.now(), true);
+        return { kind: 'no_driver' as const, trip };
+      }
+      await c.query('UPDATE trips SET dispatch_attempts = $2 WHERE id = $1', [tripId, attempts]);
+      return null;
+    }
+    for (const d of eligible) {
+      try {
+        await c.query('SAVEPOINT offer');
+        const offer = await one(c, `INSERT INTO trip_offers (trip_id, driver_id, distance_m, eta_s, expires_at)
+          VALUES ($1,$2,$3,$4, now() + $5 * interval '1 second') RETURNING *`,
+          [tripId, d.driverId, d.distanceM, etaSeconds(d.distanceM), ctx.cfg.OFFER_TIMEOUT_S]);
+        await c.query('RELEASE SAVEPOINT offer');
+        assertTransition('requested', 'offered', 'system');
+        await c.query(`UPDATE trips SET status = 'offered' WHERE id = $1`, [tripId]);
+        await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'offered',$2)`, [tripId, { driverId: d.driverId, distanceM: d.distanceM }]);
+        return { kind: 'offer' as const, trip, offer };
+      } catch (e: any) {
+        await c.query('ROLLBACK TO SAVEPOINT offer');
+        if (e.code !== '23505') throw e;   // driver got another offer a moment ago: try the next one
+      }
+    }
+    return null;
+  });
+  if (res?.kind === 'offer') {
+    const t = res.trip;
+    await ctx.publish(ch.user(res.offer.driver_id), {
+      type: 'offer', offerId: res.offer.id, tripId, expiresAt: res.offer.expires_at, distanceM: res.offer.distance_m, etaS: res.offer.eta_s,
+      pickup: { lat: t.plat, lng: t.plng, address: t.pickup_address }, rideClass: t.ride_class, pax: t.pax,
+      fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, platformFeeBps: t.platform_fee_bps, options: t.options,
+      ...(t.dmc ? { dmc: { car: t.dmc.car, registration: t.dmc.registration, gearbox: t.dmc.gearbox } } : {}),
+    });
+    await ctx.publish(ch.user(t.rider_id), { type: 'trip_status', tripId, status: 'offered' });
+    return res.offer;
+  }
+  if (res?.kind === 'no_driver') await ctx.publish(ch.user(res.trip.rider_id), { type: 'trip_status', tripId, status: 'no_driver' });
+  return null;
+}
+
+export async function respond(ctx: Ctx, driverId: string, offerId: string, accept: boolean) {
+  const out = await tx(ctx.db, async (c) => {
+    const o = await one(c, 'SELECT * FROM trip_offers WHERE id = $1 FOR UPDATE', [offerId]);
+    if (!o) throw notFound('Offer');
+    if (o.driver_id !== driverId) throw forbidden();
+    if (o.status !== 'pending') throw conflict('offer_closed', 'This offer is no longer available');
+    const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [o.trip_id]);
+    if (new Date(o.expires_at) < ctx.now()) {
+      await c.query(`UPDATE trip_offers SET status = 'expired', responded_at = now() WHERE id = $1`, [offerId]);
+      if (t.status === 'offered') await c.query(`UPDATE trips SET status = 'requested' WHERE id = $1`, [t.id]);
+      return { expired: true as const, trip: t };
+    }
+    if (!accept) {
+      await c.query(`UPDATE trip_offers SET status = 'declined', responded_at = now() WHERE id = $1`, [offerId]);
+      assertTransition(t.status, 'requested', 'driver');
+      await c.query(`UPDATE trips SET status = 'requested' WHERE id = $1`, [t.id]);
+      await c.query(`INSERT INTO trip_events (trip_id, type, actor_id) VALUES ($1,'declined',$2)`, [t.id, driverId]);
+      return { declined: true as const, trip: t };
+    }
+    assertTransition(t.status, 'accepted', 'driver');
+    const v = await one(c, 'SELECT id FROM vehicles WHERE driver_id = $1 AND active', [driverId]);
+    await c.query(`UPDATE trip_offers SET status = 'accepted', responded_at = now() WHERE id = $1`, [offerId]);
+    await c.query(`UPDATE trips SET status = 'accepted', driver_id = $2, vehicle_id = $3, accepted_at = now() WHERE id = $1`, [t.id, driverId, v?.id ?? null]);
+    await c.query('INSERT INTO pins (trip_id, pin) VALUES ($1,$2)', [t.id, newPin(randomInt)]);
+    await c.query(`INSERT INTO trip_events (trip_id, type, actor_id) VALUES ($1,'accepted',$2)`, [t.id, driverId]);
+    return { accepted: true as const, trip: t };
+  });
+  if ('expired' in out) { await dispatchTrip(ctx, out.trip.id); throw badRequest('offer_expired', 'This offer expired'); }
+  if ('declined' in out) { await dispatchTrip(ctx, out.trip.id); return { status: 'declined' }; }
+  await ctx.publish(ch.user(out.trip.rider_id), { type: 'trip_status', tripId: out.trip.id, status: 'accepted', driverId });
+  return { status: 'accepted', tripId: out.trip.id };
+}
+
+/**
+ * Periodic sweep (every 2 s): expire unanswered offers, release scheduled trips 15 min before
+ * pickup, and (re)dispatch every trip that is waiting for a driver.
+ */
+export async function sweep(ctx: Ctx) {
+  const expired = await many(ctx.db, `
+    WITH x AS (UPDATE trip_offers SET status = 'expired', responded_at = now()
+               WHERE status = 'pending' AND expires_at < $1::timestamptz RETURNING trip_id, driver_id)
+    UPDATE trips t SET status = 'requested' FROM x WHERE t.id = x.trip_id AND t.status = 'offered' RETURNING t.id`, [ctx.now()]);
+  await ctx.db.query(`UPDATE trips SET status = 'requested', requested_at = now() WHERE status = 'scheduled' AND scheduled_for <= $1::timestamptz + interval '15 minutes'`, [ctx.now()]);
+  const waiting = await many(ctx.db, `SELECT id FROM trips WHERE status = 'requested' ORDER BY requested_at LIMIT 200`);
+  let offers = 0;
+  for (const w of waiting) if (await dispatchTrip(ctx, w.id)) offers++;
+  return { expired: expired.length, waiting: waiting.length, offers };
+}

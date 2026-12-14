@@ -1,0 +1,86 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Ctx } from '../../context.js';
+import { route, IdParam, LatLng, Phone } from '../../http/route.js';
+import { one, many } from '../../db/pool.js';
+import { badRequest, notFound } from '../../lib/errors.js';
+import { pointWkt } from '../../lib/geo.js';
+import { walletBalance, topUp } from '../payments/service.js';
+
+export function userRoutes(app: FastifyInstance, ctx: Ctx) {
+  const tags = ['Me'];
+  route(app, ctx, { method: 'GET', url: '/v1/me', tags, summary: 'My account, roles and rider preferences' }, async ({ user }) => {
+    const u = await one(ctx.db, `SELECT u.id, u.phone, u.email, u.full_name, u.gender, u.status, u.locale, u.id_verified, u.gender_verified, u.rating,
+        rp.women_only_pref, rp.wait_until_inside, rp.record_audio, rp.chat_pref, rp.pass_active_until, rp.loyalty_points
+      FROM users u LEFT JOIN rider_profiles rp ON rp.user_id = u.id WHERE u.id = $1`, [user.id]);
+    if (!u) throw notFound('User');
+    return { ...u, roles: user.roles };
+  });
+
+  route(app, ctx, { method: 'PATCH', url: '/v1/me', tags, summary: 'Update my name, language, gender and ride preferences',
+    body: z.object({
+      fullName: z.string().trim().min(2).max(80).optional(), locale: z.enum(['en', 'zu', 'af', 'st', 'xh']).optional(),
+      gender: z.enum(['female', 'male', 'other', 'undisclosed']).optional(), email: z.string().email().optional(),
+      womenOnlyPref: z.boolean().optional(), waitUntilInside: z.boolean().optional(), recordAudio: z.boolean().optional(),
+      chatPref: z.enum(['any', 'quiet', 'chatty']).optional(),
+    }) },
+  async ({ user, body: b }) => {
+    if (b.gender) {
+      const cur = await one(ctx.db, 'SELECT gender, gender_verified FROM users WHERE id = $1', [user.id]);
+      if (cur?.gender_verified && cur.gender !== b.gender) throw badRequest('gender_locked', 'Your gender was confirmed from your ID. Contact FUO Support to change it.');
+    }
+    await ctx.db.query(`UPDATE users SET full_name = coalesce($2, full_name), locale = coalesce($3, locale), gender = coalesce($4, gender), email = coalesce($5, email) WHERE id = $1`,
+      [user.id, b.fullName ?? null, b.locale ?? null, b.gender ?? null, b.email ?? null]);
+    await ctx.db.query(`UPDATE rider_profiles SET women_only_pref = coalesce($2, women_only_pref), wait_until_inside = coalesce($3, wait_until_inside),
+      record_audio = coalesce($4, record_audio), chat_pref = coalesce($5, chat_pref) WHERE user_id = $1`,
+      [user.id, b.womenOnlyPref ?? null, b.waitUntilInside ?? null, b.recordAudio ?? null, b.chatPref ?? null]);
+    return { ok: true };
+  });
+
+  route(app, ctx, { method: 'GET', url: '/v1/me/contacts', tags, summary: 'Trusted contacts (get an SMS when I press SOS)' },
+    ({ user }) => many(ctx.db, 'SELECT id, name, phone, notify_on_sos, share_trips FROM trusted_contacts WHERE user_id = $1 ORDER BY created_at', [user.id]));
+  route(app, ctx, { method: 'POST', url: '/v1/me/contacts', tags, summary: 'Add a trusted contact',
+    body: z.object({ name: z.string().trim().min(1).max(80), phone: Phone, notifyOnSos: z.boolean().default(true), shareTrips: z.boolean().default(false) }) },
+  async ({ user, body }) => {
+    const n = await one(ctx.db, 'SELECT count(*)::int AS n FROM trusted_contacts WHERE user_id = $1', [user.id]);
+    if (n.n >= 5) throw badRequest('limit', 'You can have up to 5 trusted contacts');
+    return one(ctx.db, 'INSERT INTO trusted_contacts (user_id, name, phone, notify_on_sos, share_trips) VALUES ($1,$2,$3,$4,$5) RETURNING id, name, phone, notify_on_sos, share_trips',
+      [user.id, body.name, body.phone, body.notifyOnSos, body.shareTrips]);
+  });
+  route(app, ctx, { method: 'DELETE', url: '/v1/me/contacts/:id', tags, summary: 'Remove a trusted contact', params: IdParam },
+    async ({ user, params }) => { await ctx.db.query('DELETE FROM trusted_contacts WHERE id = $1 AND user_id = $2', [params.id, user.id]); });
+
+  route(app, ctx, { method: 'GET', url: '/v1/me/places', tags, summary: 'Saved places (Home, Work, ...)' },
+    ({ user }) => many(ctx.db, 'SELECT id, label, address, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng FROM saved_places WHERE user_id = $1 ORDER BY created_at', [user.id]));
+  route(app, ctx, { method: 'POST', url: '/v1/me/places', tags, summary: 'Save a place',
+    body: LatLng.extend({ label: z.string().trim().min(1).max(40), address: z.string().trim().min(1).max(200) }) },
+  ({ user, body }) => one(ctx.db, 'INSERT INTO saved_places (user_id, label, address, location) VALUES ($1,$2,$3,$4::geography) RETURNING id, label, address',
+    [user.id, body.label, body.address, pointWkt(body)]));
+  route(app, ctx, { method: 'DELETE', url: '/v1/me/places/:id', tags, summary: 'Delete a saved place', params: IdParam },
+    async ({ user, params }) => { await ctx.db.query('DELETE FROM saved_places WHERE id = $1 AND user_id = $2', [params.id, user.id]); });
+
+  const pay = ['Payments'];
+  route(app, ctx, { method: 'GET', url: '/v1/me/payment-methods', tags: pay, summary: 'My cards and wallet balance' }, async ({ user }) => ({
+    methods: await many(ctx.db, `SELECT id, kind, brand, last4, exp_month, exp_year, is_default FROM payment_methods WHERE user_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, created_at`, [user.id]),
+    walletCents: await walletBalance(ctx.db, user.id),
+  }));
+  route(app, ctx, { method: 'POST', url: '/v1/me/payment-methods', tags: pay,
+    summary: 'Save a card TOKEN from the gateway SDK (the app never sends card numbers to FUO)',
+    body: z.object({ token: z.string().min(4).max(200), brand: z.string().max(20), last4: z.string().regex(/^\d{4}$/), expMonth: z.number().int().min(1).max(12), expYear: z.number().int().min(2024).max(2100), makeDefault: z.boolean().default(true) }) },
+  async ({ user, body }) => {
+    if (body.makeDefault) await ctx.db.query('UPDATE payment_methods SET is_default = false WHERE user_id = $1', [user.id]);
+    return one(ctx.db, `INSERT INTO payment_methods (user_id, kind, gateway, token, brand, last4, exp_month, exp_year, is_default) VALUES ($1,'card',$2,$3,$4,$5,$6,$7,$8)
+      RETURNING id, kind, brand, last4, exp_month, exp_year, is_default`, [user.id, ctx.gateway.name, body.token, body.brand, body.last4, body.expMonth, body.expYear, body.makeDefault]);
+  });
+  route(app, ctx, { method: 'DELETE', url: '/v1/me/payment-methods/:id', tags: pay, summary: 'Remove a card', params: IdParam },
+    async ({ user, params }) => { await ctx.db.query('UPDATE payment_methods SET deleted_at = now(), is_default = false WHERE id = $1 AND user_id = $2', [params.id, user.id]); });
+  route(app, ctx, { method: 'POST', url: '/v1/me/wallet/top-up', tags: pay, summary: 'Top up the FUO Wallet from my card',
+    body: z.object({ cents: z.number().int(), idempotencyKey: z.string().min(8).max(64) }) },
+  ({ user, body }) => topUp(ctx, user, body.cents, body.idempotencyKey));
+  route(app, ctx, { method: 'GET', url: '/v1/me/receipts/:id', tags: pay, summary: 'Receipt for a trip, with the full fare split', params: IdParam },
+  async ({ user, params }) => {
+    const r = await one(ctx.db, 'SELECT number, data, issued_at FROM invoices i JOIN trips t ON t.id = i.trip_id WHERE i.trip_id = $1 AND (t.rider_id = $2 OR t.driver_id = $2)', [params.id, user.id]);
+    if (!r) throw notFound('Receipt');
+    return r;
+  });
+}

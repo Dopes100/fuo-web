@@ -1,0 +1,16 @@
+{
+  "name": "fuo-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "FUO Rides platform: API, database, mobile app and consoles",
+  "workspaces": ["apps/api"],
+  "scripts": {
+    "dev": "npm run dev -w apps/api",
+    "build": "npm run build -w apps/api",
+    "test": "npm test -w apps/api",
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "db:seed": "npm run db:seed -w apps/api",
+    "db:reset": "npm run db:reset -w apps/api"
+  },
+  "engines": { "node": ">=22" }
+}

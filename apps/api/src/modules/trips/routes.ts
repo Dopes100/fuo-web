@@ -1,0 +1,68 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Ctx } from '../../context.js';
+import { route, IdParam, LatLng, Phone } from '../../http/route.js';
+import * as trips from './service.js';
+import { tip } from '../payments/service.js';
+import { many } from '../../db/pool.js';
+
+const Stop = LatLng.extend({ address: z.string().trim().min(1).max(200) });
+const Options = z.object({
+  childSeats: z.number().int().min(0).max(3).optional(), pet: z.boolean().optional(), wheelchair: z.boolean().optional(), assist: z.boolean().optional(),
+  womenOnly: z.boolean().optional(), waitUntilInside: z.boolean().optional(), recordAudio: z.boolean().optional(),
+}).default({});
+const Hire = z.object({ days: z.number().int().min(1).max(30), hoursPerDay: z.number().int().min(1).max(14), overnight: z.boolean().default(false) });
+
+export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
+  const tags = ['Trips'];
+  route(app, ctx, { method: 'GET', url: '/v1/ride-classes', auth: 'public', tags, summary: 'Ride classes with base fare and per-km rate (cents)' },
+    () => many(ctx.db, 'SELECT key, name, grp, seats, bags, max_kg, base_cents, per_km_cents, description, example FROM ride_classes WHERE active ORDER BY sort'));
+  route(app, ctx, { method: 'GET', url: '/v1/places', auth: 'public', tags, summary: 'Search known places',
+    query: z.object({ q: z.string().max(80).default('') }) },
+  ({ query }) => many(ctx.db, `SELECT key, name, area, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng FROM places
+      WHERE $1 = '' AND featured OR ($1 <> '' AND (name ILIKE '%' || $1 || '%' OR keywords ILIKE '%' || $1 || '%')) ORDER BY featured DESC, name LIMIT 10`, [query.q.trim()]));
+
+  route(app, ctx, { method: 'POST', url: '/v1/quotes', tags, summary: 'Price for one class. Locked for 10 minutes; shows the 18% / 82% split',
+    body: z.object({ rideClass: z.string(), stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options, hire: Hire.nullish() }) },
+  ({ user, body }) => trips.createQuote(ctx, user, body));
+  route(app, ctx, { method: 'POST', url: '/v1/quotes/all', tags, summary: 'Prices for every class (booking screen list)',
+    body: z.object({ stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options }) },
+  ({ user, body }) => trips.quoteAll(ctx, user, body));
+
+  route(app, ctx, { method: 'POST', url: '/v1/trips', tags, summary: 'Book a trip from a quote (now, scheduled, for someone else, company, split)',
+    body: z.object({
+      quoteId: z.string().uuid(), paymentMethodId: z.string().uuid().nullish(), useWallet: z.boolean().optional(),
+      bookedFor: z.object({ name: z.string().min(1).max(80), phone: Phone }).nullish(),
+      scheduledFor: z.string().datetime().nullish(), orgId: z.string().uuid().nullish(), costCentreId: z.string().uuid().nullish(),
+      splitWith: z.array(Phone).max(4).optional(),
+      dmc: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15), gearbox: z.enum(['automatic', 'manual']), why: z.enum(['Tired', 'Had a drink', 'Not well', 'Just relax']).optional() }).nullish(),
+      flight: z.object({ number: z.string().trim().min(3).max(8), date: z.string().date() }).nullish(),
+    }) },
+  ({ user, body }) => trips.requestTrip(ctx, user, body));
+  route(app, ctx, { method: 'GET', url: '/v1/trips', tags, summary: 'My trips (rider or driver)' }, ({ user }) => trips.myTrips(ctx, user));
+  route(app, ctx, { method: 'GET', url: '/v1/trips/:id', tags, summary: 'Trip details (PIN shown to the rider only)', params: IdParam },
+    ({ user, params }) => trips.getTrip(ctx, user, params.id));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/cancel', tags, summary: 'Cancel', params: IdParam, body: z.object({ reason: z.string().max(200).optional() }) },
+    ({ user, params, body }) => trips.cancel(ctx, user, params.id, body.reason));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/arrived', tags, roles: ['driver'], summary: 'Driver: I am at the pickup', params: IdParam },
+    ({ user, params }) => trips.arrive(ctx, user, params.id));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/start', tags, roles: ['driver'], summary: "Driver: enter the rider's PIN to start",
+    params: IdParam, body: z.object({ pin: z.string().regex(/^\d{4}$/), location: LatLng.optional() }) },
+  ({ user, params, body }) => trips.verifyPin(ctx, user, params.id, body.pin, body.location));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/complete', tags, roles: ['driver', 'admin'], summary: 'Driver: trip finished (charges the rider)',
+    params: IdParam, body: z.object({ waitedUntilInside: z.boolean().default(false) }) },
+  ({ user, params, body }) => trips.complete(ctx, user, params.id, body.waitedUntilInside));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/rating', tags, summary: 'Rate the other person',
+    params: IdParam, body: z.object({ stars: z.number().int().min(1).max(5), tags: z.array(z.string().max(30)).max(6).default([]), comment: z.string().max(500).optional() }) },
+  ({ user, params, body }) => trips.rate(ctx, user, params.id, body.stars, body.tags, body.comment));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/tip', tags, summary: 'Tip the driver (100% goes to the driver)',
+    params: IdParam, body: z.object({ cents: z.number().int() }) },
+  ({ user, params, body }) => tip(ctx, user, params.id, body.cents));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/messages', tags, summary: 'In-trip chat (masked). Translated for the reader when AI is on.', params: IdParam,
+    body: z.object({ body: z.string().trim().min(1).max(1000), viaVoice: z.boolean().default(false) }) },
+  ({ user, params, body }) => trips.sendMessage(ctx, user, params.id, body.body, { viaVoice: body.viaVoice }));
+  route(app, ctx, { method: 'GET', url: '/v1/trips/:id/messages', tags, summary: 'Chat history for this trip', params: IdParam },
+    ({ user, params }) => trips.messages(ctx, user, params.id));
+  route(app, ctx, { method: 'GET', url: '/v1/trips/:id/quick-replies', tags, summary: 'One-tap replies for the rider or driver', params: IdParam },
+    ({ user, params }) => trips.quickReplies(ctx, user, params.id));
+}

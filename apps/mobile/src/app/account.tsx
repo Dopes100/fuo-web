@@ -1,0 +1,58 @@
+/** Account: wallet, cards, preferences, driver mode switch, sign out. */
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import * as Crypto from 'expo-crypto';
+import { api } from '../api';
+import { useSession } from '../session';
+import { useTheme } from '../theme';
+import { Screen, T, Button, Card, Row, Alert, errMsg } from '../ui';
+import { NavBar } from '../nav';
+import { R } from '../money';
+
+export default function Account() {
+  const { c } = useTheme();
+  const { me, mode, setMode, signOut } = useSession();
+  const [pay, setPay] = useState<any>(null);
+  const [err, setErr] = useState('');
+  const load = useCallback(() => api('GET', '/v1/me/payment-methods').then(setPay).catch((e) => setErr(errMsg(e))), []);
+  useEffect(() => { load(); }, [load]);
+
+  // TEST MODE ONLY. In production the card is collected by the payment gateway's own SDK / hosted form
+  // (Peach or Paystack) and only the token it returns is sent here. See docs/STATUS.md.
+  const addTestCard = () => api('POST', '/v1/me/payment-methods', { token: `tok_test_${Date.now()}`, brand: 'Visa', last4: '4242', expMonth: 12, expYear: 2030 }).then(load).catch((e) => setErr(errMsg(e)));
+  const topUp = () => api('POST', '/v1/me/wallet/top-up', { cents: 20000, idempotencyKey: Crypto.randomUUID() }).then(load).catch((e) => setErr(errMsg(e)));
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Screen>
+        <T v="ey">Account</T>
+        <T v="h1">{me?.full_name || 'Your account'}</T>
+        <T v="sm">{me?.phone}</T>
+        {!me?.id_verified ? <Alert tone="warn" title="Verify your identity">One quick check with your ID and a selfie. Needed for women-only rides.</Alert> : null}
+        {[
+          ...(!me?.id_verified ? [['/verify', 'Verify your identity']] : []),
+          ['/places', 'Saved places'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
+          ...(me?.roles.includes('driver') ? [['/driver-setup', 'Vehicle, documents and payouts'], ['/network', 'FUO Network']] : []),
+          ['/privacy', 'Language and privacy'],
+        ].map(([href, label]) => (
+          <Card key={href} onPress={() => router.push(href as any)}><Row style={{ justifyContent: 'space-between' }}><T v="h3">{label}</T><T v="h3" color={c.mut}>›</T></Row></Card>
+        ))}
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}><T v="h3">FUO Wallet</T><T v="h2">{pay ? R(pay.walletCents) : '…'}</T></Row>
+          <Button title="Top up R200" kind="ghost" onPress={topUp} disabled={!pay?.methods?.length} />
+        </Card>
+        <T v="h3">Cards</T>
+        {pay?.methods?.map((m: any) => <Card key={m.id}><Row style={{ justifyContent: 'space-between' }}><T v="h3">{`${m.brand} •••• ${m.last4}`}</T><T v="sm">{m.is_default ? 'Default' : ''}</T></Row></Card>)}
+        <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />
+        <T v="xs">FUO is cashless. Card numbers are handled by the payment provider and never stored by FUO.</T>
+        {me?.roles.includes('driver') ? (
+          <Button title={mode === 'driver' ? 'Switch to riding' : 'Switch to driving'} kind="acc" onPress={() => { const m = mode === 'driver' ? 'rider' : 'driver'; setMode(m); router.replace(m === 'driver' ? '/driver' : '/ride'); }} />
+        ) : null}
+        <Button title="Sign out" kind="ghost" onPress={() => signOut().then(() => router.replace('/sign-in'))} />
+        {err ? <Alert tone="sos" title={err} /> : null}
+      </Screen>
+      <NavBar />
+    </View>
+  );
+}

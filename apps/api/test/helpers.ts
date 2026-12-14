@@ -1,0 +1,71 @@
+import { Redis } from 'ioredis';
+import type { FastifyInstance } from 'fastify';
+import { loadConfig } from '../src/config.js';
+import { createPool } from '../src/db/pool.js';
+import { migrate } from '../src/db/migrate.js';
+import { seed } from '../src/db/seed.js';
+import { buildApp } from '../src/app.js';
+import { MockGateway } from '../src/providers/payments.js';
+import { ConsoleSms } from '../src/providers/sms.js';
+import { StraightLineRouter } from '../src/providers/routing.js';
+import { LocalStorage } from '../src/providers/storage.js';
+import { ConsolePush, ConsoleCalls } from '../src/providers/messaging.js';
+import { MockFlights, MockKyc, ManualPayouts } from '../src/providers/services.js';
+import { RulesAi } from '../src/providers/ai.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { Ctx } from '../src/context.js';
+import data from '../../../db/seed/prototype-data.json' with { type: 'json' };
+
+export const STAFF_PASSWORD = 'Test#Pass-1234';
+export const place = (k: string) => { const p = data.places.find((x: any) => x.key === k)!; return { lat: p.lat, lng: p.lng, address: p.name }; };
+export const driverSeed = (k: string) => data.drivers.find((x: any) => x.key === k)!;
+export const hotspot = (k: string) => data.hotspots.find((x: any) => x.key === k)!;
+
+export async function setup() {
+  const cfg = loadConfig({
+    NODE_ENV: 'test', OTP_DEV_ECHO: true, RATE_LIMIT_PER_MIN: 100000, MAX_DISPATCH_ATTEMPTS: 3, OFFER_TIMEOUT_S: 15,
+    DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://fuo:fuo@localhost:5432/fuo_test',
+    REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/15',
+  });
+  const db = createPool(cfg.DATABASE_URL);
+  await migrate(db, { reset: true });
+  await seed(db, { staffPassword: STAFF_PASSWORD });
+  const redis = new Redis(cfg.REDIS_URL);
+  await redis.flushdb();
+  const clock = { t: Date.now() };
+  const events: { channel: string; event: any }[] = [];
+  const sms = new ConsoleSms(() => {});
+  const push = new ConsolePush();
+  const calls = new ConsoleCalls();
+  const storage = new LocalStorage(mkdtempSync(path.join(tmpdir(), 'fuo-uploads-')), 'http://localhost:8080', cfg.JWT_SECRET);
+  const ctx: Ctx = {
+    cfg, db, redis, sms, gateway: new MockGateway(), router: new StraightLineRouter(),
+    storage, push, whatsapp: null, calls, flights: new MockFlights(() => new Date(clock.t)), kyc: new MockKyc(), payouts: new ManualPayouts(), ai: new RulesAi(),
+    log: { info: () => {}, warn: () => {}, error: (...a: any[]) => console.error(...a) },
+    publish: async (channel, event) => { events.push({ channel, event }); await redis.publish(channel, JSON.stringify(event)); },
+    now: () => new Date(clock.t),
+  };
+  const app = await buildApp(ctx);
+
+  async function call(method: string, url: string, token?: string | null, body?: unknown) {
+    const r = await app.inject({ method: method as any, url, headers: token ? { authorization: `Bearer ${token}` } : {}, payload: body as any });
+    return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null };
+  }
+  async function otpLogin(phone: string, extra: Record<string, unknown> = {}) {
+    const a = await call('POST', '/v1/auth/otp/request', null, { phone });
+    if (a.status !== 200) throw new Error(`otp request ${a.status} ${JSON.stringify(a.body)}`);
+    const v = await call('POST', '/v1/auth/otp/verify', null, { challengeId: a.body.challengeId, code: a.body.devCode, ...extra });
+    if (v.status !== 200) throw new Error(`otp verify ${v.status} ${JSON.stringify(v.body)}`);
+    return v.body as { accessToken: string; refreshToken: string; user: { id: string }; roles: string[]; isNew: boolean };
+  }
+  async function staffLogin(email: string) {
+    const r = await call('POST', '/v1/auth/password/login', null, { email, password: STAFF_PASSWORD });
+    if (r.status !== 200) throw new Error(`staff login ${r.status} ${JSON.stringify(r.body)}`);
+    return r.body as { accessToken: string; refreshToken: string };
+  }
+  const close = async () => { await app.close(); await redis.quit(); await db.end(); };
+  return { app, ctx, db, redis, clock, events, sms, push, calls, storage, call, otpLogin, staffLogin, close };
+}
+export type T = Awaited<ReturnType<typeof setup>>;

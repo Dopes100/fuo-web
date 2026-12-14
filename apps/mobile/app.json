@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "FUO",
+    "slug": "fuo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "africa.intellik.fuo",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "FUO uses your location to find your pickup, share your trip with trusted contacts and send help when you press SOS.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "In driver mode FUO shares your location during trips so riders and the FUO control room can see where you are."
+      }
+    },
+    "android": {
+      "package": "africa.intellik.fuo",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#25221B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "fuo",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "FUO uses your location to find your pickup and to send help when you press SOS."
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:8080"
+    },
+    "splash": {
+      "backgroundColor": "#25221B"
+    }
+  }
+}

@@ -1,0 +1,145 @@
+/** Live trip (prototype trip sheet): status, driver and plate, PIN, live map, SOS, then receipt, tip and rating. */
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
+import { router, useLocalSearchParams } from 'expo-router';
+import { api, Trip } from '../../api';
+import { subscribe } from '../../realtime';
+import { font, radius, useTheme } from '../../theme';
+import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../../ui';
+import { SosButton, SosNote } from '../../sos';
+import { TripChat } from '../../chat';
+import { R } from '../../money';
+
+const HEAD: Record<string, [string, string]> = {
+  scheduled: ['Ride scheduled', 'We match your driver 15 minutes before pickup.'],
+  requested: ['Finding your driver', 'Checking verified drivers near you.'],
+  offered: ['Finding your driver', 'A nearby driver is looking at your request.'],
+  accepted: ['Your driver is on the way', 'Check the number plate before you get in.'],
+  arrived: ['Your driver is here', 'Check the plate, then show your PIN.'],
+  in_progress: ['On your way', 'Your trip is shared with FUO’s control room.'],
+  completed: ['You have arrived', 'Thank you for riding with FUO.'],
+  cancelled: ['Trip cancelled', ''],
+  no_driver: ['No driver available', 'No verified driver could take this trip. Please try again or choose another ride.'],
+};
+
+export default function TripScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { c } = useTheme();
+  const [t, setT] = useState<Trip | null>(null);
+  const [car, setCar] = useState<{ lat: number; lng: number } | null>(null);
+  const [zone, setZone] = useState<{ zone: string; label?: string } | null>(null);
+  const [receipt, setReceipt] = useState<any>(null);
+  const [rated, setRated] = useState(false);
+  const [tipped, setTipped] = useState(0);
+  const [err, setErr] = useState('');
+
+  const load = useCallback(() => api<Trip>('GET', `/v1/trips/${id}`).then(setT).catch((e) => setErr(errMsg(e))), [id]);
+  useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
+  useEffect(() => subscribe((ev) => {
+    if (ev.tripId !== id) return;
+    if (ev.type === 'trip_status' || ev.type === 'payment') load();
+    if (ev.type === 'driver_location') { setCar({ lat: ev.lat, lng: ev.lng }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
+  }), [id, load]);
+  useEffect(() => { if (t?.status === 'completed' && !receipt) api('GET', `/v1/me/receipts/${id}`).then(setReceipt).catch(() => {}); }, [t?.status, id, receipt]);
+
+  if (!t) return <Screen><T v="h2">Loading trip…</T>{err ? <Alert tone="sos" title={err} /> : null}</Screen>;
+  const [h, sub] = HEAD[t.status];
+  const live = ['accepted', 'arrived', 'in_progress'].includes(t.status);
+  const searching = ['requested', 'offered'].includes(t.status);
+  const center = car ?? t.pickup;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {t.status !== 'completed' ? (
+        <MapView style={{ height: 240 }} region={{ latitude: center.lat, longitude: center.lng, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
+          <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" pinColor={c.ink} />
+          {t.dropoff.lat != null ? <Marker coordinate={{ latitude: t.dropoff.lat!, longitude: t.dropoff.lng! }} title={t.dropoff.address} pinColor={c.acc} /> : null}
+          {car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} pinColor={c.ok} /> : null}
+        </MapView>
+      ) : null}
+      <Screen>
+        <T v="ey">{t.ref}</T>
+        <T v="h1">{h}</T>
+        {sub ? <T v="sm">{sub}</T> : null}
+        {zone && zone.zone !== 'green' && t.status === 'in_progress' ? (
+          <Alert tone={zone.zone === 'red' ? 'sos' : 'warn'} title={zone.zone === 'red' ? `High-risk zone: ${zone.label}` : `Approaching ${zone.label}`}>Doors locked, phones out of sight. FUO is watching this trip.</Alert>
+        ) : null}
+
+        {t.driver && t.status !== 'completed' ? (
+          <Card>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <View style={{ flex: 1 }}><T v="h3">{t.driver.name}</T><T v="sm">{`${t.driver.colour} ${t.driver.vehicle}${t.driver.rating ? ` · ★ ${t.driver.rating}` : ''}`}</T></View>
+              <View style={{ backgroundColor: '#F7D27A', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 2, borderColor: '#25221B' }}>
+                <T v="h3" color="#25221B" style={{ fontFamily: font.black, letterSpacing: 1 }}>{t.driver.plate}</T>
+              </View>
+            </Row>
+          </Card>
+        ) : null}
+
+        {t.pin ? (
+          <Card style={{ alignItems: 'center' }}>
+            <T v="ey">Your trip PIN</T>
+            <T v="h1" style={{ fontSize: 44, letterSpacing: 12 }}>{t.pin}</T>
+            <T v="xs">Show it only once you have checked the plate. Never get in if the driver does not ask for it.</T>
+          </Card>
+        ) : null}
+
+        {(t as any).flight ? (
+          <Card>
+            <T v="ey">{`Flight ${(t as any).flight.number}`}</T>
+            <T v="h3">{(t as any).flight.status ?? 'Tracking'}</T>
+            {(t as any).flight.estimatedArrival ? <T v="sm">{`Lands ${new Date((t as any).flight.estimatedArrival).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${(t as any).flight.terminal ?? ''}`}</T> : null}
+            <T v="xs">If the flight is late we move your pickup and the driver waits. You get a notification.</T>
+          </Card>
+        ) : null}
+        {(t as any).dmc ? (
+          <Card>
+            <T v="ey">Drive My Car</T>
+            <T v="h3">{`${(t as any).dmc.car} · ${(t as any).dmc.registration}`}</T>
+            {(t as any).dmc.supportPartner ? <T v="sm">{`Support partner: ${(t as any).dmc.supportPartner.n} · ${(t as any).dmc.supportPartner.car} ${(t as any).dmc.supportPartner.plate}`}</T> : null}
+            <T v="xs">{`Photos of your car: ${(t as any).dmc.photos?.length ?? 0} (before pickup and after drop-off)`}</T>
+          </Card>
+        ) : null}
+        {t.driver && (live || t.status === 'completed') ? <TripChat tripId={t.id} live={live} /> : null}
+        {live || searching ? <><SosButton tripId={t.id} /><SosNote /></> : null}
+        {searching || t.status === 'accepted' || t.status === 'arrived' ? (
+          <Button title="Cancel trip" kind="ghost" onPress={() => api('POST', `/v1/trips/${t.id}/cancel`, { reason: 'Rider cancelled' }).then(load).catch((e) => setErr(errMsg(e)))} />
+        ) : null}
+
+        {t.status === 'completed' && receipt ? (
+          <Card>
+            <Row style={{ justifyContent: 'space-between' }}><T v="h3">Total paid</T><T v="h2">{R(receipt.data.totalCents)}</T></Row>
+            <T v="sm">{receipt.data.paidWith} · {receipt.number}</T>
+            <View style={{ height: 1, backgroundColor: c.line }} />
+            <Row style={{ justifyContent: 'space-between' }}><T v="sm">Fare</T><T v="sm">{R(receipt.data.fareCents)}</T></Row>
+            {receipt.data.waitingFeeCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Waited until you were inside</T><T v="sm">{R(receipt.data.waitingFeeCents)}</T></Row> : null}
+            {receipt.data.tipCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Tip</T><T v="sm">{R(receipt.data.tipCents)}</T></Row> : null}
+            <T v="xs">{receipt.data.breakdown.note}</T>
+          </Card>
+        ) : null}
+        {t.status === 'completed' && !tipped ? (
+          <Card>
+            <T v="h3">Add a tip? 100% goes to your driver.</T>
+            <Row>{[1000, 2000, 5000].map((v) => <Chip key={v} label={R(v)} onPress={() => api('POST', `/v1/trips/${t.id}/tip`, { cents: v }).then(() => { setTipped(v); setReceipt(null); }).catch((e) => setErr(errMsg(e)))} />)}</Row>
+          </Card>
+        ) : null}
+        {t.status === 'completed' && !rated ? (
+          <Card>
+            <T v="h3">How was your trip?</T>
+            <Row style={{ gap: 6 }}>{[1, 2, 3, 4, 5].map((s) => (
+              <Pressable key={s} accessibilityRole="button" accessibilityLabel={`${s} star${s > 1 ? 's' : ''}`} onPress={() => api('POST', `/v1/trips/${t.id}/rating`, { stars: s }).then(() => setRated(true)).catch((e) => setErr(errMsg(e)))}
+                style={{ width: 52, height: 52, borderRadius: radius.pill, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center', backgroundColor: c.pan }}>
+                <T v="h2" color={c.acc}>★</T>
+              </Pressable>
+            ))}</Row>
+            <T v="xs">Tap a star: 1 is poor, 5 is excellent.</T>
+          </Card>
+        ) : null}
+        {t.status === 'completed' ? <Button title="Left something behind? Get help" kind="ghost" onPress={() => router.push('/help/new?category=lost')} /> : null}
+        {['completed', 'cancelled', 'no_driver'].includes(t.status) ? <Button title="Done" onPress={() => router.replace('/ride')} /> : null}
+        {err ? <Alert tone="sos" title={err} /> : null}
+      </Screen>
+    </View>
+  );
+}

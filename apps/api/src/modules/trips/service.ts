@@ -1,0 +1,303 @@
+/**
+ * Trips: quote -> request -> (dispatch) -> accept -> arrive -> PIN -> in progress -> complete -> charge.
+ */
+import type { Ctx, AuthUser } from '../../context.js';
+import { ch } from '../../context.js';
+import { one, many, tx } from '../../db/pool.js';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { pointWkt, LatLng } from '../../lib/geo.js';
+import { allocate } from '../../lib/money.js';
+import { platformFeeBps, priceRules } from '../../lib/settings.js';
+import { quote as priceQuote, clampPax, HireRequest, TripOptions } from '../pricing/rules.js';
+import { assertTransition, checkPin, TripStatus, Actor } from './stateMachine.js';
+import { routeRisk, recordDemand, zoneAt } from '../hotspots/service.js';
+import { dispatchTrip } from '../dispatch/service.js';
+import { chargeTrip, defaultMethod, walletBalance } from '../payments/service.js';
+import { raiseIncident } from '../safety/service.js';
+import { audit } from '../../lib/audit.js';
+
+export interface Stop extends LatLng { address: string }
+export interface QuoteRequest { rideClass: string; stops: Stop[]; pax?: number; options?: TripOptions; hire?: HireRequest | null }
+
+export async function createQuote(ctx: Ctx, user: AuthUser, r: QuoteRequest) {
+  if (r.stops.length < 2 || r.stops.length > 6) throw badRequest('stops', 'Give a pickup, a destination and up to 4 stops in between');
+  const cls = await one(ctx.db, 'SELECT * FROM ride_classes WHERE key = $1 AND active', [r.rideClass]);
+  if (!cls) throw badRequest('ride_class', 'Unknown ride class');
+  const rules = await priceRules(ctx.db);
+  if (r.hire && !rules.hire.classes.includes(cls.key)) throw badRequest('hire', `${cls.name} cannot be hired by the day`);
+  const route = await ctx.router.route(r.stops);
+  const pickup = r.stops[0], drop = r.stops[r.stops.length - 1];
+  const airport = await one(ctx.db, `SELECT 1 FROM zones WHERE kind = 'airport' AND active AND (ST_Covers(area, $1::geography) OR ST_Covers(area, $2::geography))`, [pointWkt(pickup), pointWkt(drop)]);
+  const rider = await one(ctx.db, 'SELECT pass_active_until FROM rider_profiles WHERE user_id = $1', [user.id]);
+  const passActive = !!rider?.pass_active_until && new Date(rider.pass_active_until) > ctx.now();
+  const feeBps = await platformFeeBps(ctx.db);
+  const pax = clampPax(cls.key, r.pax ?? 1, rules);
+  const q = priceQuote({ cls, distanceM: route.distanceM, pax, options: r.options ?? {}, isAirport: !!airport, passActive, hire: r.hire ?? null, platformFeeBps: feeBps }, rules);
+  const risks = await routeRisk(ctx.db, r.stops);
+  const pickupZone = await zoneAt(ctx.db, pickup);
+  const row = await one(ctx.db, `INSERT INTO quotes (rider_id, ride_class, pax, stops, options, hire, distance_m, duration_s, route_polyline, breakdown, total_cents, platform_fee_bps, expires_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now() + interval '10 minutes') RETURNING id, expires_at`,
+    [user.id, cls.key, pax, JSON.stringify(r.stops), r.options ?? {}, r.hire ?? null, route.distanceM, route.durationS, route.polyline ?? null,
+     { lines: q.lines, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, fixed: q.fixed, hire: q.hire ?? null, commission: q.commission, routing: route.provider },
+     q.totalCents, feeBps]);
+  return {
+    quoteId: row.id, expiresAt: row.expires_at, rideClass: cls.key, name: cls.name, pax,
+    distanceM: route.distanceM, durationS: route.durationS, routing: route.provider,
+    totalCents: q.totalCents, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, fixed: q.fixed, lines: q.lines, hire: q.hire ?? null,
+    commission: q.commission,
+    safety: { pickupZone: pickupZone.zone, pickupZoneLabel: pickupZone.label, routeCrossesHotspots: risks.map((z) => z.label) },
+  };
+}
+
+/** All classes at once for the booking screen (prototype: the class list with prices). */
+export async function quoteAll(ctx: Ctx, user: AuthUser, r: Omit<QuoteRequest, 'rideClass'>) {
+  const classes = await many(ctx.db, 'SELECT key FROM ride_classes WHERE active ORDER BY sort');
+  const out = [];
+  for (const c of classes) out.push(await createQuote(ctx, user, { ...r, rideClass: c.key, hire: null }));
+  return out;
+}
+
+export interface TripRequest {
+  quoteId: string; paymentMethodId?: string | null; useWallet?: boolean; bookedFor?: { name: string; phone: string } | null;
+  scheduledFor?: string | null; orgId?: string | null; costCentreId?: string | null; splitWith?: string[];
+  /** Drive My Car: the client's own car. Required for class 'dmc'. */
+  dmc?: { car: string; registration: string; gearbox: 'automatic' | 'manual'; why?: string } | null;
+  /** Airport pickups: we track the flight and move the pickup time if it is late. */
+  flight?: { number: string; date: string } | null;
+}
+
+export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
+  const trip = await tx(ctx.db, async (c) => {
+    const q = await one(c, 'SELECT * FROM quotes WHERE id = $1 FOR UPDATE', [r.quoteId]);
+    if (!q || q.rider_id !== user.id) throw notFound('Quote');
+    if (q.used_at) throw conflict('quote_used', 'This price was already used. Get a new price.');
+    if (new Date(q.expires_at) < ctx.now()) throw badRequest('quote_expired', 'This price has expired. Get a new price.');
+    const live = await one(c, `SELECT id FROM trips WHERE rider_id = $1 AND status IN ('requested','offered','accepted','arrived','in_progress')`, [user.id]);
+    if (live && !r.scheduledFor && !q.hire) throw conflict('trip_in_progress', 'Finish your current trip first');
+    const u = await one(c, 'SELECT status, gender, gender_verified FROM users WHERE id = $1', [user.id]);
+    if (u.status !== 'active') throw forbidden('Your account must be verified before you can ride');
+    if (q.options.womenOnly && u.gender !== 'female') throw badRequest('women_only', 'Women-only rides are for women riders');
+    if (q.options.womenOnly && !u.gender_verified) throw badRequest('verify_first', 'Verify your ID and selfie once to book women-only rides');
+    if (q.ride_class === 'dmc' && !r.dmc) throw badRequest('dmc_details', 'Tell us the make, registration and gearbox of your car');
+    if (r.dmc && q.ride_class !== 'dmc') throw badRequest('dmc_details', 'Car details are only for Drive My Car');
+    if (r.splitWith?.length && r.orgId) throw badRequest('split_company', 'Company trips cannot be split');
+    const b = q.breakdown;
+    let pmId: string | null = null;
+    if (r.orgId) {
+      await checkPolicy(c, user.id, r.orgId, q.ride_class, q.total_cents, ctx.now());
+    } else if (!r.useWallet) {
+      const pm = r.paymentMethodId ? await one(c, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [r.paymentMethodId, user.id]) : await defaultMethod(c, user.id);
+      if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet. FUO is cashless.');
+      pmId = pm.kind === 'card' ? pm.id : null;
+    }
+    if (!pmId && !r.orgId && !r.scheduledFor && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
+
+    const stops = q.stops as Stop[];
+    const pickup = stops[0], drop = stops[stops.length - 1];
+    let flight: any = null, flightPickup: Date | null = null;
+    if (r.flight) {
+      const f = await ctx.flights.status(r.flight.number, r.flight.date);
+      if (!f) throw badRequest('flight_unknown', 'We could not find that flight. Check the number and date.');
+      flight = { number: f.number, date: f.date, status: f.status, estimatedArrival: f.estimatedArrival, terminal: f.terminal, checkedAt: ctx.now().toISOString() };
+      // Arrival pickup: 20 minutes after landing (time to reach the kerb), unless the rider chose a time.
+      if (!r.scheduledFor && f.estimatedArrival) flightPickup = new Date(Date.parse(f.estimatedArrival) + 20 * 60000);
+    }
+    const scheduled = r.scheduledFor ? new Date(r.scheduledFor) : flightPickup && flightPickup.getTime() > ctx.now().getTime() + 15 * 60000 ? flightPickup : q.hire ? new Date(Math.ceil((ctx.now().getTime() + 30 * 60000) / 300000) * 300000) : null;
+    if (scheduled && scheduled.getTime() < ctx.now().getTime() + 15 * 60000) throw badRequest('too_soon', 'Scheduled rides must be at least 15 minutes away');
+    const t = await one(c, `INSERT INTO trips (rider_id, booked_for, quote_id, ride_class, pax, options, status, pickup, pickup_address, dropoff, dropoff_address,
+        distance_m, fare_cents, waiting_fee_cents, platform_fee_bps, payment_method_id, org_id, cost_centre_id, scheduled_for, dmc, flight)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::geography,$9,$10::geography,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
+      [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, scheduled ? 'scheduled' : 'requested',
+       pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
+       pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight]);
+    for (const [i, s] of stops.entries()) await c.query('INSERT INTO trip_stops (trip_id, seq, location, address) VALUES ($1,$2,$3::geography,$4)', [t.id, i, pointWkt(s), s.address]);
+    if (r.splitWith?.length) {
+      // Estimated shares; the exact shares are worked out from the final amount when the trip is charged.
+      const me = (await one(c, 'SELECT phone FROM users WHERE id = $1', [user.id]))!.phone;
+      const phones = [...new Set(r.splitWith)].filter((p) => p !== me);
+      if (!phones.length) throw badRequest('split_with', 'Add the phone numbers of the people you are splitting with');
+      const shares = allocate(q.total_cents, phones.length + 1);   // exact: shares add up to the total, no lost cent
+      await c.query(`INSERT INTO fare_splits (trip_id, payer_id, payer_phone, share_cents, status) VALUES ($1,$2,$3,$4,'paid')`, [t.id, user.id, me, shares[0]]);
+      for (const [i, ph] of phones.entries()) await c.query('INSERT INTO fare_splits (trip_id, payer_phone, share_cents) VALUES ($1,$2,$3)', [t.id, ph, shares[i + 1]]);
+    }
+    await c.query('UPDATE quotes SET used_at = now() WHERE id = $1', [q.id]);
+    await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,$2,$3,$4)`, [t.id, scheduled ? 'scheduled' : 'requested', user.id, { quoteId: q.id }]);
+    if (!scheduled) await recordDemand(c, pickup, ctx.now());
+    return t;
+  });
+  if (trip.status === 'requested') await dispatchTrip(ctx, trip.id);
+  return getTrip(ctx, user, trip.id);
+}
+
+async function checkPolicy(c: any, userId: string, orgId: string, cls: string, cents: number, now: Date) {
+  const m = await one(c, `SELECT m.role, o.status, p.* FROM org_members m JOIN organisations o ON o.id = m.org_id
+    LEFT JOIN travel_policies p ON p.org_id = m.org_id WHERE m.org_id = $1 AND m.user_id = $2`, [orgId, userId]);
+  if (!m) throw forbidden('You are not a member of this company account');
+  if (m.status !== 'active') throw forbidden('This company account is not active');
+  if (m.allowed_classes && !m.allowed_classes.includes(cls)) throw badRequest('policy_class', 'Your company policy does not allow this ride class');
+  if (m.max_fare_cents && cents > m.max_fare_cents) throw badRequest('policy_fare', 'This trip is above your company limit');
+  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Johannesburg' }).format(now));
+  if (m.earliest_hour != null && m.latest_hour != null && (h < m.earliest_hour || h > m.latest_hour)) throw badRequest('policy_hours', 'Company rides are not allowed at this time');
+}
+
+function actorFor(user: AuthUser, trip: any): Actor {
+  if (trip.rider_id === user.id) return 'rider';
+  if (trip.driver_id === user.id) return 'driver';
+  if (user.roles.includes('admin')) return 'admin';
+  if (user.roles.includes('security')) return 'security';
+  throw forbidden();
+}
+
+export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
+  const t = await one(ctx.db, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, ST_Y(t.dropoff::geometry) AS dlat, ST_X(t.dropoff::geometry) AS dlng,
+      du.full_name AS driver_name, du.rating AS driver_rating, du.phone AS driver_phone, v.make_model, v.colour, v.plate,
+      ru.full_name AS rider_name, p.pin, p.verified_at AS pin_verified_at, dp.support_partner
+    FROM trips t LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_id LEFT JOIN users du ON du.id = t.driver_id LEFT JOIN vehicles v ON v.id = t.vehicle_id
+    JOIN users ru ON ru.id = t.rider_id LEFT JOIN pins p ON p.trip_id = t.id WHERE t.id = $1`, [id]);
+  if (!t) throw notFound('Trip');
+  const who = actorFor(user, t);
+  const stops = await many(ctx.db, 'SELECT seq, address, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng, reached_at FROM trip_stops WHERE trip_id = $1 ORDER BY seq', [id]);
+  return {
+    id: t.id, ref: t.ref, status: t.status as TripStatus, rideClass: t.ride_class, pax: t.pax, options: t.options, bookedFor: t.booked_for,
+    pickup: { lat: t.plat, lng: t.plng, address: t.pickup_address },
+    // Drivers see only the destination area until the PIN is verified (prototype: "Destination area (approx.)").
+    dropoff: who === 'driver' && !t.pin_verified_at ? { area: t.dropoff_address.split(',').slice(-1)[0].trim() } : { lat: t.dlat, lng: t.dlng, address: t.dropoff_address },
+    stops: who === 'driver' && !t.pin_verified_at ? stops.length - 2 : stops,
+    distanceM: t.distance_m, fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, tipCents: t.tip_cents, platformFeeBps: t.platform_fee_bps,
+    scheduledFor: t.scheduled_for,
+    flight: t.flight,
+    // Drive My Car: who drives your car, and the partner who follows in the support car.
+    dmc: t.dmc ? { ...t.dmc, supportPartner: t.support_partner ?? null,
+      photos: await many(ctx.db, 'SELECT stage, upload_key, created_at FROM trip_photos WHERE trip_id = $1 ORDER BY created_at', [id]) } : null,
+    driver: t.driver_id ? { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate } : null,
+    rider: who !== 'rider' ? { name: (t.rider_name || '').split(' ')[0] } : undefined,
+    // Only the rider sees the PIN.
+    pin: who === 'rider' && ['accepted', 'arrived'].includes(t.status) ? t.pin : undefined,
+    timestamps: { requested: t.requested_at, accepted: t.accepted_at, arrived: t.arrived_at, started: t.started_at, completed: t.completed_at, cancelled: t.cancelled_at },
+  };
+}
+
+export async function myTrips(ctx: Ctx, user: AuthUser, limit = 30) {
+  return many(ctx.db, `SELECT id, ref, status, ride_class, pickup_address, dropoff_address, fare_cents + waiting_fee_cents + tip_cents AS total_cents, requested_at, completed_at
+    FROM trips WHERE rider_id = $1 OR driver_id = $1 ORDER BY requested_at DESC LIMIT $2`, [user.id, limit]);
+}
+
+async function move(ctx: Ctx, user: AuthUser, tripId: string, to: TripStatus, extra: (c: any, t: any) => Promise<Record<string, unknown> | void> = async () => {}) {
+  const res = await tx(ctx.db, async (c) => {
+    const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [tripId]);
+    if (!t) throw notFound('Trip');
+    const actor = actorFor(user, t);
+    assertTransition(t.status, to, actor);
+    const data = (await extra(c, t)) ?? {};
+    const col = { arrived: 'arrived_at', in_progress: 'started_at', completed: 'completed_at', cancelled: 'cancelled_at' }[to as string];
+    await c.query(`UPDATE trips SET status = $2 ${col ? `, ${col} = now()` : ''} WHERE id = $1`, [tripId, to]);
+    await c.query('INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,$2,$3,$4)', [tripId, to, user.id, data]);
+    if (to === 'cancelled' && ['offered'].includes(t.status)) await c.query(`UPDATE trip_offers SET status = 'cancelled' WHERE trip_id = $1 AND status = 'pending'`, [tripId]);
+    return { t, data };
+  });
+  const ev = { type: 'trip_status', tripId, status: to };
+  await ctx.publish(ch.user(res.t.rider_id), ev);
+  if (res.t.driver_id) await ctx.publish(ch.user(res.t.driver_id), ev);
+  return res;
+}
+
+export const arrive = (ctx: Ctx, user: AuthUser, id: string) => move(ctx, user, id, 'arrived').then(() => getTrip(ctx, user, id));
+
+/**
+ * Driver types the rider's PIN to start. The PIN typed BACKWARDS starts the trip normally
+ * (so an attacker sees nothing unusual) but silently raises a duress incident in the control room.
+ */
+export async function verifyPin(ctx: Ctx, user: AuthUser, id: string, entered: string, at?: LatLng) {
+  let duress = false;
+  await move(ctx, user, id, 'in_progress', async (c, t) => {
+    if (t.driver_id !== user.id) throw forbidden();
+    if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'before'`, [id])))
+      throw badRequest('photos_before', "Take photos of the client's car before you start");
+    const p = await one(c, 'SELECT * FROM pins WHERE trip_id = $1 FOR UPDATE', [id]);
+    if (p.attempts >= 5) throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
+    const r = checkPin(p.pin, entered);
+    if (r === 'wrong') throw Object.assign(badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.'), { pinWrong: true });
+    duress = r === 'duress';
+    await c.query(`UPDATE pins SET verified_at = now() ${duress ? ', duress_at = now()' : ''} WHERE trip_id = $1`, [id]);
+    return {};   // the event looks identical either way
+  }).catch(async (e) => {
+    // Count the wrong attempt after the transaction has rolled back (and released the row lock).
+    if (e.pinWrong) await ctx.db.query('UPDATE pins SET attempts = attempts + 1 WHERE trip_id = $1', [id]);
+    throw e;
+  });
+  if (duress) await raiseIncident(ctx, user, { kind: 'duress', tripId: id, location: at, silent: true, clientRef: `duress:${id}` });
+  return getTrip(ctx, user, id);
+}
+
+export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boolean) {
+  await move(ctx, user, id, 'completed', async (c, t) => {
+    if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'after'`, [id])))
+      throw badRequest('photos_after', "Take photos of the client's car at drop-off before you finish");
+    // Waiting fee is charged only if the driver actually waited.
+    if (!waited && t.waiting_fee_cents) await c.query('UPDATE trips SET waiting_fee_cents = 0 WHERE id = $1', [id]);
+    await c.query('UPDATE trip_stops SET reached_at = coalesce(reached_at, now()) WHERE trip_id = $1', [id]);
+  });
+  const payment = await chargeTrip(ctx, id);
+  const trip = await getTrip(ctx, user, id);
+  await ctx.publish(ch.user((await one(ctx.db, 'SELECT rider_id FROM trips WHERE id = $1', [id])).rider_id), { type: 'payment', tripId: id, status: payment.status });
+  return { trip, payment };
+}
+
+export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: string) {
+  await move(ctx, user, id, 'cancelled', async (c, t) => {
+    await c.query('UPDATE trips SET cancelled_by = $2, cancel_reason = $3 WHERE id = $1', [id, user.id, reason ?? null]);
+    if (t.status === 'in_progress') await audit(c, user, 'trip.force_cancelled', 'trip', id, { reason });
+    return { reason };
+  });
+  return getTrip(ctx, user, id);
+}
+
+export async function rate(ctx: Ctx, user: AuthUser, id: string, stars: number, tags: string[], comment?: string) {
+  const t = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [id]);
+  if (!t) throw notFound('Trip');
+  if (t.status !== 'completed') throw badRequest('not_completed', 'Rate after the trip');
+  const to = t.rider_id === user.id ? t.driver_id : t.driver_id === user.id ? t.rider_id : null;
+  if (!to) throw forbidden();
+  await tx(ctx.db, async (c) => {
+    await c.query('INSERT INTO ratings (trip_id, from_user, to_user, stars, tags, comment) VALUES ($1,$2,$3,$4,$5,$6)', [id, user.id, to, stars, tags, comment ?? null])
+      .catch((e) => { if (e.code === '23505') throw conflict('already_rated', 'You already rated this trip'); throw e; });
+    await c.query(`UPDATE users SET rating = (SELECT round(avg(stars)::numeric, 2) FROM (SELECT stars FROM ratings WHERE to_user = $1 ORDER BY created_at DESC LIMIT 500) x) WHERE id = $1`, [to]);
+  });
+  return { ok: true };
+}
+
+/** Rider-driver chat. Typed or dictated (voice-to-text on the phone); translated for the reader when AI is on. */
+export async function sendMessage(ctx: Ctx, user: AuthUser, id: string, body: string, opts: { viaVoice?: boolean } = {}) {
+  const t = await one(ctx.db, 'SELECT rider_id, driver_id, status FROM trips WHERE id = $1', [id]);
+  if (!t) throw notFound('Trip');
+  if (![t.rider_id, t.driver_id].includes(user.id)) throw forbidden();
+  if (!['accepted', 'arrived', 'in_progress'].includes(t.status)) throw badRequest('chat_closed', 'Chat is open only during the trip');
+  const other = user.id === t.rider_id ? t.driver_id : t.rider_id;
+  const reader = await one(ctx.db, 'SELECT locale FROM users WHERE id = $1', [other]);
+  const tr = await ctx.ai.translate(body, reader?.locale ?? 'en');
+  const m = await one(ctx.db, `INSERT INTO trip_messages (trip_id, sender_id, body, original_body, lang, via_voice, translated_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, sent_at`,
+    [id, user.id, tr.translated ? tr.text : body, tr.translated ? body : null, tr.lang, !!opts.viaVoice, tr.translated ? tr.provider : null]);
+  const out = { id: m!.id, tripId: id, from: user.id, body: tr.translated ? tr.text : body, original: tr.translated ? body : null, lang: tr.lang, viaVoice: !!opts.viaVoice, sentAt: m!.sent_at };
+  await ctx.publish(ch.user(other), { type: 'message', ...out });
+  return out;
+}
+
+export async function messages(ctx: Ctx, user: AuthUser, id: string) {
+  const t = await one(ctx.db, 'SELECT rider_id, driver_id FROM trips WHERE id = $1', [id]);
+  if (!t) throw notFound('Trip');
+  if (![t.rider_id, t.driver_id].includes(user.id) && !user.roles.some((r) => r === 'security' || r === 'admin')) throw forbidden();
+  return many(ctx.db, `SELECT id, sender_id AS "from", body, original_body AS original, lang, via_voice AS "viaVoice", sent_at AS "sentAt"
+    FROM trip_messages WHERE trip_id = $1 ORDER BY id`, [id]);
+}
+
+/** One-tap replies, as in the prototype. */
+export async function quickReplies(ctx: Ctx, user: AuthUser, id: string) {
+  const t = await one(ctx.db, 'SELECT rider_id, driver_id, status FROM trips WHERE id = $1', [id]);
+  if (!t) throw notFound('Trip');
+  if (t.driver_id === user.id) return ["I'm outside", 'Running 2 min late', 'Which entrance are you at?', "I'm at the pickup point", 'Traffic is heavy, nearly there'];
+  if (t.rider_id === user.id) return t.status === 'in_progress'
+    ? ['Please drive slower', 'Can we stop briefly?', 'Please use the main entrance', 'Thank you!']
+    : ["I'm coming out now", "I'm at the main entrance", 'Please wait 2 minutes', "I'm wearing a red jacket", 'Call me when you arrive'];
+  throw forbidden();
+}

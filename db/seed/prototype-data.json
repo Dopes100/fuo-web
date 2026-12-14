@@ -1,0 +1,1130 @@
+{
+ "_note": "Generated from the FUO prototype (index.html). Grid positions converted to WGS84 with a least-squares fit on 11 Johannesburg landmarks (error under 0.5 km). Demo data only.",
+ "places": [
+  {
+   "key": "sandton",
+   "name": "Sandton City",
+   "area": "Sandton",
+   "keywords": "sandton city mall nelson mandela square",
+   "featured": true,
+   "lat": -26.107458,
+   "lng": 28.057492
+  },
+  {
+   "key": "rosebank",
+   "name": "Rosebank Mall",
+   "area": "Rosebank",
+   "keywords": "rosebank mall the zone",
+   "featured": true,
+   "lat": -26.145422,
+   "lng": 28.043398
+  },
+  {
+   "key": "melrose",
+   "name": "Melrose Arch",
+   "area": "Melrose",
+   "keywords": "melrose arch",
+   "featured": true,
+   "lat": -26.131607,
+   "lng": 28.069222
+  },
+  {
+   "key": "braam",
+   "name": "Braamfontein",
+   "area": "Braamfontein",
+   "keywords": "braamfontein braam",
+   "featured": true,
+   "lat": -26.192333,
+   "lng": 28.03261
+  },
+  {
+   "key": "airport",
+   "name": "OR Tambo Airport",
+   "area": "Kempton Park",
+   "keywords": "or tambo airport oliver tambo international ort kempton park flight terminal",
+   "featured": true,
+   "lat": -26.133135,
+   "lng": 28.241451
+  },
+  {
+   "key": "midrand",
+   "name": "Midrand Gautrain",
+   "area": "Midrand",
+   "keywords": "midrand gautrain station train",
+   "featured": true,
+   "lat": -25.997376,
+   "lng": 28.132001
+  },
+  {
+   "key": "maboneng",
+   "name": "Maboneng",
+   "area": "Jeppestown",
+   "keywords": "maboneng precinct jeppestown arts on main",
+   "featured": true,
+   "lat": -26.203951,
+   "lng": 28.059191
+  },
+  {
+   "key": "gautrb",
+   "name": "Rosebank Gautrain",
+   "area": "Rosebank",
+   "keywords": "rosebank gautrain station train",
+   "featured": false,
+   "lat": -26.145242,
+   "lng": 28.043504
+  },
+  {
+   "key": "hydepark",
+   "name": "Hyde Park Corner",
+   "area": "Hyde Park",
+   "keywords": "hyde park corner mall",
+   "featured": false,
+   "lat": -26.124637,
+   "lng": 28.036175
+  },
+  {
+   "key": "killarney",
+   "name": "Killarney Mall",
+   "area": "Killarney",
+   "keywords": "killarney mall",
+   "featured": false,
+   "lat": -26.164351,
+   "lng": 28.056748
+  },
+  {
+   "key": "parkstn",
+   "name": "Park Station",
+   "area": "Joburg CBD",
+   "keywords": "park station johannesburg station train bus cbd town",
+   "featured": false,
+   "lat": -26.195362,
+   "lng": 28.041231
+  },
+  {
+   "key": "wits",
+   "name": "Wits University",
+   "area": "Braamfontein",
+   "keywords": "wits university witwatersrand campus",
+   "featured": false,
+   "lat": -26.192312,
+   "lng": 28.029342
+  },
+  {
+   "key": "eastgate",
+   "name": "Eastgate Mall",
+   "area": "Bedfordview",
+   "keywords": "eastgate shopping centre mall",
+   "featured": false,
+   "lat": -26.180606,
+   "lng": 28.118396
+  },
+  {
+   "key": "greenstone",
+   "name": "Greenstone Mall",
+   "area": "Edenvale",
+   "keywords": "greenstone shopping centre mall edenvale",
+   "featured": false,
+   "lat": -26.120634,
+   "lng": 28.145727
+  },
+  {
+   "key": "moa",
+   "name": "Mall of Africa",
+   "area": "Waterfall",
+   "keywords": "mall of africa waterfall",
+   "featured": false,
+   "lat": -26.016092,
+   "lng": 28.11141
+  },
+  {
+   "key": "fourways",
+   "name": "Fourways Mall",
+   "area": "Fourways",
+   "keywords": "fourways mall",
+   "featured": false,
+   "lat": -26.018409,
+   "lng": 28.006088
+  },
+  {
+   "key": "parkhurst",
+   "name": "Parkhurst 4th Avenue",
+   "area": "Parkhurst",
+   "keywords": "parkhurst fourth 4th avenue",
+   "featured": false,
+   "lat": -26.137946,
+   "lng": 28.015942
+  },
+  {
+   "key": "conhill",
+   "name": "Constitution Hill",
+   "area": "Braamfontein",
+   "keywords": "constitution hill court",
+   "featured": false,
+   "lat": -26.189235,
+   "lng": 28.041909
+  },
+  {
+   "key": "home",
+   "name": "Home",
+   "area": "Morningside · 14 Kelvin Dr",
+   "keywords": "home house my place",
+   "featured": false,
+   "lat": -26.081956,
+   "lng": 28.060108
+  },
+  {
+   "key": "work",
+   "name": "Work",
+   "area": "Parktown · Discovery Place",
+   "keywords": "work office my work",
+   "featured": false,
+   "lat": -26.175511,
+   "lng": 28.038955
+  },
+  {
+   "key": "bedford",
+   "name": "Bedfordview",
+   "area": "Bedfordview",
+   "keywords": "bedfordview bedford centre",
+   "featured": true,
+   "lat": -26.179018,
+   "lng": 28.138436
+  }
+ ],
+ "rideClasses": [
+  {
+   "key": "saver",
+   "name": "FUO Saver",
+   "group": "ride",
+   "seats": 4,
+   "bags": 2,
+   "maxKg": null,
+   "baseCents": 1200,
+   "perKmCents": 850,
+   "description": "Compact & affordable rides",
+   "sort": 1,
+   "example": "VW Polo Vivo"
+  },
+  {
+   "key": "economy",
+   "name": "Economy",
+   "group": "ride",
+   "seats": 4,
+   "bags": 3,
+   "maxKg": null,
+   "baseCents": 1500,
+   "perKmCents": 1100,
+   "description": "Comfortable everyday rides",
+   "sort": 2,
+   "example": "Toyota Corolla"
+  },
+  {
+   "key": "premium",
+   "name": "Premium",
+   "group": "ride",
+   "seats": 4,
+   "bags": 3,
+   "maxKg": null,
+   "baseCents": 2500,
+   "perKmCents": 1700,
+   "description": "High-end sedans",
+   "sort": 3,
+   "example": "BMW 3 Series"
+  },
+  {
+   "key": "business",
+   "name": "Business",
+   "group": "ride",
+   "seats": 6,
+   "bags": 4,
+   "maxKg": null,
+   "baseCents": 3500,
+   "perKmCents": 2400,
+   "description": "Spacious SUVs for business & VIP",
+   "sort": 4,
+   "example": "BMW X5"
+  },
+  {
+   "key": "shuttle",
+   "name": "Shuttle",
+   "group": "ride",
+   "seats": 13,
+   "bags": 10,
+   "maxKg": null,
+   "baseCents": 3000,
+   "perKmCents": 1900,
+   "description": "Groups, airport transfers & multi-day hire",
+   "sort": 5,
+   "example": "Toyota Quantum"
+  },
+  {
+   "key": "exec",
+   "name": "Executive Shuttle",
+   "group": "ride",
+   "seats": 5,
+   "bags": 5,
+   "maxKg": null,
+   "baseCents": 9000,
+   "perKmCents": 2700,
+   "description": "V-Class or similar · leather, Wi-Fi · day hire",
+   "sort": 6,
+   "example": "Mercedes-Benz V-Class"
+  },
+  {
+   "key": "electric",
+   "name": "FUO Electric",
+   "group": "ride",
+   "seats": 4,
+   "bags": 3,
+   "maxKg": null,
+   "baseCents": 1500,
+   "perKmCents": 1150,
+   "description": "Low-emission, quiet & efficient rides",
+   "sort": 7,
+   "example": "BYD Atto 3"
+  },
+  {
+   "key": "dmc",
+   "name": "Drive My Car",
+   "group": "ride",
+   "seats": 4,
+   "bags": 3,
+   "maxKg": null,
+   "baseCents": 8000,
+   "perKmCents": 1400,
+   "description": "We drive your car home · support car follows",
+   "sort": 8,
+   "example": "Your car"
+  },
+  {
+   "key": "parcel",
+   "name": "FUO Parcel",
+   "group": "delivery",
+   "seats": null,
+   "bags": null,
+   "maxKg": 20,
+   "baseCents": 1500,
+   "perKmCents": 700,
+   "description": "Small parcels & documents",
+   "sort": 9,
+   "example": "Toyota Starlet"
+  },
+  {
+   "key": "bike",
+   "name": "Bike Parcel",
+   "group": "delivery",
+   "seats": null,
+   "bags": null,
+   "maxKg": 5,
+   "baseCents": 1000,
+   "perKmCents": 500,
+   "description": "Fast & affordable deliveries",
+   "sort": 10,
+   "example": "Honda Ace 125"
+  },
+  {
+   "key": "bakkie",
+   "name": "Open Bakkie Parcel",
+   "group": "delivery",
+   "seats": null,
+   "bags": null,
+   "maxKg": 1000,
+   "baseCents": 4000,
+   "perKmCents": 1600,
+   "description": "Bigger items & bulky goods",
+   "sort": 11,
+   "example": "Toyota Hilux"
+  },
+  {
+   "key": "van",
+   "name": "Van Parcel",
+   "group": "delivery",
+   "seats": null,
+   "bags": null,
+   "maxKg": 1200,
+   "baseCents": 5000,
+   "perKmCents": 2000,
+   "description": "Large parcels & business deliveries",
+   "sort": 12,
+   "example": "Ford Transit Custom"
+  }
+ ],
+ "hotspots": [
+  {
+   "key": "h1",
+   "label": "Vehicle crime cluster",
+   "reports": 6,
+   "radiusM": 1200,
+   "lat": -26.129063,
+   "lng": 28.152726
+  },
+  {
+   "key": "h2",
+   "label": "Smash-and-grab reports",
+   "reports": 4,
+   "radiusM": 900,
+   "lat": -26.171477,
+   "lng": 28.04278
+  }
+ ],
+ "safePlaces": [
+  {
+   "name": "Sandton SAPS",
+   "kind": "police",
+   "lat": -26.100301,
+   "lng": 28.052169
+  },
+  {
+   "name": "Rosebank SAPS",
+   "kind": "police",
+   "lat": -26.146584,
+   "lng": 28.041808
+  },
+  {
+   "name": "Parkview SAPS",
+   "kind": "police",
+   "lat": -26.163443,
+   "lng": 28.026924
+  },
+  {
+   "name": "Engen 24h, Grayston Dr",
+   "kind": "fuel_24h",
+   "lat": -26.100911,
+   "lng": 28.063128
+  },
+  {
+   "name": "Hillbrow SAPS",
+   "kind": "police",
+   "lat": -26.188551,
+   "lng": 28.047817
+  },
+  {
+   "name": "Bramley SAPS",
+   "kind": "police",
+   "lat": -26.122927,
+   "lng": 28.079828
+  }
+ ],
+ "riders": [
+  {
+   "key": "u1",
+   "name": "Amahle Zulu",
+   "phone": "+27825550101",
+   "email": "amahle@example.com",
+   "gender": "female",
+   "status": "active",
+   "rating": 4.9
+  },
+  {
+   "key": "u2",
+   "name": "Kagiso Molefe",
+   "phone": "+27715550132",
+   "email": "kagiso@example.com",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.7
+  },
+  {
+   "key": "u3",
+   "name": "Priya Naidoo",
+   "phone": "+27835550177",
+   "email": "priya@example.com",
+   "gender": "female",
+   "status": "active",
+   "rating": 5
+  },
+  {
+   "key": "u4",
+   "name": "Daniel Mensah",
+   "phone": "+27605550190",
+   "email": "dmensah@example.com",
+   "gender": "male",
+   "status": "active",
+   "rating": null
+  },
+  {
+   "key": "u5",
+   "name": "Zanele Mthembu",
+   "phone": "+27725550144",
+   "email": "zanele@example.com",
+   "gender": "female",
+   "status": "pending",
+   "rating": null
+  }
+ ],
+ "drivers": [
+  {
+   "key": "d1",
+   "name": "Thabo Mokoena",
+   "phone": "+27795550111",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.92,
+   "rideClass": "saver",
+   "vehicle": "VW Polo Vivo",
+   "colour": "White",
+   "plate": "HX 42 KL GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.113921,
+   "lng": 28.067246
+  },
+  {
+   "key": "d2",
+   "name": "Naledi Khumalo",
+   "phone": "+27745550122",
+   "gender": "female",
+   "status": "active",
+   "rating": 4.88,
+   "rideClass": "economy",
+   "vehicle": "Toyota Corolla",
+   "colour": "Silver",
+   "plate": "JT 19 PM GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.137417,
+   "lng": 28.075503
+  },
+  {
+   "key": "d3",
+   "name": "Sipho Dlamini",
+   "phone": "+27615550133",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.95,
+   "rideClass": "saver",
+   "vehicle": "Suzuki Swift",
+   "colour": "White",
+   "plate": "KB 77 ZW GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.151619,
+   "lng": 28.039556
+  },
+  {
+   "key": "d4",
+   "name": "Ayesha Patel",
+   "phone": "+27845550155",
+   "gender": "female",
+   "status": "active",
+   "rating": 4.81,
+   "rideClass": "saver",
+   "vehicle": "Toyota Vitz",
+   "colour": "Silver",
+   "plate": "LM 05 RT GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.173852,
+   "lng": 28.134259
+  },
+  {
+   "key": "d5",
+   "name": "Lerato Nkosi",
+   "phone": "+27765550166",
+   "gender": "female",
+   "status": "pending",
+   "rating": null,
+   "rideClass": "saver",
+   "vehicle": "Kia Picanto",
+   "colour": "Grey",
+   "plate": "ND 63 QS GP",
+   "seats": 4,
+   "online": false,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "review",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.159162,
+   "lng": 28.092205
+  },
+  {
+   "key": "d6",
+   "name": "Johan van Wyk",
+   "phone": "+27825550188",
+   "gender": "male",
+   "status": "pending",
+   "rating": null,
+   "rideClass": "saver",
+   "vehicle": "Renault Kwid",
+   "colour": "Silver",
+   "plate": "CF 21 HB GP",
+   "seats": 4,
+   "online": false,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "review",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.123228,
+   "lng": 28.113557
+  },
+  {
+   "key": "d7",
+   "name": "Lwazi Mahlangu",
+   "phone": "+27835550170",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.97,
+   "rideClass": "premium",
+   "vehicle": "Mercedes-Benz C-Class",
+   "colour": "Black",
+   "plate": "EX 01 MB GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.101192,
+   "lng": 28.050476
+  },
+  {
+   "key": "d8",
+   "name": "Fatima Essop",
+   "phone": "+27725550181",
+   "gender": "female",
+   "status": "active",
+   "rating": 4.96,
+   "rideClass": "premium",
+   "vehicle": "BMW 3 Series",
+   "colour": "Black",
+   "plate": "BM 55 XE GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.140865,
+   "lng": 28.050178
+  },
+  {
+   "key": "d9",
+   "name": "Kabelo Sithole",
+   "phone": "+27655550193",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.89,
+   "rideClass": "economy",
+   "vehicle": "Honda Ballade",
+   "colour": "White",
+   "plate": "HB 88 TC GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.096046,
+   "lng": 28.092679
+  },
+  {
+   "key": "d10",
+   "name": "Pieter Botha",
+   "phone": "+27825550210",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.94,
+   "rideClass": "premium",
+   "vehicle": "Audi A4",
+   "colour": "Grey",
+   "plate": "AU 44 DI GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.095862,
+   "lng": 28.063166
+  },
+  {
+   "key": "d11",
+   "name": "Nomvula Dube",
+   "phone": "+27715550211",
+   "gender": "female",
+   "status": "active",
+   "rating": 4.98,
+   "rideClass": "business",
+   "vehicle": "BMW X5",
+   "colour": "Black",
+   "plate": "XV 50 BM GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.113802,
+   "lng": 28.048273
+  },
+  {
+   "key": "d12",
+   "name": "Ahmed Cassim",
+   "phone": "+27835550212",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.96,
+   "rideClass": "business",
+   "vehicle": "Range Rover Sport",
+   "colour": "White",
+   "plate": "RR 07 SP GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.124833,
+   "lng": 28.081922
+  },
+  {
+   "key": "d13",
+   "name": "Bongani Zwane",
+   "phone": "+27725550213",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.87,
+   "rideClass": "shuttle",
+   "vehicle": "Toyota Quantum",
+   "colour": "White",
+   "plate": "QT 13 MB GP",
+   "seats": 13,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.104931,
+   "lng": 28.07153
+  },
+  {
+   "key": "d19",
+   "name": "Kagiso Molefe",
+   "phone": "+27735550219",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.96,
+   "rideClass": "business",
+   "vehicle": "BMW X7",
+   "colour": "Black",
+   "plate": "XS 77 BM GP",
+   "seats": 6,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.119265,
+   "lng": 28.056665
+  },
+  {
+   "key": "d20",
+   "name": "Andile Mthembu",
+   "phone": "+27745550220",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.93,
+   "rideClass": "business",
+   "vehicle": "Ford Everest Platinum",
+   "colour": "Grey",
+   "plate": "EV 20 PL GP",
+   "seats": 6,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.110314,
+   "lng": 28.067273
+  },
+  {
+   "key": "d21",
+   "name": "Johan van Wyk",
+   "phone": "+27825550221",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.91,
+   "rideClass": "business",
+   "vehicle": "Toyota Fortuner VX",
+   "colour": "White",
+   "plate": "FT 21 VX GP",
+   "seats": 6,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.132007,
+   "lng": 28.075543
+  },
+  {
+   "key": "d22",
+   "name": "Palesa Nkosi",
+   "phone": "+27765550222",
+   "gender": "female",
+   "status": "active",
+   "rating": 4.97,
+   "rideClass": "exec",
+   "vehicle": "Mercedes-Benz V-Class",
+   "colour": "Black",
+   "plate": "VC 22 MB GP",
+   "seats": 5,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.128308,
+   "lng": 28.060814
+  },
+  {
+   "key": "d23",
+   "name": "Sifiso Ntuli",
+   "phone": "+27785550223",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.89,
+   "rideClass": "shuttle",
+   "vehicle": "VW Kombi",
+   "colour": "White",
+   "plate": "KB 23 VW GP",
+   "seats": 8,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.105023,
+   "lng": 28.086287
+  },
+  {
+   "key": "d24",
+   "name": "Mpho Radebe",
+   "phone": "+27795550224",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.86,
+   "rideClass": "shuttle",
+   "vehicle": "Toyota Quantum",
+   "colour": "Silver",
+   "plate": "QT 24 TY GP",
+   "seats": 13,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.104773,
+   "lng": 28.046233
+  },
+  {
+   "key": "d25",
+   "name": "Kabelo Sithole",
+   "phone": "+27725550225",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.95,
+   "rideClass": "exec",
+   "vehicle": "Mercedes-Benz V-Class",
+   "colour": "White",
+   "plate": "VC 25 EX GP",
+   "seats": 5,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.095809,
+   "lng": 28.054733
+  },
+  {
+   "key": "d26",
+   "name": "Themba Dlamini",
+   "phone": "+27735550226",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.96,
+   "rideClass": "dmc",
+   "vehicle": "VW Polo Vivo",
+   "colour": "White",
+   "plate": "DM 26 FU GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": {
+    "n": "Lerato Mabena",
+    "car": "VW Polo Vivo",
+    "plate": "SP 26 FU GP"
+   },
+   "lat": -26.112105,
+   "lng": 28.065152
+  },
+  {
+   "key": "d27",
+   "name": "Andile Zwane",
+   "phone": "+27745550227",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.93,
+   "rideClass": "dmc",
+   "vehicle": "Toyota Starlet",
+   "colour": "Silver",
+   "plate": "DM 27 FU GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": {
+    "n": "Bongani Nkosi",
+    "car": "Toyota Starlet",
+    "plate": "SP 27 FU GP"
+   },
+   "lat": -26.137193,
+   "lng": 28.039665
+  },
+  {
+   "key": "d14",
+   "name": "Refilwe Mokoena",
+   "phone": "+27605550214",
+   "gender": "female",
+   "status": "active",
+   "rating": 4.95,
+   "rideClass": "electric",
+   "vehicle": "BYD Atto 3",
+   "colour": "White",
+   "plate": "EV 03 BY GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.133678,
+   "lng": 28.054449
+  },
+  {
+   "key": "d15",
+   "name": "Musa Khoza",
+   "phone": "+27615550215",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.86,
+   "rideClass": "parcel",
+   "vehicle": "Toyota Starlet",
+   "colour": "White",
+   "plate": "PC 15 ST GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.118258,
+   "lng": 28.039807
+  },
+  {
+   "key": "d16",
+   "name": "Tshepo Maluleke",
+   "phone": "+27735550216",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.9,
+   "rideClass": "bike",
+   "vehicle": "Honda Ace 125",
+   "colour": "Black",
+   "plate": "MC 16 HA GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.140964,
+   "lng": 28.065989
+  },
+  {
+   "key": "d17",
+   "name": "Gerrit Pretorius",
+   "phone": "+27845550217",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.85,
+   "rideClass": "bakkie",
+   "vehicle": "Toyota Hilux",
+   "colour": "Silver",
+   "plate": "BK 17 HX GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.114079,
+   "lng": 28.092544
+  },
+  {
+   "key": "d18",
+   "name": "Yusuf Adams",
+   "phone": "+27765550218",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.91,
+   "rideClass": "van",
+   "vehicle": "Ford Transit Custom",
+   "colour": "White",
+   "plate": "VN 18 FT GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": false,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "support": null,
+   "lat": -26.08695,
+   "lng": 28.080098
+  }
+ ],
+ "responseUnits": [
+  {
+   "callsign": "P-07",
+   "lat": -26.122964,
+   "lng": 28.071395
+  },
+  {
+   "callsign": "P-11",
+   "lat": -26.146066,
+   "lng": 28.16082
+  },
+  {
+   "callsign": "P-23",
+   "lat": -26.185882,
+   "lng": 28.039299
+  }
+ ]
+}

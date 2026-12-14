@@ -1,0 +1,53 @@
+/**
+ * Trip state machine. Every status change in the system goes through transition(),
+ * so an illegal jump (e.g. requested -> completed) is impossible.
+ *
+ *   scheduled --> requested --> offered --> accepted --> arrived --> in_progress --> completed
+ *                     ^            |            (PIN verified)
+ *                     +------------+ (offer declined / expired: back to requested)
+ *   requested/offered --> no_driver (after SEARCH_TIMEOUT_S, or MAX_DISPATCH_ATTEMPTS refusals)
+ *   any live state before in_progress --> cancelled
+ *   in_progress --> cancelled  only by admin/security (e.g. after an incident)
+ */
+export type TripStatus = 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
+export type Actor = 'rider' | 'driver' | 'system' | 'admin' | 'security';
+
+const T: Record<TripStatus, Partial<Record<TripStatus, Actor[]>>> = {
+  scheduled:   { requested: ['system'], cancelled: ['rider', 'admin', 'system'] },
+  requested:   { offered: ['system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },
+  offered:     { accepted: ['driver'], requested: ['driver', 'system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },
+  accepted:    { arrived: ['driver'], cancelled: ['rider', 'driver', 'admin', 'security'] },
+  arrived:     { in_progress: ['driver'], cancelled: ['rider', 'driver', 'admin', 'security'] },
+  in_progress: { completed: ['driver', 'admin'], cancelled: ['admin', 'security'] },
+  completed:   {},
+  cancelled:   {},
+  no_driver:   {},
+};
+
+export const LIVE: TripStatus[] = ['requested', 'offered', 'accepted', 'arrived', 'in_progress'];
+
+export function canTransition(from: TripStatus, to: TripStatus, actor: Actor): boolean {
+  return (T[from]?.[to] ?? []).includes(actor);
+}
+
+export function assertTransition(from: TripStatus, to: TripStatus, actor: Actor) {
+  if (!canTransition(from, to, actor)) {
+    const e = new Error(`A ${actor} cannot move a trip from ${from} to ${to}`) as Error & { code: string };
+    e.code = 'illegal_transition';
+    throw e;
+  }
+}
+
+/** Trip PIN: 4 digits, never a palindrome, so the reversed PIN can be the silent duress code. */
+export function newPin(rand: (n: number) => number): string {
+  for (;;) {
+    const p = String(1000 + rand(9000));
+    if (p !== [...p].reverse().join('')) return p;
+  }
+}
+export type PinCheck = 'ok' | 'duress' | 'wrong';
+export function checkPin(pin: string, entered: string): PinCheck {
+  if (entered === pin) return 'ok';
+  if (entered === [...pin].reverse().join('')) return 'duress';
+  return 'wrong';
+}

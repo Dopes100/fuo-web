@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+apps/mobile
+apps/console
+design-reference
+.git
+*.log
+.env

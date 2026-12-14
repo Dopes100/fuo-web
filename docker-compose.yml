@@ -1,0 +1,49 @@
+# One command to run FUO locally:   docker compose up --build
+# API:  http://localhost:8080   ·   API docs (try every endpoint): http://localhost:8080/docs
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: fuo
+      POSTGRES_PASSWORD: fuo
+      POSTGRES_DB: fuo
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init/20-test-db.sql:/docker-entrypoint-initdb.d/20-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fuo -d fuo"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  # Runs migrations and loads the prototype's demo data, then exits.
+  setup:
+    build: .
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://fuo:fuo@db:5432/fuo
+    command: ["sh", "-c", "node apps/api/dist/db/migrate.js && node apps/api/dist/db/seed.js"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: .
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgres://fuo:fuo@db:5432/fuo
+      REDIS_URL: redis://redis:6379
+    ports: ["8080:8080"]
+    depends_on:
+      redis: { condition: service_healthy }
+      setup: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

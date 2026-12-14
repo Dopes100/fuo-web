@@ -1,0 +1,242 @@
+# API reference
+
+Base address: `http://localhost:8080` in development. Every endpoint is versioned under `/v1`.
+
+**Interactive documentation:** run the API and open **http://localhost:8080/docs**. You can see every request and response shape there, and try the endpoints. The machine-readable OpenAPI 3 file is at `/docs/json`; use it to generate client code.
+
+## Conventions
+
+- **Sign-in:** send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. Swap the refresh token at `POST /v1/auth/refresh` for a new pair; each refresh token works once.
+- **Roles** (`rider`, `driver`, `admin`, `security`, `support`, `analyst`, `corporate_admin`) are checked on the server for every request. A wrong role gets `403`.
+- **Money** is always in integer cents (`6050` = R60.50).
+- **Locations** are `{ "lat": -26.1076, "lng": 28.0567 }`.
+- **Phone numbers** can be local (`082 555 0101`) or international (`+27825550101`); the server stores `+27...`.
+- **Errors:** `{ "error": { "code": "...", "message": "Readable text", "details": ... } }`. Validation errors (`400`, code `invalid_input`) list each wrong field in `details`. A move the trip cannot make (for example, completing a cancelled trip) gets `409`.
+- **Rate limits:** 300 requests a minute per user or IP by default (`RATE_LIMIT_PER_MIN`). Signed-in requests are counted per user; signed-out requests per IP address. Sign-in, identity checks, bank details and data export have tighter limits.
+- **Safe retries:** `POST /v1/safety/sos` (same `clientRef`) and payment charges can be repeated safely; they never run twice.
+- **Real-time:** WebSocket at `/v1/ws`. See [ARCHITECTURE.md](ARCHITECTURE.md#real-time).
+
+
+
+## Auth
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/auth/otp/request` | Send a 6-digit sign-in code by SMS *(no sign-in)* |
+| `POST` | `/v1/auth/otp/verify` | Check the code; creates the account on first sign-in *(no sign-in)* |
+| `POST` | `/v1/auth/password/login` | Staff sign-in (admin, security, corporate) *(no sign-in)* |
+| `POST` | `/v1/auth/refresh` | Swap a refresh token for new tokens (rotation) *(no sign-in)* |
+| `POST` | `/v1/auth/logout` | Sign out this device |
+
+## Me
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/me` | My account, roles and rider preferences |
+| `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences |
+| `GET` | `/v1/me/contacts` | Trusted contacts (get an SMS when I press SOS) |
+| `POST` | `/v1/me/contacts` | Add a trusted contact |
+| `DELETE` | `/v1/me/contacts/{id}` | Remove a trusted contact |
+| `GET` | `/v1/me/places` | Saved places (Home, Work, ...) |
+| `POST` | `/v1/me/places` | Save a place |
+| `DELETE` | `/v1/me/places/{id}` | Delete a saved place |
+| `POST` | `/v1/me/devices` | Register this phone for push notifications |
+
+## Verification & privacy
+
+| Method | Path | What it does |
+|---|---|---|
+| `DELETE` | `/v1/me` | POPIA: delete my account (personal details are removed; trip and payment records kept as the law requires) |
+| `POST` | `/v1/me/verification` | Verify my identity (SA ID or passport + selfie). Needed for women-only rides and for drivers. |
+| `GET` | `/v1/me/verification` | My verification status |
+| `GET` | `/v1/me/consents` | What I have agreed to (terms, privacy, location, marketing, recording) |
+| `POST` | `/v1/me/consents` | Give or withdraw a consent |
+| `GET` | `/v1/me/export` | POPIA: download a copy of my personal information |
+| `GET` | `/v1/admin/verifications` | Identity checks waiting for a person to review *(admin or support)* |
+| `POST` | `/v1/admin/verifications/{id}/decide` | Approve or reject an identity check (not your own) *(admin or support)* |
+
+## Payments
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/me/payment-methods` | My cards and wallet balance |
+| `POST` | `/v1/me/payment-methods` | Save a card TOKEN from the gateway SDK (the app never sends card numbers to FUO) |
+| `DELETE` | `/v1/me/payment-methods/{id}` | Remove a card |
+| `POST` | `/v1/me/wallet/top-up` | Top up the FUO Wallet from my card |
+| `GET` | `/v1/me/receipts/{id}` | Receipt for a trip, with the full fare split |
+| `GET` | `/v1/me/splits` | Split-fare requests sent to me, and ones I sent |
+| `POST` | `/v1/splits/{id}/pay` | Pay my share of a split fare |
+| `POST` | `/v1/splits/{id}/decline` | Decline my share (the booker pays it) |
+| `GET` | `/v1/driver/bank-account` | My payout bank account (number masked) *(driver)* |
+| `PUT` | `/v1/driver/bank-account` | Set my payout bank account (stored encrypted; you get an SMS whenever it changes) *(driver)* |
+| `GET` | `/v1/admin/payouts` | Recent payouts *(admin)* |
+| `POST` | `/v1/admin/payouts/batches` | Create a payout batch and send it with the payout provider *(admin)* |
+| `GET` | `/v1/admin/payouts/batches/{batch}/file` | Bank bulk-payment CSV for a batch *(admin)* |
+| `POST` | `/v1/admin/payouts/batches/{batch}/paid` | The bank paid the batch: mark every payout in it paid *(admin)* |
+
+## Trips
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/ride-classes` | Ride classes with base fare and per-km rate (cents) *(no sign-in)* |
+| `GET` | `/v1/places` | Search known places *(no sign-in)* |
+| `POST` | `/v1/quotes` | Price for one class. Locked for 10 minutes; shows the 18% / 82% split |
+| `POST` | `/v1/quotes/all` | Prices for every class (booking screen list) |
+| `POST` | `/v1/trips` | Book a trip from a quote (now, scheduled, for someone else, company, split) |
+| `GET` | `/v1/trips` | My trips (rider or driver) |
+| `GET` | `/v1/trips/{id}` | Trip details (PIN shown to the rider only) |
+| `POST` | `/v1/trips/{id}/cancel` | Cancel |
+| `POST` | `/v1/trips/{id}/arrived` | Driver: I am at the pickup *(driver)* |
+| `POST` | `/v1/trips/{id}/start` | Driver: enter the rider's PIN to start *(driver)* |
+| `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)* |
+| `POST` | `/v1/trips/{id}/rating` | Rate the other person |
+| `POST` | `/v1/trips/{id}/tip` | Tip the driver (100% goes to the driver) |
+| `POST` | `/v1/trips/{id}/messages` | In-trip chat (masked). Translated for the reader when AI is on. |
+| `GET` | `/v1/trips/{id}/messages` | Chat history for this trip |
+| `GET` | `/v1/trips/{id}/quick-replies` | One-tap replies for the rider or driver |
+| `POST` | `/v1/trips/{id}/call` | Call the other person through a FUO number (numbers stay hidden) |
+| `POST` | `/v1/trips/{id}/photos` | Drive My Car: photo of the car before pickup or after drop-off *(driver)* |
+
+## Driver
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/driver/me` | Driver profile and go-online checklist *(driver)* |
+| `PUT` | `/v1/driver/vehicle` | Register or change my vehicle *(driver)* |
+| `POST` | `/v1/driver/documents` | Submit a document (upload the file to storage first, then send its key) *(driver)* |
+| `PATCH` | `/v1/driver/preferences` | Women riders only, avoid red zones at night, child seat, pets, wheelchair *(driver)* |
+| `POST` | `/v1/driver/online` | Go online (only if every check passes) *(driver)* |
+| `POST` | `/v1/driver/offline` | Go offline *(driver)* |
+| `POST` | `/v1/driver/location` | GPS fix (also accepted over the WebSocket) *(driver)* |
+| `GET` | `/v1/driver/offer` | The trip currently offered to me, if any *(driver)* |
+| `POST` | `/v1/offers/{id}/accept` | Accept an offer *(driver)* |
+| `POST` | `/v1/offers/{id}/decline` | Decline an offer *(driver)* |
+| `GET` | `/v1/driver/earnings` | Today, balance owed and payouts *(driver)* |
+
+## Safety
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/safety/sos` | EMERGENCY. Saved before it returns. Retry with the same clientRef is safe. |
+| `GET` | `/v1/safety/safe-places` | Nearest police stations and 24h fuel stations |
+| `GET` | `/v1/safety/zone` | Is this point in a red, amber or green zone? |
+| `GET` | `/v1/safety/zones` | Published hotspot polygons (GeoJSON) for the map |
+| `POST` | `/v1/safety/reports` | Report a danger (smash-and-grab, hijacking, ...) for analyst review |
+| `POST` | `/v1/trips/{id}/recordings` | Attach an audio/video recording to the trip (kept 30 days, longer if there is an incident) |
+| `GET` | `/v1/trips/{id}/recordings` | Recordings for a trip (my own; staff see all) |
+
+## Control room
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/control/incidents` | Open incidents, most severe first *(security or admin)* |
+| `GET` | `/v1/control/incidents/{id}` | Incident with timeline and trip GPS trail *(security or admin)* |
+| `POST` | `/v1/control/incidents/{id}/{action}` | acknowledge | resolve | false_alarm *(security or admin)* |
+| `POST` | `/v1/control/incidents/{id}/dispatch` | Send the nearest (or a chosen) response unit *(security or admin)* |
+| `GET` | `/v1/control/units` | Response units and status *(security or admin)* |
+| `POST` | `/v1/control/units/{callsign}` | Update a unit position or status *(security or admin)* |
+| `GET` | `/v1/control/live-trips` | Trips on the road now with last position *(security or admin)* |
+
+## Admin
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/admin/drivers` | Drivers by approval status, with document status *(admin)* |
+| `PUT` | `/v1/admin/drivers/{id}/dmc` | Drive My Car: set the support partner and insurance reference (both needed to get DMC trips) *(admin)* |
+| `POST` | `/v1/admin/documents/{id}/review` | Approve or reject a driver document *(admin)* |
+| `POST` | `/v1/admin/drivers/{id}/status` | Approve, reject or suspend a driver *(admin)* |
+| `GET` | `/v1/admin/users` | Search users *(admin)* |
+| `POST` | `/v1/admin/users/{id}/status` | Activate, suspend or ban an account (signs them out) *(admin)* |
+| `POST` | `/v1/admin/users/{id}/roles` | Grant or remove a staff role *(admin)* |
+| `GET` | `/v1/admin/trips` | Recent trips *(admin)* |
+| `GET` | `/v1/admin/audit` | Audit log *(admin)* |
+| `GET` | `/v1/admin/settings/platform-fee` | Current platform fee (basis points: 1800 = 18%) *(admin)* |
+| `PUT` | `/v1/admin/settings/platform-fee` | Change the platform fee. Applies to NEW quotes only; audited. *(admin)* |
+| `GET` | `/v1/admin/finance/summary` | Ledger totals: FUO revenue, owed to drivers, wallets; checks the ledger balances *(admin)* |
+| `POST` | `/v1/admin/payouts/run` | Create payouts for every driver owed at least R100 *(admin)* |
+| `POST` | `/v1/admin/payouts/{id}/paid` | Mark a payout as paid after the bank transfer *(admin)* |
+| `POST` | `/v1/admin/payments/{id}/refund` | Refund a trip payment (shared 18/82 between FUO and driver) *(admin)* |
+| `POST` | `/v1/admin/network/{id}/moderate` | Hide, remove or restore a driver-network post *(admin)* |
+| `GET` | `/v1/admin/network/posts` | All driver-network posts of the last 7 days, including hidden and removed ones (to restore) *(admin)* |
+| `POST` | `/v1/admin/alerts` | Broadcast an alert (e.g. load-shedding, road closures) *(admin)* |
+
+## Hotspots
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/admin/zones/versions` | Start a draft (copy of what is live) *(admin or analyst)* |
+| `PUT` | `/v1/admin/zones/versions/{version}/zones` | Add or change a zone in a draft (circle or polygon) *(admin or analyst)* |
+| `POST` | `/v1/admin/zones/versions/{version}/publish` | Publish a draft (must be a different person) *(admin or analyst)* |
+| `GET` | `/v1/admin/risk-reports` | Danger reports waiting for review *(admin or analyst)* |
+| `POST` | `/v1/admin/risk-reports/{id}/review` | Accept or reject a report *(admin or analyst)* |
+| `GET` | `/v1/admin/demand` | Demand heat map: requests per cell, last N hours *(admin or analyst)* |
+
+## Network
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/network/posts` | Latest posts from drivers and FUO Safety *(driver or admin or security)* |
+| `POST` | `/v1/network/posts` | Post a warning or news *(driver or admin)* |
+| `POST` | `/v1/network/posts/{id}/helpful` | Mark helpful *(driver)* |
+| `GET` | `/v1/alerts` | Recent FUO alerts |
+
+## Corporate
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/corporate/orgs` | Create a company account (FUO admin) *(admin)* |
+| `GET` | `/v1/corporate/orgs` | Company accounts I manage *(corporate_admin or admin)* |
+| `GET` | `/v1/me/orgs` | Company accounts I can book on |
+| `GET` | `/v1/corporate/orgs/{id}/members` | Employees *(corporate_admin or admin)* |
+| `POST` | `/v1/corporate/orgs/{id}/members` | Add an employee by phone (they must have signed up) *(corporate_admin or admin)* |
+| `POST` | `/v1/corporate/orgs/{id}/cost-centres` | Add a cost centre *(corporate_admin or admin)* |
+| `GET` | `/v1/corporate/orgs/{id}/cost-centres` | Cost centres *(corporate_admin or admin)* |
+| `GET` | `/v1/corporate/orgs/{id}/policy` | Travel policy *(corporate_admin or admin)* |
+| `PUT` | `/v1/corporate/orgs/{id}/policy` | Travel policy: classes, max fare, hours *(corporate_admin or admin)* |
+| `GET` | `/v1/corporate/orgs/{id}/trips` | Company trips *(corporate_admin or admin)* |
+| `POST` | `/v1/corporate/orgs/{id}/invoices` | Issue the monthly invoice *(admin)* |
+
+## Uploads
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/uploads` | Get a signed link to upload a file (documents, selfie, recordings, photos) |
+| `POST` | `/v1/uploads/confirm` | Tell the API the upload finished (it checks the file is there) |
+| `POST` | `/v1/uploads/download` | Signed link to view a file (owner or staff) |
+
+## Help desk
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/support/tickets` | Ask for help (lost item, fare, safety, account ...). A person replies in the app. |
+| `GET` | `/v1/support/tickets` | My help conversations |
+| `GET` | `/v1/support/tickets/{id}` | A help conversation with its messages |
+| `POST` | `/v1/support/tickets/{id}/messages` | Reply (rider, driver or FUO staff) |
+| `GET` | `/v1/support/queue` | Staff inbox: open conversations, most urgent first *(support or admin)* |
+| `POST` | `/v1/support/tickets/{id}/status` | Reopen, resolve or close; optionally assign *(support or admin)* |
+| `GET` | `/v1/lost-items/{id}` | Lost item case |
+| `POST` | `/v1/lost-items/{id}/answer` | Driver: I have it / I could not find it *(driver)* |
+| `POST` | `/v1/lost-items/{id}/return` | Rider: collect at a FUO Help Point (free) or delivery (R40, all to the driver) |
+| `POST` | `/v1/lost-items/{id}/returned` | Driver or staff: the item is back with the rider |
+
+## Airport
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/flights/{number}` | Flight status and suggested pickup time |
+| `POST` | `/v1/flights/departure-pickup` | Catching a flight? When the driver should collect me |
+
+## Places
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/places/search` | Search places by name (typo-tolerant) |
+| `POST` | `/v1/places/match` | Voice booking: turn what the rider said into places and a ride class |
+## Also available
+
+| Path | What it is |
+|---|---|
+| `GET /health` | Database, Redis and the provider in use for each service (no sign-in) |
+| `GET /metrics` | Prometheus metrics. Off unless `METRICS_TOKEN` is set; send `Authorization: Bearer <token>` |
+| `PUT/GET /v1/uploads/local/*` | Development file storage behind the signed links (not present when `STORAGE_PROVIDER=s3`) |
+| `GET /v1/ws` | WebSocket for live events |

@@ -1,0 +1,85 @@
+/**
+ * FUO API client. Tokens live in the device keychain (expo-secure-store), never in plain storage.
+ * The access token is refreshed automatically when it expires.
+ */
+import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+export const API_URL: string = process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra as any)?.apiUrl ?? 'http://localhost:8080';
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public details?: unknown) { super(message); }
+}
+
+// Phones: tokens in the iOS Keychain / Android Keystore. Browser preview only: localStorage.
+const store = Platform.OS === 'web'
+  ? { get: async (k: string) => globalThis.localStorage?.getItem(k) ?? null, set: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v), del: async (k: string) => globalThis.localStorage?.removeItem(k) }
+  : { get: (k: string) => SecureStore.getItemAsync(k), set: (k: string, v: string) => SecureStore.setItemAsync(k, v), del: (k: string) => SecureStore.deleteItemAsync(k) };
+
+let access: string | null = null;
+let refreshing: Promise<boolean> | null = null;
+let onSignedOut: () => void = () => {};
+export const setSignedOutHandler = (f: () => void) => { onSignedOut = f; };
+export const accessToken = () => access;
+
+export async function loadTokens() {
+  access = await store.get('fuo.access');
+  return !!(await store.get('fuo.refresh'));
+}
+export async function saveTokens(a: string, r: string) {
+  access = a;
+  await store.set('fuo.access', a);
+  await store.set('fuo.refresh', r);
+}
+export async function clearTokens() {
+  access = null;
+  await store.del('fuo.access');
+  await store.del('fuo.refresh');
+}
+
+async function refresh(): Promise<boolean> {
+  const rt = await store.get('fuo.refresh');
+  if (!rt) return false;
+  const res = await fetch(`${API_URL}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
+  if (!res.ok) { await clearTokens(); return false; }
+  const j = await res.json();
+  await saveTokens(j.accessToken, j.refreshToken);
+  return true;
+}
+
+export async function api<T = any>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method,
+    headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(access ? { authorization: `Bearer ${access}` } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401 && retry && path !== '/v1/auth/refresh') {
+    refreshing ??= refresh().finally(() => { refreshing = null; });
+    if (await refreshing) return api<T>(method, path, body, false);
+    onSignedOut();
+  }
+  if (res.status === 204) return undefined as T;
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, j?.error?.code ?? 'error', j?.error?.message ?? 'Something went wrong', j?.error?.details);
+  return j as T;
+}
+
+export const device = { platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web' } as const;
+
+// ---- Types returned by the API (subset used by the app) ----
+export interface Stop { lat: number; lng: number; address: string }
+export interface Quote {
+  quoteId: string; rideClass: string; name: string; pax: number; distanceM: number; durationS: number; totalCents: number; fareCents: number;
+  waitingFeeCents: number; fixed: boolean; lines: { code: string; label: string; cents: number }[];
+  commission: { platformFeeBps: number; platformFeeCents: number; driverCents: number };
+  safety: { pickupZone: 'red' | 'amber' | 'green'; pickupZoneLabel?: string; routeCrossesHotspots: string[] };
+}
+export type TripStatus = 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
+export interface Trip {
+  id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;
+  pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;
+  driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string } | null;
+  rider?: { name: string };
+}
+export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string }

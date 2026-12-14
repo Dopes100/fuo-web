@@ -1,0 +1,159 @@
+/** Driver mode (prototype "Drive" tab): go-online checklist, offers with countdown, pickup → PIN → drop-off, earnings. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Switch } from 'react-native';
+import * as Location from 'expo-location';
+import { api, Offer, Trip } from '../api';
+import { subscribe, send } from '../realtime';
+import { useTheme } from '../theme';
+import { Screen, T, Button, Card, Row, Input, Alert, Chip, errMsg } from '../ui';
+import { SosButton } from '../sos';
+import { TripChat } from '../chat';
+import { pickAndUpload } from '../upload';
+import { router } from 'expo-router';
+import { NavBar } from '../nav';
+import { R, km } from '../money';
+
+const driverShare = (fare: number, bps: number) => Math.floor((fare * (10000 - bps) + 5000) / 10000);
+const MISSING: Record<string, string> = { awaiting_fuo_approval: 'FUO is reviewing your application', no_vehicle: 'Add your vehicle', account_not_active: 'Your account is not active' };
+const label = (m: string) => MISSING[m] ?? m.replace(/^document_/, '').replace(/_/g, ' ').replace(/ (missing|pending|rejected|expired)$/, ': $1');
+
+export default function Driver() {
+  const { c } = useTheme();
+  const [me, setMe] = useState<any>(null);
+  const [online, setOnline] = useState(false);
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [left, setLeft] = useState(0);
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const [pin, setPin] = useState('');
+  const [waited, setWaited] = useState(true);
+  const [earn, setEarn] = useState<any>(null);
+  const [err, setErr] = useState('');
+  const watch = useRef<Location.LocationSubscription | null>(null);
+
+  const loadTrip = useCallback(async () => {
+    const l = await api<any[]>('GET', '/v1/trips');
+    const live = l.find((x) => ['accepted', 'arrived', 'in_progress'].includes(x.status));
+    setTrip(live ? await api<Trip>('GET', `/v1/trips/${live.id}`) : null);
+  }, []);
+  const load = useCallback(async () => {
+    try {
+      const m = await api('GET', '/v1/driver/me'); setMe(m); setOnline(m.online);
+      setOffer(await api('GET', '/v1/driver/offer'));
+      setEarn(await api('GET', '/v1/driver/earnings'));
+      await loadTrip();
+    } catch (e) { setErr(errMsg(e)); }
+  }, [loadTrip]);
+  useEffect(() => { load(); const i = setInterval(() => api('GET', '/v1/driver/offer').then(setOffer).catch(() => {}), 4000); return () => clearInterval(i); }, [load]);
+  useEffect(() => subscribe((ev) => { if (ev.type === 'offer') api('GET', '/v1/driver/offer').then(setOffer); if (ev.type === 'trip_status' || ev.type === 'tip') load(); }), [load]);
+  useEffect(() => {
+    if (!offer) return;
+    const tick = () => setLeft(Math.max(0, Math.round((new Date(offer.expires_at).getTime() - Date.now()) / 1000)));
+    tick(); const i = setInterval(tick, 500); return () => clearInterval(i);
+  }, [offer]);
+
+  // Stream GPS while online: every 5 s or 20 m (WebSocket, with HTTP as a fallback).
+  useEffect(() => {
+    if (!online) { watch.current?.remove(); watch.current = null; return; }
+    Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 20 }, (p) => {
+      const fix = { lat: p.coords.latitude, lng: p.coords.longitude, heading: p.coords.heading ?? undefined, speedKmh: p.coords.speed != null ? p.coords.speed * 3.6 : undefined };
+      send({ type: 'location', ...fix });
+    }).then((s) => { watch.current = s; }).catch(() => {});
+    return () => { watch.current?.remove(); watch.current = null; };
+  }, [online]);
+
+  const toggle = async (v: boolean) => {
+    setErr('');
+    try {
+      if (v) {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') throw new Error('Allow location to go online');
+        const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        await api('POST', '/v1/driver/online', { lat: p.coords.latitude, lng: p.coords.longitude });
+      } else await api('POST', '/v1/driver/offline');
+      setOnline(v);
+    } catch (e) { setErr(errMsg(e)); }
+  };
+  const act = (f: () => Promise<any>) => async () => { setErr(''); try { await f(); await load(); setPin(''); } catch (e) { setErr(errMsg(e)); } };
+
+  if (!me) return <Screen><T v="h2">Loading…</T>{err ? <Alert tone="sos" title={err} /> : null}</Screen>;
+  const ready = me.readiness.ready;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Screen>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View><T v="ey">FUO Driver</T><T v="h2">{online ? 'You are online' : 'You are offline'}</T></View>
+          <Switch value={online} onValueChange={toggle} disabled={!ready || !!trip} trackColor={{ true: c.ok, false: c.line }} />
+        </Row>
+        {!ready ? (
+          <Card>
+            <T v="h3">Before you can drive</T>
+            {me.readiness.missing.map((m: string) => <T key={m} v="sm">{`•  ${label(m)}`}</T>)}
+            <T v="xs">Upload documents in the FUO Driver onboarding flow (see docs/STATUS.md: document upload screen is outstanding).</T>
+          </Card>
+        ) : null}
+
+        {offer && !trip ? (
+          <Card selected>
+            <Row style={{ justifyContent: 'space-between' }}><T v="ey">New trip · {offer.ride_class}</T><T v="h3" color={left < 6 ? c.sos : c.ink}>{left}s</T></Row>
+            <T v="h2">{`You earn ${R(driverShare(offer.fare_cents, offer.platform_fee_bps) + offer.waiting_fee_cents)}`}</T>
+            <T v="sm">{`Fare ${R(offer.fare_cents)} · FUO fee ${offer.platform_fee_bps / 100}%${offer.waiting_fee_cents ? ` · +${R(offer.waiting_fee_cents)} waiting fee (all yours)` : ''}`}</T>
+            <T v="h3">{offer.pickup_address}</T>
+            <T v="sm">{`${km(offer.distance_m)} away · ${offer.pax} ${offer.pax > 1 ? 'people' : 'person'}`}</T>
+            <Row>
+              <Button title="Decline" kind="ghost" style={{ flex: 1 }} onPress={act(() => api('POST', `/v1/offers/${offer.id}/decline`).then(() => setOffer(null)))} />
+              <Button title="Accept" style={{ flex: 2 }} onPress={act(() => api('POST', `/v1/offers/${offer.id}/accept`).then(() => setOffer(null)))} />
+            </Row>
+          </Card>
+        ) : null}
+
+        {trip ? (
+          <Card>
+            <T v="ey">{`${trip.ref} · ${trip.rider?.name ?? 'Rider'}`}</T>
+            <T v="h3">{trip.status === 'in_progress' ? (trip.dropoff.address ?? '') : trip.pickup.address}</T>
+            {trip.status !== 'in_progress' ? <T v="sm">{`Destination area: ${trip.dropoff.area ?? '…'} (full address after the PIN)`}</T> : null}
+            {trip.status === 'accepted' ? <Button title="I have arrived" onPress={act(() => api('POST', `/v1/trips/${trip.id}/arrived`))} /> : null}
+            {(trip as any).dmc && ['accepted', 'arrived', 'in_progress'].includes(trip.status) ? (
+              <Card>
+                <T v="ey">Drive My Car</T>
+                <T v="h3">{`${(trip as any).dmc.car} · ${(trip as any).dmc.registration} · ${(trip as any).dmc.gearbox}`}</T>
+                <T v="xs">Photograph all four sides of the client's car before you start and again at drop-off. The trip cannot start or finish without them.</T>
+                <Button kind="ghost" title={trip.status === 'in_progress' ? 'Add "after" photo' : 'Add "before" photo'}
+                  onPress={act(async () => { const k = await pickAndUpload('dmc_photo', 'camera'); if (k) await api('POST', `/v1/trips/${trip.id}/photos`, { stage: trip.status === 'in_progress' ? 'after' : 'before', uploadKey: k }); })} />
+              </Card>
+            ) : null}
+            {trip.status === 'arrived' ? (
+              <>
+                <Input label="Rider's PIN" keyboardType="number-pad" maxLength={4} value={pin} onChangeText={setPin} placeholder="••••" />
+                <T v="xs">If you are in danger, type the PIN backwards. The trip starts as normal and FUO's control room is alerted silently.</T>
+                <Button title="Start trip" disabled={pin.length !== 4} onPress={act(async () => {
+                  const p = await Location.getLastKnownPositionAsync().catch(() => null);
+                  await api('POST', `/v1/trips/${trip.id}/start`, { pin, location: p ? { lat: p.coords.latitude, lng: p.coords.longitude } : undefined });
+                })} />
+              </>
+            ) : null}
+            {trip.status === 'in_progress' ? (
+              <>
+                {trip.waitingFeeCents ? <Row><Chip label={waited ? '✓ I waited until they were inside' : 'I waited until they were inside'} on={waited} onPress={() => setWaited(!waited)} /></Row> : null}
+                <Button title="Complete trip" onPress={act(() => api('POST', `/v1/trips/${trip.id}/complete`, { waitedUntilInside: waited }))} />
+              </>
+            ) : null}
+            <SosButton tripId={trip.id} compact />
+          </Card>
+        ) : null}
+        {trip ? <TripChat tripId={trip.id} live /> : null}
+        <Row><Button style={{ flex: 1 }} kind="ghost" title="Setup" onPress={() => router.push('/driver-setup')} /><Button style={{ flex: 1 }} kind="ghost" title="Network" onPress={() => router.push('/network')} /></Row>
+
+        {earn ? (
+          <Card>
+            <T v="ey">Earnings</T>
+            <Row style={{ justifyContent: 'space-between' }}><T v="sm">Owed to you</T><T v="h2">{R(earn.owedCents)}</T></Row>
+            <T v="sm">{`Today: ${earn.today.trips} ${earn.today.trips === 1 ? "trip" : "trips"} · ${R(Number(earn.today.fares))} in fares · ${R(Number(earn.today.extras))} tips and waiting fees`}</T>
+            <T v="xs">You keep 82% of every fare plus 100% of tips and waiting fees. Card fees are paid by FUO.</T>
+          </Card>
+        ) : null}
+        {err ? <Alert tone="sos" title={err} /> : null}
+      </Screen>
+      <NavBar />
+    </View>
+  );
+}
