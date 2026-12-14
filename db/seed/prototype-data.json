@@ -189,6 +189,114 @@
    "featured": true,
    "lat": -26.179018,
    "lng": 28.138436
+  },
+  {
+   "key": "cpt_airport",
+   "name": "Cape Town International Airport",
+   "area": "Matroosfontein",
+   "keywords": "cape town international airport cpt flight terminal",
+   "featured": false,
+   "lat": -33.9715,
+   "lng": 18.6021
+  },
+  {
+   "key": "va_waterfront",
+   "name": "V&A Waterfront",
+   "area": "Cape Town",
+   "keywords": "v&a va victoria alfred waterfront cape town mall",
+   "featured": false,
+   "lat": -33.9036,
+   "lng": 18.4207
+  },
+  {
+   "key": "ct_cbd",
+   "name": "Greenmarket Square",
+   "area": "Cape Town CBD",
+   "keywords": "greenmarket square cape town city centre cbd town",
+   "featured": false,
+   "lat": -33.9225,
+   "lng": 18.4198
+  },
+  {
+   "key": "canal_walk",
+   "name": "Canal Walk",
+   "area": "Century City",
+   "keywords": "canal walk century city mall cape town",
+   "featured": false,
+   "lat": -33.8936,
+   "lng": 18.5113
+  },
+  {
+   "key": "table_mtn",
+   "name": "Table Mountain Cableway",
+   "area": "Gardens",
+   "keywords": "table mountain aerial cableway lower station cape town",
+   "featured": false,
+   "lat": -33.9481,
+   "lng": 18.4031
+  },
+  {
+   "key": "camps_bay",
+   "name": "Camps Bay Beach",
+   "area": "Camps Bay",
+   "keywords": "camps bay beach cape town",
+   "featured": false,
+   "lat": -33.9511,
+   "lng": 18.3776
+  },
+  {
+   "key": "stellenbosch",
+   "name": "Stellenbosch town centre",
+   "area": "Stellenbosch",
+   "keywords": "stellenbosch town centre university",
+   "featured": false,
+   "lat": -33.9346,
+   "lng": 18.861
+  },
+  {
+   "key": "dur_airport",
+   "name": "King Shaka International Airport",
+   "area": "La Mercy",
+   "keywords": "king shaka international airport durban dur flight terminal",
+   "featured": false,
+   "lat": -29.6144,
+   "lng": 31.1197
+  },
+  {
+   "key": "gateway",
+   "name": "Gateway Theatre of Shopping",
+   "area": "Umhlanga",
+   "keywords": "gateway theatre of shopping umhlanga mall durban",
+   "featured": false,
+   "lat": -29.728,
+   "lng": 31.066
+  },
+  {
+   "key": "ushaka",
+   "name": "uShaka Marine World",
+   "area": "Durban beachfront",
+   "keywords": "ushaka marine world durban beachfront point",
+   "featured": false,
+   "lat": -29.8676,
+   "lng": 31.0453
+  },
+  {
+   "key": "menlyn",
+   "name": "Menlyn Maine",
+   "area": "Pretoria",
+   "keywords": "menlyn park maine mall pretoria tshwane",
+   "featured": false,
+   "lat": -25.7826,
+   "lng": 28.2759
+  },
+  {
+   "key": "union_bldgs",
+   "name": "Union Buildings",
+   "area": "Pretoria",
+   "keywords": "union buildings arcadia pretoria tshwane",
+   "featured": false,
+   "lat": -25.7402,
+   "lng": 28.212
   }
  ],
  "rideClasses": [

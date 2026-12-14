@@ -19,8 +19,14 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
     () => many(ctx.db, 'SELECT key, name, grp, seats, bags, max_kg, base_cents, per_km_cents, description, example FROM ride_classes WHERE active ORDER BY sort'));
   route(app, ctx, { method: 'GET', url: '/v1/places', auth: 'public', tags, summary: 'Search known places',
     query: z.object({ q: z.string().max(80).default('') }) },
-  ({ query }) => many(ctx.db, `SELECT key, name, area, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng FROM places
-      WHERE $1 = '' AND featured OR ($1 <> '' AND (name ILIKE '%' || $1 || '%' OR keywords ILIKE '%' || $1 || '%')) ORDER BY featured DESC, name LIMIT 10`, [query.q.trim()]));
+  // Every word typed must appear somewhere in the name, area or keywords, in any order ("cape town airport").
+  ({ query }) => {
+    const words = query.q.toLowerCase().split(/[^\p{L}\p{N}&]+/u).filter((w) => w.length > 0).slice(0, 8);
+    return many(ctx.db, `SELECT key, name, area, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng FROM places
+      WHERE (cardinality($1::text[]) = 0 AND featured) OR (cardinality($1::text[]) > 0 AND NOT EXISTS (
+        SELECT 1 FROM unnest($1::text[]) w WHERE (name || ' ' || coalesce(area, '') || ' ' || coalesce(keywords, '')) NOT ILIKE '%' || w || '%'))
+      ORDER BY featured DESC, name LIMIT 10`, [words]);
+  });
 
   route(app, ctx, { method: 'POST', url: '/v1/quotes', tags, summary: 'Price for one class. Locked for 10 minutes; shows the 18% / 82% split',
     body: z.object({ rideClass: z.string(), stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options, hire: Hire.nullish() }) },

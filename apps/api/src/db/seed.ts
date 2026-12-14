@@ -39,6 +39,11 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
     }
     const airport = d.places.find((p: any) => p.key === 'airport');
     await c.query(`INSERT INTO zones (key, name, kind, area) VALUES ('ort', 'OR Tambo International Airport', 'airport', $1::geography) ON CONFLICT (key) DO NOTHING`, [circleWkt(airport, 2500)]);
+    // Other main airports: trips to or from them get the airport fixed fare too.
+    for (const [key, place, name] of [['cpt', 'cpt_airport', 'Cape Town International Airport'], ['dur', 'dur_airport', 'King Shaka International Airport']]) {
+      const ap = d.places.find((p: any) => p.key === place);
+      if (ap) await c.query(`INSERT INTO zones (key, name, kind, area) VALUES ($1, $2, 'airport', $3::geography) ON CONFLICT (key) DO NOTHING`, [key, name, circleWkt(ap, 2500)]);
+    }
     if (!(await one(c, 'SELECT 1 FROM safe_places LIMIT 1')))
       for (const s of d.safePlaces) await c.query('INSERT INTO safe_places (name, kind, location) VALUES ($1,$2,$3::geography)', [s.name, s.kind, pointWkt(s)]);
     for (const u of d.responseUnits)

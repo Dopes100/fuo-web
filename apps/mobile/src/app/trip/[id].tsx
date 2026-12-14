@@ -1,5 +1,5 @@
 /** Live trip (prototype trip sheet): status, driver and plate, PIN, live map, SOS, then receipt, tip and rating. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,6 +10,7 @@ import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../../ui';
 import { SosButton, SosNote } from '../../sos';
 import { TripChat } from '../../chat';
 import { R } from '../../money';
+import { MapSheet, MapButton, Snap } from '../../mapsheet';
 
 const HEAD: Record<string, [string, string]> = {
   scheduled: ['Ride scheduled', 'We match your driver 15 minutes before pickup.'],
@@ -33,6 +34,10 @@ export default function TripScreen() {
   const [rated, setRated] = useState(false);
   const [tipped, setTipped] = useState(0);
   const [err, setErr] = useState('');
+  const [snap, setSnap] = useState<Snap>('half');
+  const [follow, setFollow] = useState(true);            // keep the car in view until the rider moves the map
+  const map = useRef<MapView>(null);
+  const moving = useRef(false);
 
   const load = useCallback(() => api<Trip>('GET', `/v1/trips/${id}`).then(setT).catch((e) => setErr(errMsg(e))), [id]);
   useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
@@ -41,27 +46,32 @@ export default function TripScreen() {
     if (ev.type === 'trip_status' || ev.type === 'payment') load();
     if (ev.type === 'driver_location') { setCar({ lat: ev.lat, lng: ev.lng }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
   }), [id, load]);
+  useEffect(() => {
+    const at = car ?? t?.pickup;
+    if (!follow || !at) return;
+    moving.current = true;
+    map.current?.animateToRegion({ latitude: at.lat, longitude: at.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 500);
+    setTimeout(() => { moving.current = false; }, 700);
+  }, [car, t?.pickup?.lat, follow]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (t?.status === 'completed' && !receipt) api('GET', `/v1/me/receipts/${id}`).then(setReceipt).catch(() => {}); }, [t?.status, id, receipt]);
 
   if (!t) return <Screen><T v="h2">Loading trip…</T>{err ? <Alert tone="sos" title={err} /> : null}</Screen>;
   const [h, sub] = HEAD[t.status];
   const live = ['accepted', 'arrived', 'in_progress'].includes(t.status);
   const searching = ['requested', 'offered'].includes(t.status);
-  const center = car ?? t.pickup;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {t.status !== 'completed' ? (
-        <MapView style={{ height: 240 }} region={{ latitude: center.lat, longitude: center.lng, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
-          <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" pinColor={c.ink} />
-          {t.dropoff.lat != null ? <Marker coordinate={{ latitude: t.dropoff.lat!, longitude: t.dropoff.lng! }} title={t.dropoff.address} pinColor={c.acc} /> : null}
-          {car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} pinColor={c.ok} /> : null}
-        </MapView>
-      ) : null}
-      <Screen>
-        <T v="ey">{t.ref}</T>
-        <T v="h1">{h}</T>
-        {sub ? <T v="sm">{sub}</T> : null}
+  const header = (
+    <>
+      <T v="ey">{t.ref}</T>
+      <T v="h1">{h}</T>
+      {sub ? <T v="sm">{sub}</T> : null}
+      {t.driver && live ? <T v="sm" numberOfLines={1}>{`${t.driver.name} · ${t.driver.colour} ${t.driver.vehicle} · ${t.driver.plate}`}</T> : null}
+      {/* SOS stays in the always-visible part of the sheet, even when it is lowered to see the map. */}
+      {live || searching ? <SosButton tripId={t.id} compact /> : null}
+    </>
+  );
+  const body = (
+    <>
         {zone && zone.zone !== 'green' && t.status === 'in_progress' ? (
           <Alert tone={zone.zone === 'red' ? 'sos' : 'warn'} title={zone.zone === 'red' ? `High-risk zone: ${zone.label}` : `Approaching ${zone.label}`}>Doors locked, phones out of sight. FUO is watching this trip.</Alert>
         ) : null}
@@ -102,7 +112,7 @@ export default function TripScreen() {
           </Card>
         ) : null}
         {t.driver && (live || t.status === 'completed') ? <TripChat tripId={t.id} live={live} /> : null}
-        {live || searching ? <><SosButton tripId={t.id} /><SosNote /></> : null}
+        {live || searching ? <SosNote /> : null}
         {searching || t.status === 'accepted' || t.status === 'arrived' ? (
           <Button title="Cancel trip" kind="ghost" onPress={() => api('POST', `/v1/trips/${t.id}/cancel`, { reason: 'Rider cancelled' }).then(load).catch((e) => setErr(errMsg(e)))} />
         ) : null}
@@ -139,7 +149,31 @@ export default function TripScreen() {
         {t.status === 'completed' ? <Button title="Left something behind? Get help" kind="ghost" onPress={() => router.push('/help/new?category=lost')} /> : null}
         {['completed', 'cancelled', 'no_driver'].includes(t.status) ? <Button title="Done" onPress={() => router.replace('/ride')} /> : null}
         {err ? <Alert tone="sos" title={err} /> : null}
-      </Screen>
-    </View>
+    </>
+  );
+
+  // After the trip there is nothing to watch on the map: show the receipt, tip and rating as a normal page.
+  if (t.status === 'completed') return <Screen>{header}{body}</Screen>;
+  const start = car ?? t.pickup;
+  return (
+    <MapSheet snap={snap} onSnap={setSnap} peek={live || searching ? 290 : 200} header={header}
+      map={
+        <MapView ref={map} style={{ flex: 1 }} zoomEnabled scrollEnabled rotateEnabled={false} pitchEnabled={false}
+          initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
+          onPanDrag={() => { if (!moving.current) setFollow(false); }}>
+          <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" description={t.pickup.address} pinColor={c.ink} />
+          {t.dropoff.lat != null ? <Marker coordinate={{ latitude: t.dropoff.lat!, longitude: t.dropoff.lng! }} title="Destination" description={t.dropoff.address} pinColor={c.acc} /> : null}
+          {car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined} pinColor={c.ok} /> : null}
+        </MapView>
+      }
+      overlay={!follow ? (
+        <MapButton label={car ? 'Follow the car again' : 'Back to the pickup'} onPress={() => setFollow(true)} style={{ position: 'absolute', right: 16, top: 48 }}>
+          <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.ink }} />
+          </View>
+        </MapButton>
+      ) : null}>
+      {body}
+    </MapSheet>
   );
 }

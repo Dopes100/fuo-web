@@ -15,7 +15,7 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **138 / 138 pass** against PostgreSQL 16 + PostGIS and Redis 7 (4 test files: unit, integration, coverage of every older endpoint, and the new features) |
+| Automated tests (`npm test`) | **139 / 139 pass** against PostgreSQL 16 + PostGIS and Redis 7 (4 test files: unit, integration, coverage of every older endpoint, and the new features) |
 | Every API endpoint has a test | Yes. The 135 endpoints in [API.md](API.md) are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
 | Database | All 10 migrations apply to an empty database. Demo data loads, and loads again safely. |
@@ -75,6 +75,13 @@ Labels used here:
 ## Mobile app (`apps/mobile`)
 
 Built and checked in the browser: sign-in, booking (every class, stops, schedule, for someone else, split, company, flight number, Drive My Car details, typed or voice destination), live trip (chat, call, flight card, SOS, lost item), receipt, tip, rating, driver home (online switch, offers, PIN, chat, Drive My Car photos), driver setup (vehicle, document photos, preferences, bank), driver network, safety and trusted contacts, saved places, split requests, alerts, help desk, ID verification, privacy (language, consents, export, delete account), light and dark mode.
+
+**Booking and trip map (changed after reviewer feedback):**
+- The map now fills the screen. The panel on top can be swiped down to see the whole map (pinch to zoom, drag to move) and swiped up again; tapping the handle does the same.
+- Pickup is no longer fixed to the phone's position. Pickup, destination and stops can each be set by search, by "use my current location", or by moving the map under a pin. This lets a rider check prices anywhere, e.g. Cape Town while in Johannesburg.
+- Search uses FUO's own place list (now including Cape Town, Durban and Pretoria landmarks and airports; words can be typed in any order) and, on phones, the phone's own map search, which finds any street address.
+- The booking button stays visible at the bottom. On the live trip, the SOS button stays visible even when the panel is lowered.
+- Checked in the browser (8 / 8 new checks, 11 / 11 earlier checks, 0 errors). The real map, the pin on the real map and the phone's address search only run on Android and iOS and **have not yet been tried on a real phone** ⚪.
 
 Notes:
 - **Languages:** English is complete. isiZulu, Afrikaans, Sesotho and isiXhosa are **drafts** and must be checked by native speakers 🔴.

@@ -566,3 +566,22 @@ describe('what the staff console needs', () => {
     expect(r.headers['cross-origin-resource-policy']).toBe('cross-origin');
   });
 });
+
+describe('outside Johannesburg', () => {
+  it('Cape Town places can be searched and priced; the Cape Town airport gets the fixed airport fare', async () => {
+    const found = (await t.call('GET', '/v1/places?q=waterfront')).body;
+    expect(found.map((p: any) => p.key)).toContain('va_waterfront');
+    const ap = (await t.call('GET', '/v1/places?q=cape town airport')).body.find((p: any) => p.key === 'cpt_airport');
+    expect(ap).toBeTruthy();
+    const from = { lat: -33.9036, lng: 18.4207, address: 'V&A Waterfront' };
+    const quotes = (await t.call('POST', '/v1/quotes/all', tok.amahle, { stops: [from, { lat: ap.lat, lng: ap.lng, address: ap.name }] })).body;
+    expect(quotes.length).toBeGreaterThan(5);
+    const saver = quotes.find((q: any) => q.rideClass === 'saver');
+    expect(saver.fixed).toBe(true);
+    expect(saver.totalCents % 500).toBe(0);
+    // A pin dropped anywhere (no named place) is priced too.
+    const pin = (await t.call('POST', '/v1/quotes', tok.amahle, { rideClass: 'saver', stops: [{ lat: -33.9249, lng: 18.4241, address: 'Pinned location' }, from] }));
+    expect(pin.status).toBe(200);
+    expect(pin.body.totalCents).toBeGreaterThan(0);
+  });
+});
