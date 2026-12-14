@@ -1,5 +1,7 @@
 /**
  * Dispatcher: one offer at a time, nearest suitable driver first, OFFER_TIMEOUT_S to answer.
+ * The search widens in circles (DISPATCH_RINGS_M, e.g. 1.5 → 3 → 5 → 8 → 12 km): a further driver is only asked
+ * when no suitable driver in a closer circle is free or every one of them has declined or ignored the trip.
  * Declined or expired -> next driver. 'no_driver' after SEARCH_TIMEOUT_S, or once MAX_DISPATCH_ATTEMPTS drivers declined / ignored it.
  * Safe with several API instances: trip rows are locked (FOR UPDATE / SKIP LOCKED) and the
  * database allows only one pending offer per trip and per driver.
@@ -17,8 +19,15 @@ import { randomInt } from 'node:crypto';
 // Falls back to the launch list if the setting is missing, so a missing row can never let undocumented drivers through.
 const REQUIRED_DOCS = `coalesce((SELECT value FROM platform_settings WHERE key = 'required_driver_documents'), '["licence","pdp","vehicle_registration","bank_confirmation"]'::jsonb)`;
 
+/** The search circles, capped at DISPATCH_RADIUS_M. */
+export function rings(ctx: Ctx) {
+  const l = ctx.cfg.DISPATCH_RINGS_M.filter((r) => r <= ctx.cfg.DISPATCH_RADIUS_M);
+  return l.length ? l : [ctx.cfg.DISPATCH_RADIUS_M];
+}
+const maxRadius = (ctx: Ctx) => rings(ctx)[rings(ctx).length - 1];
+
 async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> {
-  const near = await nearby(ctx, { lat: trip.plat, lng: trip.plng }, ctx.cfg.DISPATCH_RADIUS_M);
+  const near = await nearby(ctx, { lat: trip.plat, lng: trip.plng }, maxRadius(ctx), 100);
   if (!near.length) return [];
   const rows = await many(c, `
     SELECT u.id, u.status, u.gender, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
@@ -54,11 +63,19 @@ export async function dispatchTrip(ctx: Ctx, tripId: string) {
     if (!trip || trip.status !== 'requested') return null;
     const declined = (await many(c, `SELECT driver_id FROM trip_offers WHERE trip_id = $1 AND status IN ('declined','expired')`, [tripId])).map((r) => r.driver_id);
     const zone = await zoneAt(c, { lat: trip.plat, lng: trip.plng });
-    const { eligible, skipped } = rankCandidates(await loadCandidates(ctx, c, trip), {
+    const cands = await loadCandidates(ctx, c, trip);
+    const needs = {
       rideClass: trip.ride_class, pax: trip.pax, riderGender: trip.rider_gender, womenOnly: !!trip.options.womenOnly,
       declined, pickupZone: zone.zone, isNight: isNight(ctx.now(), ctx.cfg.TIMEZONE), options: trip.options,
       dmc: trip.ride_class === 'dmc' && trip.dmc ? { gearbox: trip.dmc.gearbox } : null,
-    }, { maxLocationAgeS: ctx.cfg.LOCATION_STALE_S, radiusM: ctx.cfg.DISPATCH_RADIUS_M });
+    };
+    // Smallest circle with at least one suitable, free driver who has not already said no.
+    let eligible: Candidate[] = [], skipped: { driverId: string; reasons: string[] }[] = [], ringM = maxRadius(ctx);
+    for (const r of rings(ctx)) {
+      ({ eligible, skipped } = rankCandidates(cands, needs, { maxLocationAgeS: ctx.cfg.LOCATION_STALE_S, radiusM: r }));
+      ringM = r;
+      if (eligible.length) break;
+    }
 
     if (!eligible.length) {
       // Keep searching until SEARCH_TIMEOUT_S has passed or MAX_DISPATCH_ATTEMPTS drivers declined / ignored the trip.
@@ -83,7 +100,7 @@ export async function dispatchTrip(ctx: Ctx, tripId: string) {
         await c.query('RELEASE SAVEPOINT offer');
         assertTransition('requested', 'offered', 'system');
         await c.query(`UPDATE trips SET status = 'offered' WHERE id = $1`, [tripId]);
-        await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'offered',$2)`, [tripId, { driverId: d.driverId, distanceM: d.distanceM }]);
+        await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'offered',$2)`, [tripId, { driverId: d.driverId, distanceM: d.distanceM, searchRadiusM: ringM }]);
         return { kind: 'offer' as const, trip, offer };
       } catch (e: any) {
         await c.query('ROLLBACK TO SAVEPOINT offer');

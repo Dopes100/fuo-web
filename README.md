@@ -43,4 +43,4 @@ Full instructions, including running without Docker, tests and the mobile app: *
 | Tips and waiting fees | `apps/api/src/lib/money.ts` | 100% to driver |
 | Card fees | ledger account `gateway_fees` | paid by FUO |
 | Prices per class | table `ride_classes` and `price_rules` | from the prototype |
-| Driver matching timings | `.env`: `OFFER_TIMEOUT_S`, `SEARCH_TIMEOUT_S`, `DISPATCH_RADIUS_M` | 15 s, 180 s, 8 km |
+| Driver matching: nearest first, widening circles | `.env`: `DISPATCH_RINGS_M`, `OFFER_TIMEOUT_S`, `SEARCH_TIMEOUT_S`, `DISPATCH_RADIUS_M` | 1.5 → 3 → 5 → 8 → 12 km; 15 s per driver; 180 s in total |

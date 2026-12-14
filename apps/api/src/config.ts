@@ -37,7 +37,11 @@ const Env = z.object({
   OFFER_TIMEOUT_S: z.coerce.number().default(15),
   MAX_DISPATCH_ATTEMPTS: z.coerce.number().default(6),   // drivers who declined/ignored before we give up
   SEARCH_TIMEOUT_S: z.coerce.number().default(180),      // keep looking for a driver this long
-  DISPATCH_RADIUS_M: z.coerce.number().default(8000),
+  DISPATCH_RADIUS_M: z.coerce.number().default(12000),   // furthest a driver may be from the pickup
+  // Search circles, nearest first: offer to drivers within 1.5 km; only when none there is free (or all declined), look within 3 km, etc.
+  DISPATCH_RINGS_M: z.string().default('1500,3000,5000,8000,12000')
+    .transform((v) => v.split(',').map((x) => Number(x.trim())).filter((x) => x > 0).sort((a, b) => a - b))
+    .refine((l) => l.length > 0, 'DISPATCH_RINGS_M needs at least one distance in metres'),
   LOCATION_STALE_S: z.coerce.number().default(60),
   TIMEZONE: z.string().default('Africa/Johannesburg'),
 

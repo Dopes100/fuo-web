@@ -29,6 +29,12 @@ function label(a?: Location.LocationGeocodedAddress | null) {
   const parts = [a.name && a.name !== a.streetNumber && a.name !== street ? a.name : null, street || null, a.district ?? a.subregion ?? a.city];
   return [...new Set(parts.filter(Boolean) as string[])].slice(0, 3).join(', ');
 }
+/** Straight-line distance in km (to list search results nearest first). */
+function km(a: { lat: number; lng: number }, b: { latitude: number; longitude: number }) {
+  const r = Math.PI / 180, dLat = (b.latitude - a.lat) * r, dLng = (b.longitude - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.latitude * r) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
 async function addressOf(lat: number, lng: number, fallback = 'Pinned location') {
   try { return label((await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }))[0]) || fallback; }
   catch { return fallback; }   // e.g. the browser preview, which has no address lookup
@@ -62,6 +68,7 @@ export default function Ride() {
   const [flight, setFlight] = useState('');
   const [dmc, setDmc] = useState({ car: '', registration: '', gearbox: 'automatic' as 'automatic' | 'manual' });
   const [q, setQ] = useState('');
+  const nearRef = useRef<{ lat: number; lng: number } | null>(null);   // search results nearest to this point first
   const [results, setResults] = useState<Found[]>([]);
   const [searching, setSearching] = useState(false);
   const [quotes, setQuotes] = useState<Quote[]>([]);
@@ -89,11 +96,13 @@ export default function Ride() {
       const p = await Location.getCurrentPositionAsync({});
       const s = { lat: p.coords.latitude, lng: p.coords.longitude, address: await addressOf(p.coords.latitude, p.coords.longitude, 'Your current location') };
       setGps('ok');
+      if (!nearRef.current) nearRef.current = { lat: s.lat, lng: s.lng };
       if (andSet) setPickup(s);
       return s;
     } catch { setGps('off'); return null; }
   }, []);
   useEffect(() => { locateMe(); }, [locateMe]);
+  useEffect(() => { nearRef.current = (editing === 'pickup' ? null : pickup) ?? nearRef.current ?? pickup; }, [pickup, editing]);
 
   // Search: FUO's own places first (with landmarks and airports), then the phone's map search for any address.
   useEffect(() => {
@@ -106,11 +115,14 @@ export default function Ride() {
       let phone: Found[] = [];
       if (text.length >= 3 && fuo.length < 4) {
         try {
-          const hits = (await Location.geocodeAsync(/south africa/i.test(text) ? text : `${text}, South Africa`)).slice(0, 4);
+          // The whole world map: no country is added to the search. Places closest to the rider come first.
+          const ref = nearRef.current;
+          const hits = (await Location.geocodeAsync(text))
+            .sort((a, b) => (ref ? km(ref, a) - km(ref, b) : 0)).slice(0, 5);
           phone = await Promise.all(hits.map(async (h, i) => {
             const a = (await Location.reverseGeocodeAsync({ latitude: h.latitude, longitude: h.longitude }).catch(() => []))[0];
             const name = label(a) || text;
-            return { key: `map-${i}-${h.latitude.toFixed(5)}`, name, area: [a?.city, a?.region].filter(Boolean).join(', '), lat: h.latitude, lng: h.longitude, address: name, source: 'map' as const };
+            return { key: `map-${i}-${h.latitude.toFixed(5)}`, name, area: [a?.city, a?.region, a?.country].filter(Boolean).join(', '), lat: h.latitude, lng: h.longitude, address: name, source: 'map' as const };
           }));
         } catch { /* no address search on this device (e.g. browser preview) */ }
       }
@@ -260,7 +272,7 @@ export default function Ride() {
         <T v="h2">{editing === 'pickup' ? 'Where should we pick you up?' : editing === 'dest' ? tr('ride.whereTo') : 'Add a stop'}</T>
         <Chip label="Close" onPress={() => { setEditing(null); setSnap('half'); }} />
       </Row>
-      <Input placeholder="Search a place, street or suburb" value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
+      <Input placeholder="Search any place, street or city" value={q} onChangeText={setQ} autoFocus returnKeyType="search" />
       <Row style={{ flexWrap: 'wrap' }}>
         {editing === 'pickup' ? <Chip label="◎  Use my current location" onPress={async () => { const s = await locateMe(false); if (s) { setPickup(s); setEditing(null); setSnap('half'); } else setErr('Location is off. Turn it on in Settings, or search or choose on the map.'); }} /> : null}
         <Chip label="📍  Choose on the map" onPress={() => startPicking(editing)} />
@@ -276,7 +288,7 @@ export default function Ride() {
         </Pressable>
       ))}
       {!searching && q.trim().length >= 3 && !results.length ? (
-        <Alert tone="info" title="No match yet">Try a landmark, mall, street or suburb, or tap “Choose on the map” and move the pin.</Alert>
+        <Alert tone="info" title="No match yet">Try a landmark, street, suburb or city (add the country if it is far away), or tap “Choose on the map” and move the pin.</Alert>
       ) : null}
     </>
   ) : null;
@@ -319,7 +331,7 @@ export default function Ride() {
           {editing ? searchPanel : picking ? null : (
             <>
               {gps === 'off' && !pickup ? (
-                <Alert tone="info" title="Set your pickup">Location is off, so we can't see where you are. Search for your pickup or choose it on the map. You can also check prices for anywhere in South Africa this way.</Alert>
+                <Alert tone="info" title="Set your pickup">Location is off, so we can't see where you are. Search for your pickup or choose it on the map. You can also check prices for anywhere on the map this way.</Alert>
               ) : null}
               {!dest ? (
                 <Card>

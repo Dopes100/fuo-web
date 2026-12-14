@@ -15,7 +15,7 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **139 / 139 pass** against PostgreSQL 16 + PostGIS and Redis 7 (4 test files: unit, integration, coverage of every older endpoint, and the new features) |
+| Automated tests (`npm test`) | **140 / 140 pass** against PostgreSQL 16 + PostGIS and Redis 7 (4 test files: unit, integration, coverage of every older endpoint, and the new features) |
 | Every API endpoint has a test | Yes. The 135 endpoints in [API.md](API.md) are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
 | Database | All 10 migrations apply to an empty database. Demo data loads, and loads again safely. |
@@ -41,6 +41,7 @@ Labels used here:
 | 18% / 82% split; admin can change it (audited, new trips only) | ✅ | |
 | Booking: now, scheduled, for someone else, company account | ✅ | |
 | Driver matching, offers, women-only rides | ✅ | |
+| Nearest drivers first, widening circles | ✅ | Offers go one driver at a time, nearest first. The search widens 1.5 → 3 → 5 → 8 → 12 km only when no closer suitable driver is free or all said no. 15 s per driver. Tested with drivers at 1, 4 and 10 km. Circles set in `.env` (`DISPATCH_RINGS_M`). |
 | **Drive My Car**: support partner, insurance and manual-gearbox checks in matching; admin sets partner and insurance | ✅ | The insurance reference is only stored; checking it with an insurer is 🔴 |
 | PIN, silent duress, destination hidden before PIN | ✅ | |
 | Live GPS, WebSocket events | ✅ | |
@@ -79,7 +80,8 @@ Built and checked in the browser: sign-in, booking (every class, stops, schedule
 **Booking and trip map (changed after reviewer feedback):**
 - The map now fills the screen. The panel on top can be swiped down to see the whole map (pinch to zoom, drag to move) and swiped up again; tapping the handle does the same.
 - Pickup is no longer fixed to the phone's position. Pickup, destination and stops can each be set by search, by "use my current location", or by moving the map under a pin. This lets a rider check prices anywhere, e.g. Cape Town while in Johannesburg.
-- Search uses FUO's own place list (now including Cape Town, Durban and Pretoria landmarks and airports; words can be typed in any order) and, on phones, the phone's own map search, which finds any street address.
+- Search covers the whole world map: on phones it uses the phone's own map search (Apple Maps on iPhone, Google on Android) with no country added, results nearest to the rider first. FUO's own place list (landmarks and airports, words in any order) is shown alongside.
+- Prices work for any pickup and destination, but they are in rand at South African rates. Each new country needs its own currency and price list ⚪.
 - The booking button stays visible at the bottom. On the live trip, the SOS button stays visible even when the panel is lowered.
 - Checked in the browser (8 / 8 new checks, 11 / 11 earlier checks, 0 errors). The real map, the pin on the real map and the phone's address search only run on Android and iOS and **have not yet been tried on a real phone** ⚪.
 

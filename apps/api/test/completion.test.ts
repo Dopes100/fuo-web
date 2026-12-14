@@ -585,3 +585,31 @@ describe('outside Johannesburg', () => {
     expect(pin.body.totalCents).toBeGreaterThan(0);
   });
 });
+
+describe('nearest drivers first, then wider circles', () => {
+  it('asks the nearest free driver first; on "no" it widens the search, reaching drivers beyond the old 8 km limit', async () => {
+    for (const k of ['thabo', 'sipho', 'themba', 'andile']) await t.call('POST', '/v1/driver/offline', tok[k]);
+    const ayesha = (await t.otpLogin('+27845550155')).accessToken;
+    const pick = place('sandton');
+    const north = (km: number) => ({ lat: pick.lat + km / 111.2, lng: pick.lng });
+    // Far driver logs in first, near driver last: the order they came online must not matter.
+    await t.call('POST', '/v1/driver/online', tok.sipho, north(10));    // 10 km: outside the old fixed 8 km radius
+    await t.call('POST', '/v1/driver/online', tok.thabo, north(4));     // 4 km: the 5 km circle
+    await t.call('POST', '/v1/driver/online', ayesha, north(1));        // 1 km: the first, 1.5 km circle
+
+    const q = await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'saver', stops: [pick, place('rosebank')] });
+    const trip = (await t.call('POST', '/v1/trips', tok.kagiso, { quoteId: q.body.quoteId })).body;
+    const asked: string[] = [];
+    for (const [name, token] of [['ayesha', ayesha], ['thabo', tok.thabo], ['sipho', tok.sipho]] as const) {
+      const offer = (await t.call('GET', '/v1/driver/offer', token)).body;
+      expect(offer?.trip_id, `${name} should be asked now`).toBe(trip.id);
+      asked.push(name);
+      if (name !== 'sipho') expect((await t.call('POST', `/v1/offers/${offer.id}/decline`, token)).body.status).toBe('declined');
+      else expect((await t.call('POST', `/v1/offers/${offer.id}/accept`, token)).body.status).toBe('accepted');
+    }
+    expect(asked).toEqual(['ayesha', 'thabo', 'sipho']);
+    const ev = (await t.db.query(`SELECT data FROM trip_events WHERE trip_id = $1 AND type = 'offered' ORDER BY id`, [trip.id])).rows.map((r) => r.data.searchRadiusM);
+    expect(ev).toEqual([1500, 5000, 12000]);
+    await t.call('POST', `/v1/trips/${trip.id}/cancel`, tok.kagiso, { reason: 'test' });
+  });
+});
