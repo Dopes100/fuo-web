@@ -33,7 +33,8 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/v1/me` | My account, roles and rider preferences |
-| `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences |
+| `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences. Also `chatLang` (the language chat is translated into for me: any code from `/v1/languages`, e.g. `sn` Shona, `zh` Chinese; `null` = same as the app language) and `access` (`{ blind, guideDog, hearing }`: what my driver is told before pickup) |
+| `GET` | `/v1/languages` | The 40 chat languages, and `translation: true/false` (whether a translation service is connected) |
 | `GET` | `/v1/me/contacts` | Trusted contacts (get an SMS when I press SOS) |
 | `POST` | `/v1/me/contacts` | Add a trusted contact |
 | `DELETE` | `/v1/me/contacts/{id}` | Remove a trusted contact |
@@ -94,11 +95,13 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)* |
 | `POST` | `/v1/trips/{id}/rating` | Rate the other person |
 | `POST` | `/v1/trips/{id}/tip` | Tip the driver (100% goes to the driver) |
-| `POST` | `/v1/trips/{id}/messages` | Trip chat (masked). Open during the trip, for 24 hours after it, and while a lost-item case is open (`chatOpen` on the trip says which). Otherwise `400 chat_closed`. Translated for the reader when AI is on. |
+| `POST` | `/v1/trips/{id}/messages` | Trip chat (masked). Open during the trip, for 24 hours after it, and while a lost-item case is open (`chatOpen` on the trip says which). Otherwise `400 chat_closed`. Translated into the reader's chat language (`chatLang`, else the app language) when AI is on; the reply has `body` (what the reader sees), `original` and `lang` (the language it was written in). |
 | `GET` | `/v1/trips/{id}/messages` | Chat history for this trip |
 | `GET` | `/v1/trips/{id}/quick-replies` | One-tap replies for the rider or driver |
 | `POST` | `/v1/trips/{id}/call` | Call the other person through a FUO number (numbers stay hidden) |
 | `POST` | `/v1/trips/{id}/photos` | Drive My Car: photo of the car before pickup or after drop-off *(driver)* |
+
+**Rider access needs on trips and offers.** `GET /v1/trips/{id}`, `GET /v1/driver/offer` and the realtime `offer` event carry `riderNeeds`: `null`, or `{ blind?, guideDog?, hearing?, tips: [...] }` with what the driver should do (come to the door and say their name; guide dogs always accepted; message instead of calling). Trips also carry `languages: { rider, driver }`, the language each side reads chat in.
 
 ## Driver
 
@@ -237,7 +240,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/v1/places/search` | Search places by name (typo-tolerant) |
-| `POST` | `/v1/places/match` | Voice booking: turn what the rider said into places and a ride class |
+| `POST` | `/v1/places/match` | Voice booking: turn what the rider said into places and a ride class. Works in other languages: built-in phrases for Shona, isiZulu, isiXhosa, Sesotho, Afrikaans, Kiswahili, Portuguese, French, Spanish and Chinese ("Ndoda kwenda kwa Harare" → `Harare`); any language with the AI provider. `parsed.lang` says which language was heard |
 ## FUO Getaway
 
 Holiday travel with a private driver. Shuttle categories only. All money in cents. The booking is confirmed only when it is fully paid and a driver has accepted.

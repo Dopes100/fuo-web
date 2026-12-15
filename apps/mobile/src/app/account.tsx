@@ -36,6 +36,7 @@ export default function Account() {
           ['/places', 'Saved places'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
           ...(me?.roles.includes('driver') ? [['/driver-setup', 'Vehicle, documents and payouts'], ['/network', 'FUO Network']] : []),
           ['/security-company', 'Security company (VIP Escort)'],
+          ['/access', 'Translator and accessibility'],
           ['/privacy', 'Language and privacy'],
         ].map(([href, label]) => (
           <Card key={href} onPress={() => router.push(href as any)}><Row style={{ justifyContent: 'space-between' }}><T v="h3">{label}</T><T v="h3" color={c.mut}>›</T></Row></Card>

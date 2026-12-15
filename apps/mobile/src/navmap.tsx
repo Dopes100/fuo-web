@@ -57,9 +57,9 @@ export function NavMap({ trip }: { trip: Trip }) {
         </View>
       </View>
       <Row>
-        <Button title="Waze" kind="ghost" style={{ flex: 1 }} disabled={!target} onPress={() => open('waze')} />
-        <Button title="Google Maps" kind="ghost" style={{ flex: 1 }} disabled={!target} onPress={() => open('google')} />
-        <Button title={tilt ? '2D' : '3D'} kind="ghost" style={{ flex: 1 }} onPress={() => setTilt(!tilt)} />
+        <Button title="Waze" kind="ghost" style={{ flex: 1, paddingHorizontal: 8 }} disabled={!target} onPress={() => open('waze')} />
+        <Button title="Google Maps" kind="ghost" style={{ flex: 1.7, paddingHorizontal: 8 }} disabled={!target} onPress={() => open('google')} />
+        <Button title={tilt ? '2D' : '3D'} kind="ghost" style={{ flex: 0.8, paddingHorizontal: 8 }} onPress={() => setTilt(!tilt)} />
       </Row>
     </View>
   );

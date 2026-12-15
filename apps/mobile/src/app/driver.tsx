@@ -1,5 +1,6 @@
 /** Driver mode (prototype "Drive" tab): go-online checklist, offers with countdown, pickup → PIN → drop-off, earnings. */
 import { HeadingHome } from '../promo';
+import { RiderNeedsCard } from '../needs';
 import { NavMap } from '../navmap';
 import { DriverCancel } from '../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -104,6 +105,7 @@ export default function Driver() {
             <T v="sm">{`Fare ${R(offer.fare_cents)} · FUO fee ${offer.platform_fee_bps / 100}%${offer.waiting_fee_cents ? ` · +${R(offer.waiting_fee_cents)} waiting fee (all yours)` : ''}`}</T>
             <T v="h3">{offer.pickup_address}</T>
             <T v="sm">{`${km(offer.distance_m)} away · ${offer.pax} ${offer.pax > 1 ? 'people' : 'person'}`}</T>
+            <RiderNeedsCard needs={offer.riderNeeds} />
             <Row>
               <Button title="Decline" kind="ghost" style={{ flex: 1 }} onPress={act(() => api('POST', `/v1/offers/${offer.id}/decline`).then(() => setOffer(null)))} />
               <Button title="Accept" style={{ flex: 2 }} onPress={act(() => api('POST', `/v1/offers/${offer.id}/accept`).then(() => setOffer(null)))} />
@@ -116,6 +118,7 @@ export default function Driver() {
             <T v="ey">{`${trip.ref} · ${trip.rider?.name ?? 'Rider'}`}</T>
             <T v="h3">{trip.status === 'in_progress' ? (trip.dropoff.address ?? '') : trip.pickup.address}</T>
             {trip.status !== 'in_progress' ? <T v="sm">{`Destination area: ${trip.dropoff.area ?? '…'} (full address after the PIN)`}</T> : null}
+            {['accepted', 'arrived', 'in_progress'].includes(trip.status) ? <RiderNeedsCard needs={trip.riderNeeds} languages={trip.languages} /> : null}
             {['accepted', 'arrived', 'in_progress'].includes(trip.status) ? <NavMap trip={trip} /> : null}
             <TripContactCard t={trip} as="driver" />
             <DriverParcelCard t={trip} code={dcode} setCode={setDcode}

@@ -15,6 +15,24 @@ import { R } from '../../money';
 import { MapSheet, MapButton, Snap } from '../../mapsheet';
 import { TripContactCard, ParcelCheckCard } from '../../parcel';
 import { VipTripCard } from '../../vip';
+import { say, useReadAloud } from '../../speech';
+
+/** Plates and PINs read one character at a time: "HX 42 KL GP" -> "H X 4 2 K L G P". */
+const spell = (s: string) => s.replace(/\s+/g, '').split('').join(' ');
+/** What is said aloud for riders who use read-aloud (blind or low vision). */
+function spoken(t: Trip, withPin = false): string {
+  const d = t.driver;
+  const car = d ? `${d.colour} ${d.vehicle}, number plate ${spell(d.plate)}` : '';
+  switch (t.status) {
+    case 'requested': case 'offered': return 'Looking for a driver near you.';
+    case 'accepted': return `${d?.name ?? 'Your driver'} is on the way in a ${car}.${t.riderNeeds?.blind ? ' Your driver knows to come to you and say their name.' : ''}`;
+    case 'arrived': return `${d?.name ?? 'Your driver'} has arrived. ${car}.${withPin && t.pin ? ` Your PIN is ${spell(t.pin)}. Tell it to the driver only after they say your name.` : ''}`;
+    case 'in_progress': return `Your trip has started${t.dropoff.address ? `, going to ${t.dropoff.address}` : ''}.`;
+    case 'completed': return 'You have arrived. Your trip is complete.';
+    case 'cancelled': return 'This trip was cancelled.';
+    default: return '';
+  }
+}
 
 const HEAD: Record<string, [string, string]> = {
   pending_provider: ['Waiting for a security company', 'An approved security company must confirm your FUO VIP booking.'],
@@ -54,6 +72,15 @@ export default function TripScreen() {
   const moving = useRef(false);
 
   const load = useCallback(() => api<Trip>('GET', `/v1/trips/${id}`).then(setT).catch((e) => setErr(errMsg(e))), [id]);
+  const readAloud = useReadAloud();
+  const said = useRef<string | null>(null);
+  // Read-aloud riders hear each change of status once (driver on the way, arrived, started, done).
+  useEffect(() => {
+    if (!t || !readAloud || said.current === t.status) return;
+    said.current = t.status;
+    const line = spoken(t);
+    if (line) say(line);
+  }, [t, readAloud]);
   useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
   useEffect(() => subscribe((ev) => {
     if (ev.tripId !== id) return;
@@ -84,6 +111,7 @@ export default function TripScreen() {
       {t.driver && live ? <T v="sm" numberOfLines={1}>{`${t.driver.name} · ${t.driver.colour} ${t.driver.vehicle} · ${t.driver.plate}`}</T> : null}
       {/* SOS stays in the always-visible part of the sheet, even when it is lowered to see the map. */}
       {live || searching ? <SosButton tripId={t.id} compact /> : null}
+      {readAloud ? <Button title="Hear trip status" kind="ghost" onPress={() => say(spoken(t, true))} /> : null}
     </>
   );
   const body = (

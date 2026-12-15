@@ -71,7 +71,8 @@ export default function Book() {
   const [stops, setStops] = useState<Stop[]>([]);
   const [gps, setGps] = useState<'asking' | 'ok' | 'off'>('asking');
   const [snap, setSnap] = useState<Snap>('full');
-  const [editing, setEditing] = useState<Field | null>('pickup');      // step 1 opens straight away
+  // Step 1 opens straight away. Voice skips to "where to": the pickup is where the phone is (changeable afterwards).
+  const [editing, setEditing] = useState<Field | null>(params.voice ? 'dest' : 'pickup');
   const [picking, setPickingState] = useState<Field | null>(null);
   const pickingRef = useRef<Field | null>(null);
   const setPicking = (f: Field | null) => { pickingRef.current = f; setPickingState(f); };
@@ -105,6 +106,7 @@ export default function Book() {
   const [noWomen, setNoWomen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [heard, setHeard] = useState('');
   const [bookErr, setBookErr] = useState<{ code: string; msg: string } | null>(null);   // shown right above the button
   useEffect(() => { setBookErr(null); }, [sel, when, opt]);
 
@@ -218,11 +220,15 @@ export default function Book() {
   };
 
   const understand = async () => {
-    setErr('');
+    setErr(''); setHeard('');
     try {
       const r = await api('POST', '/v1/places/match', { text: say, near: (pickup ?? here) ? { lat: (pickup ?? here)!.lat, lng: (pickup ?? here)!.lng } : null });
       const top = (l: any[]) => (l?.[0] ? { lat: l[0].lat, lng: l[0].lng, address: l[0].name } : null);
-      if (!r.destination?.length) { setErr('We did not catch the destination. Try the place name, e.g. "Sandton City", or search above.'); return; }
+      if (!r.destination?.length) {
+        // Understood the place but it is not in our list: search for what was heard ("Ndoda kwenda kwa Harare" -> "Harare").
+        if (r.parsed?.destination) { setQ(r.parsed.destination); setSay(''); setHeard(`We heard "${r.parsed.destination}". Choose it from the list below.`); return; }
+        setErr('We did not catch the destination. Try the place name, e.g. "Sandton City", or search above.'); return;
+      }
       if (r.pickup?.length) setPickup(top(r.pickup)); else if (!pickup && here) setPickup(here);
       setStops(r.stops.map(top).filter(Boolean).slice(0, 3));
       if (r.parsed?.rideClass) setSel(r.parsed.rideClass);
@@ -322,7 +328,7 @@ export default function Book() {
       <Input placeholder={editing === 'pickup' ? 'Search pickup' : 'Search any place, street or city'} value={q} onChangeText={setQ} autoFocus={!params.voice} returnKeyType="search" />
       {editing === 'dest' && params.voice ? (
         <Card>
-          <T v="xs">Say or type the whole trip. Tap the microphone on your keyboard to speak.</T>
+          <T v="xs">Say or type the whole trip, in any language. Tap the microphone on your keyboard to speak.</T>
           <Input placeholder='e.g. "Sandton City, stop at Rosebank first"' value={say} onChangeText={setSay} onSubmitEditing={understand} returnKeyType="go" autoFocus />
           {say.trim().length > 2 ? <Button title="Find it" kind="acc" onPress={understand} /> : null}
         </Card>
@@ -340,6 +346,7 @@ export default function Book() {
         </Row>
       ) : null}
       {gps === 'off' && editing === 'pickup' ? <Alert tone="info" title="Location is off">Search for your pickup or choose it on the map.</Alert> : null}
+      {heard ? <Alert tone="info" title={heard} /> : null}
       {searching && !results.length ? <T v="sm">Searching…</T> : null}
       <View>
         {results.map((p) => row(p.key, /airport/i.test(p.name) ? '✈' : p.source === 'map' ? '⌖' : '★', p.name, p.area || null, () => chooseResult(p)))}

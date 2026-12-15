@@ -2,11 +2,13 @@
  * Language features for chat and voice booking.
  *  none      - built-in rules: understands simple spoken requests ("take me to the airport at 6pm, stop at
  *              Rosebank first") and leaves chat messages untranslated. Tested.
- *  anthropic - Claude (Anthropic API) translates chat messages between South African languages and English
- *              and reads free-form spoken requests. Needs ANTHROPIC_API_KEY. Falls back to the rules on
+ *  anthropic - Claude (Anthropic API) translates chat messages into the reader's language (any language in
+ *              LANGUAGES, e.g. Shona, Chinese, Portuguese) and reads free-form spoken requests in any language. Needs ANTHROPIC_API_KEY. Falls back to the rules on
  *              any error, so a provider problem never blocks a booking or a message. Not yet run live.
  *
- * Speech-to-text itself happens on the phone (the operating system's dictation), so no audio is sent here.
+ * Speech-to-text and reading aloud happen on the phone (the operating system's dictation and voices), so no
+ * audio is sent here. Phones do not offer dictation for every language (Shona, for example, is often missing);
+ * a cloud speech service for those is not built yet.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
@@ -21,17 +23,73 @@ export interface ParsedRequest {
   rideClass: string | null;       // e.g. "premium" when the rider names a class
   passengers: number | null;
   source: string;
+  lang?: string;                  // language it was said in, when not English
 }
 export interface Translation { text: string; lang: string | null; translated: boolean; provider: string }
 
 export interface AiProvider {
   name: string;
   parseRequest(text: string, classes: { key: string; name: string }[]): Promise<ParsedRequest>;
-  /** Translate a chat message into the reader's language (`to` is a language code: en, zu, af, st, xh). */
+  /** Translate a chat message into the reader's language (`to` is a code from LANGUAGES, e.g. zu, sn, zh). */
   translate(text: string, to: string): Promise<Translation>;
 }
 
+/** Languages a person can choose for chat. Translation needs the AI provider; the app's own text is in en, zu, af, st, xh. */
+export const LANGUAGES: Record<string, string> = {
+  en: 'English', zu: 'isiZulu', xh: 'isiXhosa', af: 'Afrikaans', st: 'Sesotho', tn: 'Setswana', nso: 'Sepedi', ts: 'Xitsonga',
+  ve: 'Tshivenda', ss: 'siSwati', nr: 'isiNdebele (South)', sn: 'Shona', nd: 'isiNdebele (Zimbabwe)', ny: 'Chichewa', sw: 'Kiswahili',
+  pt: 'Portuguese', fr: 'French', zh: 'Chinese (Mandarin)', ar: 'Arabic', hi: 'Hindi', ur: 'Urdu', bn: 'Bengali', so: 'Somali',
+  am: 'Amharic', yo: 'Yoruba', ig: 'Igbo', ha: 'Hausa', ln: 'Lingala', rw: 'Kinyarwanda', es: 'Spanish', de: 'German', it: 'Italian',
+  nl: 'Dutch', ru: 'Russian', tr: 'Turkish', ja: 'Japanese', ko: 'Korean', vi: 'Vietnamese', th: 'Thai', id: 'Indonesian',
+};
+export const langName = (code: string | null | undefined) => (code ? LANGUAGES[code] ?? LANGUAGES[code.split('-')[0]] ?? code : 'English');
+
 // ---------- Built-in rules ----------
+/**
+ * "Where are you going" in other languages, turned into "to X" so the rules below can read it.
+ * Only the opening phrase is translated: the place name is kept as said ("Ndoda kwenda kwa Harare" -> "to Harare").
+ */
+const GOING: { lang: string; re: RegExp }[] = [
+  { lang: 'sn', re: /\b(?:ndoda|ndinoda|tinoda)\s+(?:ku)?(?:enda|kwenda|kuenda)\s+/i },
+  { lang: 'sn', re: /\b(?:ndiendesei|ndisvitsei|tiendesei)\s+/i },
+  { lang: 'zu', re: /\b(?:ngifuna|sifuna)\s+ukuya\s+/i },
+  { lang: 'zu', re: /\b(?:ngiyise|ngiyisa|sise)\s+/i },
+  { lang: 'xh', re: /\b(?:ndifuna|sifuna)\s+ukuya\s+/i },
+  { lang: 'st', re: /\b(?:ke batla|re batla)\s+(?:ho|go)\s+ya\s+/i },
+  { lang: 'af', re: /\b(?:neem|vat|bring)\s+my\s+na\s+/i },
+  { lang: 'af', re: /\bek\s+wil\s+(?:gaan\s+)?na\s+/i },
+  { lang: 'sw', re: /\b(?:nataka|tunataka)\s+kwenda\s+/i },
+  { lang: 'pt', re: /\b(?:quero|queria)\s+ir\s+(?:para|pra|ao|à|a)\s+(?:o\s+|a\s+)?/i },
+  { lang: 'pt', re: /\b(?:leve-me|leva-me|me leve)\s+(?:para|ao|à|a)\s+(?:o\s+|a\s+)?/i },
+  { lang: 'fr', re: /\b(?:je veux|je voudrais)\s+aller\s+(?:à|a|au|aux|chez)\s+(?:la\s+|l')?/i },
+  { lang: 'fr', re: /\b(?:emmenez-moi|emmène-moi|amenez-moi)\s+(?:à|a|au|aux|chez)\s+(?:la\s+|l')?/i },
+  { lang: 'es', re: /\b(?:quiero ir|llévame|lléveme|llevame)\s+(?:a|al|hasta)\s+(?:la\s+)?/i },
+  { lang: 'zh', re: /(?:我(?:想|要)?去|带我去|請?送我去|请?送我到|去)\s*/ },
+];
+/** Words in front of a place name that mean "to/at": Shona kwa/ku/kuna, Zulu/Xhosa e-/ku-, Sotho ho/kwa, Swahili kwa/hadi. */
+function dropLocative(s: string): string {
+  return s.replace(/^(?:kwa|ku|kuna|kuma|ho|ko|hadi|mpaka)\s+/i, '')
+    .replace(/^(?:e|ku|kwa)-?(?=[A-Z])/, '')      // eSandton, kuHarare, e-Rosebank (capital letter after: "Eastgate" stays)
+    .replace(/^e-/i, '');
+}
+/** Common destinations said in other languages. Claude handles everything else; this keeps the rules useful without it. */
+const WORDS: [RegExp, string][] = [
+  [/\b(?:die\s+)?lughawe\b|\baeroporto\b|\baéroport\b|\baeropuerto\b|\bnhandare(?:\s+yendege)?\b|\bisikhumulo(?:\s+sezindiza)?\b|\bboemafofane\b|\buwanja wa ndege\b|机场|機場/gi, 'airport'],
+  [/\b(?:die\s+)?hospitaal\b|\bchipatara\b|\besibhedlela\b|\bsibhedlela\b|\bsepetlele\b|\bhospitali\b|\bhôpital\b|\bhospital\b|医院/gi, 'hospital'],
+  [/\b(?:die\s+)?stasie\b|\bchiteshi\b|\besiteshini\b|\bgare\b|\bestação\b|火车站|车站/gi, 'station'],
+];
+export function normaliseSpoken(text: string): { text: string; lang: string | null } {
+  for (const g of GOING) {
+    const m = text.match(g.re);
+    if (m) {
+      let rest = dropLocative(text.slice(m.index! + m[0].length).replace(/[。，！？]/g, ' ').trim());
+      for (const [re, w] of WORDS) rest = rest.replace(re, w);
+      return { text: `${text.slice(0, m.index).trim()} to ${rest}`.trim(), lang: g.lang };
+    }
+  }
+  return { text, lang: null };
+}
+
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 
 export function parseTime(s: string): { day: 'today' | 'tomorrow'; time: string } | null {
@@ -55,7 +113,8 @@ export function parseTime(s: string): { day: 'today' | 'tomorrow'; time: string 
 }
 
 export function parseRequestRules(text: string, classes: { key: string; name: string }[]): ParsedRequest {
-  let t = ` ${text.trim().replace(/[.!?]+$/, '')} `;
+  const said = normaliseSpoken(text);
+  let t = ` ${said.text.trim().replace(/[.!?]+$/, '')} `;
   const l = t.toLowerCase();
   const when = parseTime(l);
   const rideClass = classes.find((c) => l.includes(c.name.toLowerCase()) || new RegExp(`\\b${c.key}\\b`).test(l))?.key ?? null;
@@ -83,7 +142,7 @@ export function parseRequestRules(text: string, classes: { key: string; name: st
   return {
     destination, pickup: clean(from?.[1]), stops: stops.map((s) => clean(s)!).filter(Boolean),
     when: when ? { kind: 'at', ...when } : { kind: 'now' }, rideClass,
-    passengers: pax ? (NUM[pax[1]] ?? Number(pax[1])) : null, source: 'rules',
+    passengers: pax ? (NUM[pax[1]] ?? Number(pax[1])) : null, source: 'rules', ...(said.lang ? { lang: said.lang } : {}),
   };
 }
 
@@ -94,7 +153,6 @@ export class RulesAi implements AiProvider {
 }
 
 // ---------- Claude ----------
-const LANGS: Record<string, string> = { en: 'English', zu: 'isiZulu', af: 'Afrikaans', st: 'Sesotho', xh: 'isiXhosa' };
 
 const ParsedSchema = z.object({
   destination: z.string().nullable(),
@@ -105,9 +163,10 @@ const ParsedSchema = z.object({
   time: z.string().nullable().describe('24-hour HH:MM when whenKind is "at"'),
   rideClass: z.string().nullable(),
   passengers: z.number().int().nullable(),
+  language: z.string().describe('ISO 639 code of the language the rider spoke, e.g. en, sn, zu, zh'),
 });
 const TranslationSchema = z.object({
-  language: z.string().describe('ISO 639-1 code of the original message, e.g. zu, af, st, xh, en'),
+  language: z.string().describe('ISO 639 code of the original message, e.g. zu, sn, zh, af, en'),
   translation: z.string().describe('The message in the target language; unchanged if it already is'),
 });
 
@@ -137,13 +196,16 @@ export class ClaudeAi implements AiProvider {
       const r = await this.ask(ParsedSchema,
         `You turn what a rider of FUO, a Johannesburg ride service, said into a booking request. ` +
         `Ride classes (use the key): ${classes.map((c) => `${c.key} = ${c.name}`).join(', ')}. ` +
-        `Use null when something was not said. Keep place names as the rider said them. Times are South African time.`,
+        `The rider may speak any language (for example Shona, isiZulu, Chinese or Portuguese): understand it, but write place names ` +
+        `the way they appear on a map (drop words like "kwa", "ku", "e-" in front of a name; "kwa Harare" is "Harare"). ` +
+        `Use null when something was not said. Times are South African time.`,
         text);
       if (!r) return this.rules.parseRequest(text, classes);
       return {
         destination: r.destination, pickup: r.pickup, stops: r.stops,
         when: r.whenKind === 'at' && r.time && /^\d{2}:\d{2}$/.test(r.time) ? { kind: 'at', day: r.day ?? 'today', time: r.time } : { kind: 'now' },
         rideClass: classes.some((c) => c.key === r.rideClass) ? r.rideClass : null, passengers: r.passengers, source: 'anthropic',
+        ...(r.language && !/^en/i.test(r.language) ? { lang: r.language.toLowerCase() } : {}),
       };
     } catch {
       return this.rules.parseRequest(text, classes);
@@ -153,12 +215,13 @@ export class ClaudeAi implements AiProvider {
   async translate(text: string, to: string): Promise<Translation> {
     try {
       const r = await this.ask(TranslationSchema,
-        `You translate short messages between a rider and a driver during a FUO ride in South Africa into ${LANGS[to] ?? 'English'}. ` +
+        `You translate short messages between a rider and a driver during a FUO ride in South Africa into ${langName(to)}. ` +
+        `The message may be in any language. ` +
         `Keep it short and natural. Keep names, addresses, plate numbers and numbers exactly as written.`,
         text);
       if (!r) return { text, lang: null, translated: false, provider: this.name };
-      const lang = r.language.toLowerCase().slice(0, 2);
-      return lang === to ? { text, lang, translated: false, provider: this.name } : { text: r.translation, lang, translated: true, provider: this.name };
+      const lang = r.language.toLowerCase();
+      return lang.split('-')[0] === to.split('-')[0] ? { text, lang, translated: false, provider: this.name } : { text: r.translation, lang, translated: true, provider: this.name };
     } catch {
       return { text, lang: null, translated: false, provider: 'none' };
     }

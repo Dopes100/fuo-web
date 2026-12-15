@@ -2,6 +2,8 @@
  * Trips: quote -> request -> (dispatch) -> accept -> arrive -> PIN -> in progress -> complete -> charge.
  */
 import { newTrackToken, trackUrl, type ParcelContact } from './share.js';
+import { riderNeedsView } from './access.js';
+import { langName } from '../../providers/ai.js';
 import { newDeliveryCode, startWatch, parcelView, MAX_CODE_TRIES } from './parcelguard.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { ch } from '../../context.js';
@@ -199,7 +201,7 @@ function actorFor(user: AuthUser, trip: any): Actor {
 export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
   const t = await one(ctx.db, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, ST_Y(t.dropoff::geometry) AS dlat, ST_X(t.dropoff::geometry) AS dlng,
       du.full_name AS driver_name, du.rating AS driver_rating, du.phone AS driver_phone, v.make_model, v.colour, v.plate,
-      ru.full_name AS rider_name, p.pin, p.verified_at AS pin_verified_at, dp.support_partner
+      ru.full_name AS rider_name, ru.access_needs AS rider_needs, coalesce(ru.chat_lang, ru.locale) AS rider_lang, coalesce(du.chat_lang, du.locale) AS driver_lang, p.pin, p.verified_at AS pin_verified_at, dp.support_partner
     FROM trips t LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_id LEFT JOIN users du ON du.id = t.driver_id LEFT JOIN vehicles v ON v.id = t.vehicle_id
     JOIN users ru ON ru.id = t.rider_id LEFT JOIN pins p ON p.trip_id = t.id WHERE t.id = $1`, [id]);
   if (!t) throw notFound('Trip');
@@ -226,6 +228,10 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     driver: t.driver_id ? { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate } : null,
     // Confidential VIP bookings: the driver and provider never see the client's name.
     rider: who !== 'rider' ? { name: t.options?.vip?.confidential && !['admin', 'security'].includes(who) ? 'Confidential client' : (t.rider_name || '').split(' ')[0] } : undefined,
+    // What the driver should know (blind, guide dog, deaf). Riders see their own so they know what was shared.
+    riderNeeds: riderNeedsView(t.rider_needs),
+    // The language each side reads chat in. Shown so both know messages are translated.
+    languages: { rider: langName(t.rider_lang), driver: t.driver_id ? langName(t.driver_lang) : null },
     vip: t.options?.vip ? { ...t.options.vip, ...(t.escort?.vip ?? {}), company: t.escort?.vip?.companyId ? await one(ctx.db, 'SELECT name, psira_no AS "psiraNo" FROM security_companies WHERE id = $1', [t.escort.vip.companyId]) : null } : null,
     // Only the rider sees the PIN.
     pin: who === 'rider' && ['accepted', 'arrived'].includes(t.status) ? t.pin : undefined,
@@ -436,8 +442,8 @@ export async function sendMessage(ctx: Ctx, user: AuthUser, id: string, body: st
   if (![t.rider_id, t.driver_id].includes(user.id)) throw forbidden();
   if (!(await chatOpen(ctx, id, t.status))) throw badRequest('chat_closed', 'Chat is open during the trip and for 24 hours after it (longer while a lost item is being returned). After that, use Help.');
   const other = user.id === t.rider_id ? t.driver_id : t.rider_id;
-  const reader = await one(ctx.db, 'SELECT locale FROM users WHERE id = $1', [other]);
-  const tr = await ctx.ai.translate(body, reader?.locale ?? 'en');
+  const reader = await one(ctx.db, 'SELECT coalesce(chat_lang, locale) AS lang FROM users WHERE id = $1', [other]);
+  const tr = await ctx.ai.translate(body, reader?.lang ?? 'en');
   const m = await one(ctx.db, `INSERT INTO trip_messages (trip_id, sender_id, body, original_body, lang, via_voice, translated_by)
     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, sent_at`,
     [id, user.id, tr.translated ? tr.text : body, tr.translated ? body : null, tr.lang, !!opts.viaVoice, tr.translated ? tr.provider : null]);

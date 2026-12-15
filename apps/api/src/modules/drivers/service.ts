@@ -1,4 +1,5 @@
 import { requireUpload } from '../uploads/service.js';
+import { riderNeedsView } from '../trips/access.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
 import { badRequest, conflict, forbidden } from '../../lib/errors.js';
@@ -109,6 +110,11 @@ export async function earnings(ctx: Ctx, user: AuthUser) {
 }
 
 export async function currentOffer(ctx: Ctx, user: AuthUser) {
-  return one(ctx.db, `SELECT o.id, o.trip_id, o.expires_at, o.distance_m, o.eta_s, t.ride_class, t.pax, t.fare_cents, t.waiting_fee_cents, t.platform_fee_bps, t.options, t.pickup_address
-    FROM trip_offers o JOIN trips t ON t.id = o.trip_id WHERE o.driver_id = $1 AND o.status = 'pending' AND o.expires_at > now()`, [user.id]);
+  const o = await one(ctx.db, `SELECT o.id, o.trip_id, o.expires_at, o.distance_m, o.eta_s, t.ride_class, t.pax, t.fare_cents, t.waiting_fee_cents, t.platform_fee_bps, t.options, t.pickup_address,
+      ru.access_needs AS rider_needs
+    FROM trip_offers o JOIN trips t ON t.id = o.trip_id JOIN users ru ON ru.id = t.rider_id WHERE o.driver_id = $1 AND o.status = 'pending' AND o.expires_at > now()`, [user.id]);
+  if (!o) return o;
+  // Blind, guide dog, deaf: the driver knows before accepting.
+  const { rider_needs, ...rest } = o;
+  return { ...rest, riderNeeds: riderNeedsView(rider_needs) };
 }

@@ -4,7 +4,8 @@ import { connect, disconnect } from './realtime';
 import { registerForPush } from './push';
 import { cacheContacts } from './sos';
 
-export interface Me { id: string; phone: string; full_name: string; gender: string; locale: string; id_verified: boolean; gender_verified: boolean; roles: string[]; wait_until_inside: boolean; women_only_pref: boolean }
+export interface Me { id: string; phone: string; full_name: string; gender: string; locale: string; id_verified: boolean; gender_verified: boolean; roles: string[]; wait_until_inside: boolean; women_only_pref: boolean;
+  chat_lang?: string | null; access_needs?: { blind?: boolean; guideDog?: boolean; hearing?: boolean } }
 interface Session {
   ready: boolean; me: Me | null; mode: 'rider' | 'driver';
   setMode: (m: 'rider' | 'driver') => void;

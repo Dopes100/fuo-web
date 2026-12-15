@@ -7,6 +7,7 @@
  * database allows only one pending offer per trip and per driver.
  */
 import type { Ctx } from '../../context.js';
+import { riderNeedsView } from '../trips/access.js';
 import { ch } from '../../context.js';
 import { one, many, tx, Tx } from '../../db/pool.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
@@ -62,7 +63,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
 /** Try to offer a 'requested' trip to the best driver. Returns the offer, or null. */
 export async function dispatchTrip(ctx: Ctx, tripId: string) {
   const res = await tx(ctx.db, async (c) => {
-    const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, u.gender AS rider_gender
+    const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, u.gender AS rider_gender, u.access_needs AS rider_needs
       FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.id = $1 FOR UPDATE OF t SKIP LOCKED`, [tripId]);
     if (!trip || trip.status !== 'requested') return null;
     const declined = (await many(c, `SELECT driver_id FROM trip_offers WHERE trip_id = $1 AND status IN ('declined','expired')`, [tripId])).map((r) => r.driver_id);
@@ -120,6 +121,7 @@ export async function dispatchTrip(ctx: Ctx, tripId: string) {
       type: 'offer', offerId: res.offer.id, tripId, expiresAt: res.offer.expires_at, distanceM: res.offer.distance_m, etaS: res.offer.eta_s,
       pickup: { lat: t.plat, lng: t.plng, address: t.pickup_address }, rideClass: t.ride_class, pax: t.pax,
       fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, platformFeeBps: t.platform_fee_bps, options: t.options,
+      riderNeeds: riderNeedsView(t.rider_needs),
       ...(t.dmc ? { dmc: { car: t.dmc.car, registration: t.dmc.registration, gearbox: t.dmc.gearbox } } : {}),
     });
     await ctx.publish(ch.user(t.rider_id), { type: 'trip_status', tripId, status: 'offered' });

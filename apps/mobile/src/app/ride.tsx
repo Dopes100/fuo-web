@@ -60,6 +60,13 @@ export default function Home() {
             </View>
           ) : null}
           <View style={{ backgroundColor: c.bg, borderRadius: 24, padding: 12, gap: 10, marginBottom: space(3) }}>
+            {me?.access_needs?.blind ? (
+              // Blind or low vision: one large button first, so a screen reader finds it straight away.
+              <Pressable onPress={() => router.push('/book?voice=1')} accessibilityRole="button" accessibilityLabel="Say where you are going, in any language"
+                style={({ pressed }) => ({ height: 64, borderRadius: radius.xl, backgroundColor: c.acc, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+                <Text style={{ color: c.onAcc, fontFamily: font.medium, fontSize: 17 }}>Say where you're going</Text>
+              </Pressable>
+            ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable onPress={() => router.push('/book')} accessibilityRole="button" accessibilityLabel="Let's go: choose where you are going"
                 style={({ pressed }) => ({ flex: 1, height: 50, borderRadius: radius.xl, backgroundColor: c.pan, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}>
