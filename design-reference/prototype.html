@@ -489,14 +489,14 @@ tr:last-child td{border-bottom:0}
 @keyframes fpulse{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--acc) 25%,transparent)}}
 .bkl{max-height:46vh;overflow:auto;margin:0 -2px;padding:0 2px}.bkav{font-size:calc(11.5px*var(--fs));font-weight:550}
 .wqo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}.wqo{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 2px}.wqo button{display:flex;align-items:center;gap:4px;min-width:0;height:42px;padding:0 5px 0 4px;border-radius:12px;border:1px solid transparent;background:var(--pan2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.wqo button[aria-pressed=true]{border-color:var(--acc)}.wqi{width:24px;height:24px;object-fit:contain;flex:none}.wqo b{font-size:calc(11px*var(--fs));font-weight:500;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.rtop{position:absolute;left:12px;right:12px;top:52px;z-index:4;display:flex;align-items:center;gap:8px;padding:6px;border-radius:20px;background:#fff;color:#1d1b16;box-shadow:0 1px 0 #fff inset,0 10px 24px -8px #0007,0 2px 6px #0003}
-.rtb{flex:none;width:36px;height:36px;border-radius:12px;border:0;background:#f1f0ec;color:#1d1b16;display:grid;place-items:center;cursor:pointer}.rtb svg{width:18px;height:18px}
-.rtl{flex:1;min-width:0;display:flex;flex-direction:column}
-.rtr{display:flex;align-items:center;gap:9px;min-width:0;padding:3px 4px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.rtr+.rtr,.rts+.rtr{border-top:1px solid #0001}
-.rtr span{min-width:0;display:flex;flex-direction:column;line-height:1.2}.rtr small{font-size:calc(10.5px*var(--fs));color:#7a7465}.rtr b{font-size:calc(13px*var(--fs));font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rtd{flex:none;width:9px;height:9px;border-radius:50%;border:2.5px solid #8a8266}.rtd.sq{border-radius:2px;background:#1d1b16;border-color:#1d1b16}
-.rtd.live{background:#2f7cf6;border-color:#fff;box-shadow:0 0 0 2px #2f7cf6;animation:livep 2s infinite}@keyframes livep{70%{box-shadow:0 0 0 7px #2f7cf600}}
-.rts{font-size:calc(10.5px*var(--fs));color:#7a7465;padding:0 4px 0 22px}
+.rtop{position:absolute;left:12px;right:12px;top:50px;z-index:4;display:flex;align-items:center;gap:8px;pointer-events:none}.rtop>*{pointer-events:auto}
+.rtb{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#1d1b16;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 16px -6px #0008,0 1px 3px #0003}.rtb svg{width:18px;height:18px}
+.rtl{min-width:0;max-width:calc(100% - 48px);display:flex;flex-direction:column;align-items:center;padding:6px 16px 7px;border-radius:22px;background:#fff;color:#1d1b16;box-shadow:0 6px 16px -6px #0008,0 1px 3px #0003}
+.rtr{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.rtf span{font-size:calc(11px*var(--fs));color:#5d584b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtt b{font-size:calc(13.5px*var(--fs));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rtt em{font-style:normal;font-size:calc(10px*var(--fs));color:#7a7465;flex:none}
+.rtd{flex:none;width:7px;height:7px;border-radius:50%;background:#8a8266}
+.rtd.live{background:#2f7cf6;box-shadow:0 0 0 2px #2f7cf633;animation:livep 2s infinite}@keyframes livep{70%{box-shadow:0 0 0 6px #2f7cf600}}
 .hmx{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;background:#1b1712;color:#fff}
 .hmbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
 .hmshade{position:absolute;inset:0;background:linear-gradient(#0008 0,#0000 26%,#0000 42%,#000a 100%)}
@@ -1341,12 +1341,12 @@ function pRide(){
   <div class="hmcard">${B||ST.length?where:`<div class="hmtr"><button class="hmto" data-a="wgo"><span class="ic">${ic('search')}</span><b>${T("Let's go")}</b></button><button class="mic" data-a="mic" data-v="wto" aria-label="Say where you're going">${ic('mic')}</button></div>`}
   <div class="hmpr"><button class="hmt" data-a="gwsoon"><img src="car/gw_giraffe.webp?v=2" alt="" class="hmtb"><span class="hmtk">Coming soon</span><span class="hmtt"><b>Holiday &amp; Getaway</b><span>Your driver for the holidays</span></span></button><button class="hmt hmts" data-a="spxo"><span class="hmti"><img class="cimg" src="car/fuo/svc_duo.webp?v=1" alt="" decoding="async"></span><span class="hmtt"><b>Special services</b><span>Chauffeur, escort and more</span></span></button></div></div></div>`;
   const n=optN(),sum=optSum(),pr=priceOf(r,ui.cls,paxOf(ui.cls)),sp=splitN();
-  const chips=[`<button class="ochip" data-a="sh" data-v="when" aria-pressed="${!!ui.when}">${ic('clock')}${ui.when?esc(whenTxt(ui.when)):T('Now')}${ic('down')}</button>`,
+  const chips=[(B&&ST.length<3?`<button class="ochip" data-a="addstop">${ic('plus')}${T('Add a stop')}</button>`:'')+`<button class="ochip" data-a="sh" data-v="when" aria-pressed="${!!ui.when}">${ic('clock')}${ui.when?esc(whenTxt(ui.when)):T('Now')}${ic('down')}</button>`,
    HIRE.includes(ui.cls)?`<button class="ochip" data-a="sh" data-v="hire" aria-pressed="${hireOn(ui.cls)}">${ic('cal')}${hireOn(ui.cls)?`${ui.hire.days} day${ui.hire.days>1?'s':''}`:'Multi-day'}${ic('down')}</button>`:'',
    air?`<button class="ochip" data-a="sh" data-v="fl" aria-pressed="${!!ui.flight}">${ic('plane')}${ui.flight?(ui.flight.kind==='arr'?esc(ui.flight.no):esc(ui.flight.dep)):'Flight'}</button>`:'',
    `<button class="ochip" data-a="sh" data-v="opts" aria-pressed="${n>0}">${ic('sliders')}${T('Options')}${n?` · ${n}`:''}${ic('down')}</button>`].join('');
   const pp=payPlan(sp?pr/(sp+1):pr);
-  const live=ui.from===LIVEID;const topCard=`<div class="rtop"><button class="rtb" data-a="clrto" aria-label="Back to home">${ic('back')}</button><div class="rtl"><button class="rtr" data-a="wto" data-v="from"><i class="rtd${live?' live':''}"></i><span><small>${live?'Current location':'Pickup'}</small><b>${esc(A.n)}</b></span></button>${ST.length?`<span class="rts">${ST.length} stop${ST.length>1?'s':''}</span>`:''}<button class="rtr" data-a="wto" data-v="to"><i class="rtd sq"></i><span><small>Going to</small><b>${esc(B.n)}</b></span></button></div>${ST.length<3?`<button class="rtb" data-a="addstop" aria-label="Add a stop">${ic('plus')}</button>`:''}</div>`;
+  const live=ui.from===LIVEID;const topCard=`<div class="rtop"><button class="rtb" data-a="clrto" aria-label="Back to home">${ic('back')}</button><div class="rtl"><button class="rtr rtf" data-a="wto" data-v="from"><i class="rtd${live?' live':''}"></i><span>${live?'Current location · ':''}${esc(A.n)}</span></button><button class="rtr rtt" data-a="wto" data-v="to">${ST.length?`<em>+${ST.length} stop${ST.length>1?'s':''}</em>`:''}<b>${esc(B.n)}</b></button></div></div>`;
   return `${map0}${topCard}<div class="sheet"><div class="grab"></div>
   ${ui.more?[...new Set(CLS.map(c=>c.g))].map(g=>`<div class="grp">${g==='Rides'?'All rides':g}</div>`+CLS.filter(c=>c.g===g).map(optB).join('')).join(''):`<div style="margin-top:4px">${top.map(k=>optB(CK[k])).join('')}</div>`}
   <button class="morer" data-a="more">${ui.more?'Show fewer':`More rides and deliveries (${CLS.length-top.length})`}${ic(ui.more?'up':'down')}</button>
