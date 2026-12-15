@@ -11,7 +11,7 @@ import { TripChat } from '../chat';
 import { pickAndUpload } from '../upload';
 import { router } from 'expo-router';
 import { NavBar } from '../nav';
-import { TripContactCard } from '../parcel';
+import { TripContactCard, DriverParcelCard } from '../parcel';
 import { R, km } from '../money';
 
 const driverShare = (fare: number, bps: number) => Math.floor((fare * (10000 - bps) + 5000) / 10000);
@@ -26,6 +26,7 @@ export default function Driver() {
   const [left, setLeft] = useState(0);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [pin, setPin] = useState('');
+  const [dcode, setDcode] = useState('');   // parcel drop-off code from the receiver
   const [waited, setWaited] = useState(true);
   const [earn, setEarn] = useState<any>(null);
   const [err, setErr] = useState('');
@@ -45,7 +46,7 @@ export default function Driver() {
     } catch (e) { setErr(errMsg(e)); }
   }, [loadTrip]);
   useEffect(() => { load(); const i = setInterval(() => api('GET', '/v1/driver/offer').then(setOffer).catch(() => {}), 4000); return () => clearInterval(i); }, [load]);
-  useEffect(() => subscribe((ev) => { if (ev.type === 'offer') api('GET', '/v1/driver/offer').then(setOffer); if (ev.type === 'trip_status' || ev.type === 'tip') load(); }), [load]);
+  useEffect(() => subscribe((ev) => { if (ev.type === 'offer') api('GET', '/v1/driver/offer').then(setOffer); if (['trip_status', 'tip', 'still_ok', 'parcel_checked'].includes(ev.type)) load(); }), [load]);
   useEffect(() => {
     if (!offer) return;
     const tick = () => setLeft(Math.max(0, Math.round((new Date(offer.expires_at).getTime() - Date.now()) / 1000)));
@@ -113,6 +114,9 @@ export default function Driver() {
             <T v="h3">{trip.status === 'in_progress' ? (trip.dropoff.address ?? '') : trip.pickup.address}</T>
             {trip.status !== 'in_progress' ? <T v="sm">{`Destination area: ${trip.dropoff.area ?? '…'} (full address after the PIN)`}</T> : null}
             <TripContactCard t={trip} as="driver" />
+            <DriverParcelCard t={trip} code={dcode} setCode={setDcode}
+              takePhoto={(stage) => act(async () => { const k = await pickAndUpload('parcel_photo', 'camera'); if (k) await api('POST', `/v1/trips/${trip.id}/photos`, { stage, uploadKey: k }); })()}
+              onStillOk={(note) => act(() => api('POST', `/v1/trips/${trip.id}/still-ok`, { note }))()} />
             {trip.status === 'accepted' ? <Button title="I have arrived" onPress={act(() => api('POST', `/v1/trips/${trip.id}/arrived`))} /> : null}
             {(trip as any).dmc && ['accepted', 'arrived', 'in_progress'].includes(trip.status) ? (
               <Card>
@@ -136,7 +140,8 @@ export default function Driver() {
             {trip.status === 'in_progress' ? (
               <>
                 {trip.waitingFeeCents ? <Row><Chip label={waited ? '✓ I waited until they were inside' : 'I waited until they were inside'} on={waited} onPress={() => setWaited(!waited)} /></Row> : null}
-                <Button title="Complete trip" onPress={act(() => api('POST', `/v1/trips/${trip.id}/complete`, { waitedUntilInside: waited }))} />
+                <Button title={trip.parcel ? 'Parcel delivered' : 'Complete trip'} disabled={!!trip.parcel && dcode.length !== 4}
+                  onPress={act(() => api('POST', `/v1/trips/${trip.id}/complete`, { waitedUntilInside: waited, ...(trip.parcel ? { deliveryCode: dcode } : {}) }).then(() => setDcode('')))} />
               </>
             ) : null}
             <SosButton tripId={trip.id} compact />

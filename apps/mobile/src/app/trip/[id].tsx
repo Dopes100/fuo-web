@@ -11,7 +11,7 @@ import { SosButton, SosNote } from '../../sos';
 import { TripChat } from '../../chat';
 import { R } from '../../money';
 import { MapSheet, MapButton, Snap } from '../../mapsheet';
-import { TripContactCard } from '../../parcel';
+import { TripContactCard, ParcelCheckCard } from '../../parcel';
 
 const HEAD: Record<string, [string, string]> = {
   scheduled: ['Ride scheduled', 'We match your driver 15 minutes before pickup.'],
@@ -44,7 +44,7 @@ export default function TripScreen() {
   useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
   useEffect(() => subscribe((ev) => {
     if (ev.tripId !== id) return;
-    if (ev.type === 'trip_status' || ev.type === 'payment') load();
+    if (['trip_status', 'payment', 'parcel_photo'].includes(ev.type)) load();
     if (ev.type === 'driver_location') { setCar({ lat: ev.lat, lng: ev.lng }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
   }), [id, load]);
   useEffect(() => {
@@ -89,6 +89,7 @@ export default function TripScreen() {
         ) : null}
 
         {t.status !== 'completed' ? <TripContactCard t={t} as="rider" /> : null}
+        <ParcelCheckCard t={t} onChange={load} />
 
         {t.pin ? (
           <Card style={{ alignItems: 'center' }}>

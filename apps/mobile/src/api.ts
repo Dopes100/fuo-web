@@ -86,5 +86,11 @@ export interface Trip {
   bookedFor?: { name: string; phone: string } | null;
   /** Rider only: the public tracking page shared with the receiver/sender or passenger. */
   trackUrl?: string;
+  /** Deliveries: photos, the sender's check, the drop-off code (rider receiving only) and the late-delivery watch. */
+  parcelCheck?: {
+    pickupPhoto: { at: string; url: string } | null; dropoffPhoto: { at: string; url: string | null } | null;
+    handover: { ok: boolean; by: 'rider' | 'sender'; at: string } | null; deliveryCode?: string; codeLocked: boolean;
+    dueAt: string | null; late: boolean; stillOkAsked: boolean; security: 'control_room' | 'recovery' | null;
+  } | null;
 }
 export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string }

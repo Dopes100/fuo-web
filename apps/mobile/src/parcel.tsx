@@ -5,10 +5,10 @@
  * The rider chooses only how: SMS, WhatsApp or both (default both).
  */
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Share as RNShare, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, ScrollView, Share as RNShare, View } from 'react-native';
 import { radius, useTheme } from './theme';
-import { T, Button, Input, Chip, Row, Card } from './ui';
-import type { Trip } from './api';
+import { T, Button, Input, Chip, Row, Card, Alert } from './ui';
+import { api, type Trip } from './api';
 
 export type Share = 'sms' | 'whatsapp';
 export interface ParcelContact { role: 'sending' | 'receiving'; name: string; phone: string; share: Share[] }
@@ -99,5 +99,99 @@ export function TripContactCard({ t, as }: { t: Trip; as: 'rider' | 'driver' }) 
         </Row>
       ) : null}
     </Card>
+  );
+}
+
+const securityText = (s: 'control_room' | 'recovery') => s === 'recovery'
+  ? 'The parcel is over 30 minutes late. FUO security is tracking the driver and a response unit has been sent.'
+  : "The driver didn't answer FUO's check-in. The control room is tracking the car and calling the driver.";
+
+/** Rider's trip screen: the parcel photo to confirm, the drop-off code (when receiving), and late/security status. */
+export function ParcelCheckCard({ t, onChange }: { t: Trip; onChange: () => void }) {
+  const { c } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const pc = t.parcelCheck, role = t.parcel?.role;
+  if (!pc || !role || t.status === 'cancelled') return null;
+  const check = async (ok: boolean) => { setBusy(true); try { await api('POST', `/v1/trips/${t.id}/parcel-check`, { ok }); onChange(); } finally { setBusy(false); } };
+  return (
+    <>
+      {pc.security ? (
+        <View style={{ backgroundColor: c.sos + '1f', borderRadius: radius.md, borderLeftWidth: 3, borderLeftColor: c.sos, padding: 12, gap: 4 }}>
+          <T v="h3">FUO security is following your parcel</T>
+          <T v="xs">{securityText(pc.security)}</T>
+        </View>
+      ) : pc.late ? (
+        <Card><T v="h3">Running late</T><T v="xs">FUO has asked the driver to check in. If they don't answer, our security team steps in.</T></Card>
+      ) : null}
+      {pc.deliveryCode && t.status !== 'completed' ? (
+        <Card style={{ alignItems: 'center' }}>
+          <T v="ey">Your drop-off code</T>
+          <T v="h1" style={{ fontSize: 40, letterSpacing: 10 }}>{pc.deliveryCode}</T>
+          <T v="xs" style={{ textAlign: 'center' }}>Check the parcel first, then give this code to the driver. The delivery can't finish without it.</T>
+        </Card>
+      ) : null}
+      {pc.pickupPhoto ? (
+        <Card>
+          <T v="ey">Parcel photo at pickup</T>
+          <Image source={{ uri: pc.pickupPhoto.url }} accessibilityLabel="Parcel photo" style={{ width: '100%', height: 180, borderRadius: radius.md, backgroundColor: c.pan2 }} resizeMode="cover" />
+          {role === 'sending' && !pc.handover ? (
+            <>
+              <T v="sm">Is this the parcel you handed over?</T>
+              <Row style={{ gap: 8 }}>
+                <Button title="Yes, that's my parcel" style={{ flex: 1 }} busy={busy} onPress={() => check(true)} />
+                <Button title="No" kind="sos" style={{ flex: 0 }} busy={busy} onPress={() => check(false)} />
+              </Row>
+            </>
+          ) : pc.handover ? (
+            <T v="xs">{pc.handover.ok ? `${pc.handover.by === 'rider' ? 'You' : t.parcel!.name.split(' ')[0]} confirmed this is the parcel.` : 'Marked as NOT the parcel. FUO\'s control room is checking with the driver.'}</T>
+          ) : <T v="xs">{`${t.parcel!.name.split(' ')[0]} can check this photo on their tracking link.`}</T>}
+        </Card>
+      ) : ['accepted', 'arrived'].includes(t.status) ? (
+        <T v="xs">The driver photographs the parcel at pickup. You'll see the photo here to confirm it.</T>
+      ) : null}
+    </>
+  );
+}
+
+/** Driver screen: parcel photo at pickup and at the door, "Are you still OK?", and the drop-off code to finish. */
+export function DriverParcelCard({ t, code, setCode, takePhoto, onStillOk }: {
+  t: Trip; code: string; setCode: (s: string) => void; takePhoto: (stage: 'before' | 'after') => void; onStillOk: (note?: string) => void;
+}) {
+  const { c } = useTheme();
+  const pc = t.parcelCheck;
+  if (!pc || !t.parcel) return null;
+  const pickup = ['accepted', 'arrived'].includes(t.status), moving = t.status === 'in_progress';
+  const who = t.parcel.role === 'sending' ? `the receiver (${t.parcel.name.split(' ')[0]})` : 'the rider';
+  return (
+    <>
+      {moving && pc.stillOkAsked ? (
+        <View style={{ backgroundColor: c.sos + '1f', borderRadius: radius.md, borderLeftWidth: 3, borderLeftColor: c.sos, padding: 12, gap: 8 }}>
+          <T v="h3">Are you still OK?</T>
+          <T v="xs">This delivery is late. Answer within 5 minutes or FUO security will call you and track the car.</T>
+          <Button title="I'm OK, still on my way" onPress={() => onStillOk()} />
+          <Row style={{ gap: 6, flexWrap: 'wrap' }}>{['Traffic', "Can't find the address", 'Receiver not answering'].map((n) => <Chip key={n} label={n} onPress={() => onStillOk(n)} />)}</Row>
+        </View>
+      ) : null}
+      {moving && pc.security ? <Alert tone="sos" title="FUO security is following this delivery">{securityText(pc.security)}</Alert> : null}
+      {pickup || moving ? (
+        <Card>
+          <T v="ey">Parcel</T>
+          {pickup ? (
+            <>
+              <T v="xs">Take a clear photo of the parcel before you start. The sender sees it to confirm it's theirs.</T>
+              <Button kind={pc.pickupPhoto ? 'ghost' : 'pri'} title={pc.pickupPhoto ? '✓ Photo taken · retake' : 'Take parcel photo'} onPress={() => takePhoto('before')} />
+            </>
+          ) : (
+            <>
+              {pc.handover && !pc.handover.ok ? <Alert tone="sos" title="The sender says this is not their parcel">FUO's control room will call you. Do not hand it over.</Alert> : null}
+              <T v="xs">{`At the door: photograph the parcel, then ask ${who} for the 4-digit drop-off code. You can't finish without it.`}</T>
+              <Button kind={pc.dropoffPhoto ? 'ghost' : 'pri'} title={pc.dropoffPhoto ? '✓ Drop-off photo taken' : 'Take drop-off photo'} onPress={() => takePhoto('after')} />
+              <Input label="Drop-off code" keyboardType="number-pad" maxLength={4} value={code} onChangeText={setCode} placeholder="••••" />
+              {pc.codeLocked ? <T v="xs" color={c.sos}>Too many wrong codes. Call FUO support.</T> : null}
+            </>
+          )}
+        </Card>
+      ) : null}
+    </>
   );
 }
