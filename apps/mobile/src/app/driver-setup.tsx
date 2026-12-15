@@ -6,6 +6,7 @@ import { api } from '../api';
 import { useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Chip, Input, Alert, errMsg } from '../ui';
 import { pickAndUpload } from '../upload';
+import { DriverEscortCard, checklistWord } from '../escort';
 
 const DOCS: [string, string][] = [['licence', 'Driving licence'], ['pdp', 'Professional driving permit (PrDP)'], ['vehicle_registration', 'Vehicle registration'],
   ['roadworthy', 'Roadworthy certificate'], ['insurance', 'Insurance'], ['bank_confirmation', 'Bank confirmation letter'], ['police_clearance', 'Police clearance']];
@@ -35,19 +36,23 @@ export default function DriverSetup() {
     <Screen>
       <T v="ey">Driver setup</T>
       <T v="h1">Get ready to drive</T>
-      {me?.readiness?.missing?.length ? <Alert tone="warn" title="Before you can go online">{me.readiness.missing.map((m: string) => m.replace(/^document_/, '').replace(/_/g, ' ')).join(' · ')}</Alert>
+      {me?.readiness?.missing?.length ? <Alert tone="warn" title="Before you can go online">{me.readiness.missing.map(checklistWord).join(' · ')}</Alert>
         : me ? <Alert tone="ok" title="Everything is in order" /> : null}
 
       <T v="h3">Vehicle</T>
       {me?.readiness?.vehicle ? <Card><T v="h3">{`${me.readiness.vehicle.colour ?? ''} ${me.readiness.vehicle.make_model ?? ''}`}</T><T v="sm">{me.readiness.vehicle.plate}</T></Card> : null}
       <Card>
-        <Row style={{ flexWrap: 'wrap' }}>{['saver', 'economy', 'premium', 'business', 'exec', 'shuttle', 'electric', 'dmc'].map((k) => <Chip key={k} label={k} on={v.rideClass === k} onPress={() => setV({ ...v, rideClass: k })} />)}</Row>
+        <Row style={{ flexWrap: 'wrap' }}>{['saver', 'economy', 'premium', 'business', 'exec', 'shuttle', 'electric', 'dmc', 'escort'].map((k) => <Chip key={k} label={k} on={v.rideClass === k} onPress={() => setV({ ...v, rideClass: k })} />)}</Row>
+        {v.rideClass === 'escort' ? <T v="xs">VIP Escort: use a vehicle your security company loaded into its fleet (same plate).</T> : null}
         <Input placeholder="Make and model, e.g. Toyota Corolla" value={v.makeModel} onChangeText={(x) => setV({ ...v, makeModel: x })} />
         <Row><View style={{ flex: 1 }}><Input placeholder="Colour" value={v.colour} onChangeText={(x) => setV({ ...v, colour: x })} /></View>
           <View style={{ flex: 1 }}><Input placeholder="Plate" autoCapitalize="characters" value={v.plate} onChangeText={(x) => setV({ ...v, plate: x })} /></View></Row>
         <Input placeholder="Seats" keyboardType="number-pad" value={v.seats} onChangeText={(x) => setV({ ...v, seats: x })} />
         <Button title="Save vehicle" disabled={!v.makeModel || !v.colour || v.plate.length < 4} onPress={() => api('PUT', '/v1/driver/vehicle', { ...v, seats: Number(v.seats) || 4 }).then(ok('Vehicle saved')).catch(fail)} />
       </Card>
+
+      <T v="h3">VIP Escort</T>
+      <DriverEscortCard onChange={load} />
 
       <T v="h3">Documents</T>
       {DOCS.map(([k, l]) => {

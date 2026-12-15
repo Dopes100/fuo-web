@@ -8,7 +8,7 @@ import type { Ctx, AuthUser } from '../../context.js';
 import { one, Q } from '../../db/pool.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 
-export type Purpose = 'driver_document' | 'id_document' | 'selfie' | 'recording' | 'lost_item_photo' | 'ticket_attachment' | 'dmc_photo' | 'parcel_photo';
+export type Purpose = 'driver_document' | 'id_document' | 'selfie' | 'recording' | 'lost_item_photo' | 'ticket_attachment' | 'dmc_photo' | 'parcel_photo' | 'company_document';
 
 const IMG = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
 const MB = 1024 * 1024;
@@ -21,6 +21,7 @@ export const RULES: Record<Purpose, { types: string[]; maxBytes: number }> = {
   ticket_attachment: { types: [...IMG, 'application/pdf'], maxBytes: 10 * MB },
   dmc_photo: { types: IMG, maxBytes: 8 * MB },
   parcel_photo: { types: IMG, maxBytes: 8 * MB },
+  company_document: { types: [...IMG, 'application/pdf'], maxBytes: 10 * MB },   // security company PSIRA licence
 };
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'application/pdf': 'pdf',
   'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/webm': 'webm', 'video/mp4': 'mp4' };

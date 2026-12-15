@@ -92,11 +92,26 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
       { email: 'analyst@fuo.test', name: 'FUO Risk Analyst', phone: '+27100000004', roles: ['analyst'] },
       { email: 'control@fuo.test', name: 'Control Room Operator', phone: '+27100000002', roles: ['security'] },
       { email: 'corporate@fuo.test', name: 'Acme Travel Manager', phone: '+27100000003', roles: ['corporate_admin', 'rider'] },
+      { email: 'escortco@fuo.test', name: 'Demo Shield Security operations', phone: '+27100000005', roles: ['rider'] },
     ];
     for (const s of staff) {
       const u = await one(c, `INSERT INTO users (email, phone, full_name, status) VALUES ($1,$2,$3,'active') ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id`, [s.email, s.phone, s.name]);
       for (const r of s.roles) await c.query('INSERT INTO user_roles (user_id, role) VALUES ($1,$2) ON CONFLICT DO NOTHING', [u.id, r]);
       await c.query(`INSERT INTO credentials (user_id, password_hash) VALUES ($1,$2) ON CONFLICT (user_id) DO NOTHING`, [u.id, pw]);
+    }
+    // FUO VIP Escort demo: one APPROVED security company (demo PSIRA number, not a real registration) with the escort
+    // drivers' vehicles in its fleet, the drivers confirmed by it and their PSIRA officer certificates approved.
+    if (!(await one(c, 'SELECT 1 FROM security_companies LIMIT 1'))) {
+      const owner = await one(c, `SELECT id FROM users WHERE email = 'escortco@fuo.test'`);
+      const sc = await one(c, `INSERT INTO security_companies (owner_id, name, reg_no, psira_no, psira_expires_on, licence_key, phone, email, status, reviewed_at, note)
+        VALUES ($1, 'Demo Shield Security (Pty) Ltd', 'DEMO-2020/000001/07', 'DEMO-PSIRA-0001', current_date + 365, 'demo/escortco/psira.pdf', '+27100000005', 'escortco@fuo.test', 'approved', now(), 'Demo company')
+        RETURNING id`, [owner.id]);
+      for (const dr of d.drivers.filter((x: any) => x.rideClass === 'escort')) {
+        await c.query('INSERT INTO escort_fleet (company_id, plate, make_model, colour, seats) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (plate) DO NOTHING', [sc.id, dr.plate, dr.vehicle, dr.colour, dr.seats]);
+        const u = await one(c, 'SELECT id FROM users WHERE phone = $1', [dr.phone]);
+        await c.query(`UPDATE driver_profiles SET escort_company_id = $2, escort_status = 'approved', psira_officer_no = $3 WHERE user_id = $1`, [u.id, sc.id, `DEMO-SO-${dr.key.toUpperCase()}`]);
+        await c.query(`INSERT INTO driver_documents (driver_id, kind, storage_key, status, expires_on) VALUES ($1, 'psira_officer', $2, 'approved', current_date + 365)`, [u.id, `demo/${dr.key}/psira_officer.pdf`]);
+      }
     }
     if (!(await one(c, 'SELECT 1 FROM organisations LIMIT 1'))) {
       const o = await one(c, `INSERT INTO organisations (name, billing_email, credit_limit_cents) VALUES ('Acme Holdings (demo)', 'accounts@acme.example.com', 5000000) RETURNING id`);
@@ -106,7 +121,7 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
     }
   });
   log(`seeded: ${d.rideClasses.length} ride classes, ${d.places.length} places, ${d.safePlaces.length} safe places, ${d.hotspots.length} hotspots, ${d.responseUnits.length} response units, ${d.riders.length} riders, ${d.drivers.length} drivers, 4 staff`);
-  log(`staff sign-in: admin@fuo.test / analyst@fuo.test / control@fuo.test / corporate@fuo.test  password: ${opts.staffPassword ? '(as given)' : process.env.SEED_STAFF_PASSWORD ? '(SEED_STAFF_PASSWORD)' : staffPassword}`);
+  log(`staff sign-in: admin@fuo.test / analyst@fuo.test / control@fuo.test / corporate@fuo.test / escortco@fuo.test  password: ${opts.staffPassword ? '(as given)' : process.env.SEED_STAFF_PASSWORD ? '(SEED_STAFF_PASSWORD)' : staffPassword}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

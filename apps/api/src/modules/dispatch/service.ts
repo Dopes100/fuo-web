@@ -10,6 +10,7 @@ import type { Ctx } from '../../context.js';
 import { ch } from '../../context.js';
 import { one, many, tx, Tx } from '../../db/pool.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { ESCORT_OK_SQL } from '../escort/service.js';
 import { rankCandidates, isNight, etaSeconds, Candidate } from './eligibility.js';
 import { assertTransition, newPin } from '../trips/stateMachine.js';
 import { nearby } from '../location/service.js';
@@ -33,7 +34,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
   const rows = await many(c, `
     SELECT u.id, u.status, u.gender, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
            dp.offers_child_seat, dp.accepts_pets, dp.wheelchair_accessible, v.ride_class, v.seats,
-           dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref,
+           dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref, ${ESCORT_OK_SQL} AS escort_ok,
            NOT EXISTS (
              SELECT 1 FROM jsonb_array_elements_text(${REQUIRED_DOCS}) k(kind)
              WHERE NOT EXISTS (SELECT 1 FROM driver_documents d WHERE d.driver_id = u.id AND d.kind = k.kind
@@ -52,6 +53,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
       gender: r.gender, womenRidersOnly: r.women_riders_only, avoidRedZonesAtNight: r.avoid_red_zones_at_night,
       wheelchair: r.wheelchair_accessible, childSeat: r.offers_child_seat, pets: r.accepts_pets,
       dmc: { supportPartner: !!r.support_partner, drivesManual: !!r.drives_manual, insured: !!r.dmc_insurance_ref },
+      escortOk: !!r.escort_ok,
     };
   });
 }

@@ -19,6 +19,7 @@ import { tripRoutes } from './modules/trips/routes.js';
 import { driverRoutes } from './modules/drivers/routes.js';
 import { safetyRoutes } from './modules/safety/routes.js';
 import { adminRoutes } from './modules/admin/routes.js';
+import { escortRoutes } from './modules/escort/routes.js';
 import { networkRoutes } from './modules/admin/network.js';
 import { corporateRoutes } from './modules/corporate/routes.js';
 import { ingest } from './modules/location/service.js';
@@ -62,6 +63,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
   driverRoutes(app, ctx);
   safetyRoutes(app, ctx);
   adminRoutes(app, ctx);
+  escortRoutes(app, ctx);
   networkRoutes(app, ctx);
   corporateRoutes(app, ctx);
   uploadRoutes(app, ctx);

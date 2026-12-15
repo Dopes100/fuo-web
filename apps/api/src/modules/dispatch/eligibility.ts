@@ -20,6 +20,8 @@ export interface Candidate {
   wheelchair: boolean; childSeat: boolean; pets: boolean;
   /** Drive My Car: has a support partner (follows in the support vehicle), drives manual cars, insurance on file. */
   dmc?: { supportPartner: boolean; drivesManual: boolean; insured: boolean };
+  /** FUO VIP Escort: approved security company (valid PSIRA licence), confirmed by it, PSIRA officer certificate, company fleet vehicle. */
+  escortOk?: boolean;
 }
 
 export interface TripNeeds {
@@ -51,6 +53,7 @@ export function reasonsToSkip(c: Candidate, t: TripNeeds, l: Limits): string[] {
     if (!c.dmc?.insured) r.push('dmc_no_insurance');
     if (t.dmc.gearbox === 'manual' && !c.dmc?.drivesManual) r.push('dmc_cannot_drive_manual');
   }
+  if (t.rideClass === 'escort' && !c.escortOk) r.push('escort_not_security_cleared');
   if (c.userStatus !== 'active') r.push('account_not_active');
   if (c.approvalStatus !== 'approved') r.push('not_approved');
   if (!c.docsOk) r.push('documents_not_approved');

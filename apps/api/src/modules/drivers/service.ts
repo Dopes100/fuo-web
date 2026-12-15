@@ -6,6 +6,7 @@ import { LatLng } from '../../lib/geo.js';
 import { getSetting } from '../../lib/settings.js';
 import { owed } from '../payments/ledger.js';
 import { setOnline, setOffline } from '../location/service.js';
+import { escortProblems, checkEscortVehicle, ESCORT_CLASS } from '../escort/service.js';
 
 const DEFAULT_REQUIRED = ['licence', 'pdp', 'vehicle_registration', 'bank_confirmation'];
 
@@ -27,6 +28,8 @@ export async function readiness(ctx: Ctx, driverId: string) {
   if (p.approval_status !== 'approved') missing.push('awaiting_fuo_approval');
   if (!vehicle) missing.push('no_vehicle');
   for (const d of docStatus) if (d.status !== 'approved') missing.push(`document_${d.kind}_${d.status}`);
+  // FUO VIP Escort: only security-company drivers (PSIRA) in a company fleet vehicle.
+  if (vehicle?.ride_class === ESCORT_CLASS) missing.push(...(await escortProblems(ctx.db, driverId)));
   return { ready: missing.length === 0, missing, approvalStatus: p.approval_status, documents: docStatus, vehicle };
 }
 
@@ -53,6 +56,7 @@ export async function goOffline(ctx: Ctx, user: AuthUser) {
 }
 
 export async function setVehicle(ctx: Ctx, user: AuthUser, v: { rideClass: string; makeModel: string; colour: string; plate: string; year?: number; seats: number }) {
+  if (v.rideClass === ESCORT_CLASS) await checkEscortVehicle(ctx.db, user.id, v.plate);
   return tx(ctx.db, async (c) => {
     await c.query('UPDATE vehicles SET active = false WHERE driver_id = $1 AND active', [user.id]);
     // A new or changed vehicle needs re-approval of its registration document.

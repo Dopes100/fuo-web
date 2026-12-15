@@ -13,7 +13,7 @@ export function driverRoutes(app: FastifyInstance, ctx: Ctx) {
     body: z.object({ rideClass: z.string(), makeModel: z.string().min(2).max(60), colour: z.string().min(2).max(30), plate: z.string().min(4).max(15), year: z.number().int().min(1995).max(2100).optional(), seats: z.number().int().min(1).max(16) }) },
   ({ user, body }) => d.setVehicle(ctx, user, body));
   route(app, ctx, { method: 'POST', url: '/v1/driver/documents', tags, roles, summary: 'Submit a document (upload the file to storage first, then send its key)',
-    body: z.object({ kind: z.enum(['licence', 'pdp', 'vehicle_registration', 'roadworthy', 'insurance', 'bank_confirmation', 'id_document', 'police_clearance']), storageKey: z.string().min(3).max(300), expiresOn: z.string().date().optional() }) },
+    body: z.object({ kind: z.enum(['licence', 'pdp', 'vehicle_registration', 'roadworthy', 'insurance', 'bank_confirmation', 'id_document', 'police_clearance', 'psira_officer']), storageKey: z.string().min(3).max(300), expiresOn: z.string().date().optional() }) },
   ({ user, body }) => d.addDocument(ctx, user, body));
   route(app, ctx, { method: 'PATCH', url: '/v1/driver/preferences', tags, roles, summary: 'Women riders only, avoid red zones at night, child seat, pets, wheelchair',
     body: z.object({ womenRidersOnly: z.boolean().optional(), avoidRedZonesAtNight: z.boolean().optional(), offersChildSeat: z.boolean().optional(), acceptsPets: z.boolean().optional(), wheelchairAccessible: z.boolean().optional(), drivesManual: z.boolean().optional() }) },
