@@ -128,6 +128,12 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
       await c.query(`INSERT INTO org_members (org_id, user_id, role) SELECT $1, id, 'member' FROM users WHERE phone = '+27825550101'`, [o.id]);
     }
   });
+  // Vehicle library: demo photos (served from db/seed/vehicle-library). Staff add real ones in the console.
+  for (const v of d.vehicleLibrary ?? []) {
+    await db.query(`INSERT INTO vehicle_models (make, model, colour, aliases, ride_class, image_key)
+      SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS (SELECT 1 FROM vehicle_models WHERE active AND lower(make) = lower($1) AND lower(model) = lower($2) AND colour = $3)`,
+      [v.make, v.model, v.colour, v.aliases ?? [], v.rideClass ?? null, `seed:${v.file}`]);
+  }
   log(`seeded: ${d.rideClasses.length} ride classes, ${d.places.length} places, ${d.safePlaces.length} safe places, ${d.hotspots.length} hotspots, ${d.responseUnits.length} response units, ${d.riders.length} riders, ${d.drivers.length} drivers, 4 staff`);
   log(`staff sign-in: admin@fuo.test / analyst@fuo.test / control@fuo.test / corporate@fuo.test / escortco@fuo.test  password: ${opts.staffPassword ? '(as given)' : process.env.SEED_STAFF_PASSWORD ? '(SEED_STAFF_PASSWORD)' : staffPassword}`);
 }

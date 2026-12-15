@@ -6,6 +6,7 @@ import { routeLockView } from './routelock.js';
 import { riderNeedsView } from './access.js';
 import { langName } from '../../providers/ai.js';
 import { newDeliveryCode, startWatch, parcelView, MAX_CODE_TRIES } from './parcelguard.js';
+import { photoFor } from '../vehiclelib/service.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { ch } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
@@ -226,7 +227,9 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     // Drive My Car: who drives your car, and the partner who follows in the support car.
     dmc: t.dmc ? { ...t.dmc, supportPartner: t.support_partner ?? null,
       photos: await many(ctx.db, 'SELECT stage, upload_key, created_at FROM trip_photos WHERE trip_id = $1 ORDER BY created_at', [id]) } : null,
-    driver: t.driver_id ? { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate } : null,
+    // photoUrl: the vehicle library photo for this exact make, model and colour, or null (never a wrong-colour photo).
+    driver: t.driver_id ? { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate,
+      photoUrl: (await photoFor(ctx, t.make_model, t.colour))?.url ?? null } : null,
     // Confidential VIP bookings: the driver and provider never see the client's name.
     rider: who !== 'rider' ? { name: t.options?.vip?.confidential && !['admin', 'security'].includes(who) ? 'Confidential client' : (t.rider_name || '').split(' ')[0] } : undefined,
     // What the driver should know (blind, guide dog, deaf). Riders see their own so they know what was shared.

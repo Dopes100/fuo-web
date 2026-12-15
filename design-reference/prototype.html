@@ -213,6 +213,12 @@ input[type=file]{padding:9px;font-size:calc(12.5px*var(--fs))}
 .opt .meta{display:block;font-size:calc(12.5px*var(--fs));margin-top:1px}.opt .ds{display:block;font-size:calc(12px*var(--fs));color:var(--mut);line-height:1.35;margin-top:2px}.opt .cap{display:inline-flex;align-items:center;gap:2px;font-size:calc(12px*var(--fs));font-weight:480;margin-left:6px;vertical-align:1px}.opt .cap .i{width:14px;height:14px}.opt .pr{font-size:calc(14px*var(--fs));font-weight:480;align-self:start;margin-top:2px;white-space:nowrap}.opt.off{opacity:.5}
 .cimg{width:96px;height:52px;object-fit:contain;display:block}.cimg.hero{width:168px;height:91px}
 .vcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;margin-top:14px}.vcar{display:block;margin:12px 0 8px}.vcar b{display:block;font-size:calc(15px*var(--fs));letter-spacing:-.02em}.cimg.lg{width:100%;height:auto;aspect-ratio:480/260;max-width:300px;margin:0 auto}
+.vlph{position:relative;width:168px;border-radius:12px;overflow:hidden;background:var(--pan2)}.vlph img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}.vlph .plate{position:absolute;right:6px;bottom:6px;transform:scale(.86);transform-origin:100% 100%}
+.vlx{margin:2px 0 8px;padding:10px;border-radius:16px;background:var(--pan);box-shadow:var(--sh)}.vlx img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px}.vlx p{margin:8px 2px 0}
+.vcols{display:flex;flex-wrap:wrap;gap:6px}.vcols button{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:var(--pan);font-size:calc(12.5px*var(--fs));color:inherit}.vcols button[aria-checked=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.vsw{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid rgba(127,127,127,.45);flex:none}
+.vlg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:12px}.vlc img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:var(--pan2)}.vlc.off{opacity:.55}
+.vlpv{display:block;width:100%;max-width:300px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin-top:8px}
 .opt[aria-pressed=true]:has(+.pax){border-radius:18px 18px 0 0;border-bottom-color:transparent;box-shadow:none}
 .pax{border:2px solid var(--acc);border-top:0;border-radius:0 0 18px 18px;margin-top:-2px;padding:8px 14px 14px;background:color-mix(in srgb,var(--acc) 8%,var(--pan))}
 @keyframes paxin{from{opacity:0;transform:translateY(-6px)}}
@@ -796,7 +802,7 @@ const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><
 const FUT=[['Food','food'],['Courier','box'],['Wallet','wallet']];
 const CC={White:'#f2f3f1',Silver:'#b7bcc0',Red:'#c42a2f',Blue:'#2b5cb5',Black:'#17191b',Grey:'#6b7277',Orange:'#de7a2c'};
 const CLS=[
- {k:'saver',n:'FUO Saver',seats:4,bags:2,d:'Compact & affordable rides',base:12,rate:8.5,g:'Rides',body:'go',rep:['VW Polo Vivo','White']},
+ {k:'saver',n:'FUO Saver',seats:4,bags:2,d:'Compact & affordable rides',base:12,rate:8.5,g:'Rides',body:'go',rep:['VW Polo Vivo','Grey']},
  {k:'economy',n:'Economy',seats:4,bags:3,d:'Comfortable everyday rides',base:15,rate:11,g:'Rides',body:'comfort',rep:['Toyota Corolla','Silver']},
  {k:'premium',n:'Premium',seats:4,bags:3,d:'High-end sedans',base:25,rate:17,g:'Rides',body:'exec',rep:['BMW 3 Series','Black']},
  {k:'business',n:'Business',seats:6,bags:4,d:'Spacious SUVs for business & VIP',base:35,rate:24,g:'Rides',body:'suv',rep:['BMW X5','Black']},
@@ -887,6 +893,28 @@ const LIVEID='sandton';/* demo GPS position: pickup follows it until the rider p
 const SVCI={exec:'svc_exec',dmc:'svc_dmc',escort:'svc_escort'};
 function carImg(model,color,cls){return 'car/fuo/'+(CK[cls]?cls:'saver')+'.webp?v=10'}
 const pic=(src,cl='')=>`<img class="cimg ${cl}" src="${src}" alt="" decoding="async">`;
+/* Vehicle library (platform: modules/vehiclelib). Admin uploads a photo per make, model and colour.
+   A driver's car shows its photo only on an exact make + model + colour match, never a wrong colour. */
+const VCOL=['white','black','silver','grey','red','blue','green','yellow','orange','brown','beige','gold','maroon'];
+const VSW={white:'#f4f4f4',black:'#111',silver:'#c0c4c8',grey:'#7d8288',red:'#c4161c',blue:'#1f4fa8',green:'#1f7a3a',yellow:'#f1c40f',orange:'#e67e22',brown:'#6b4428',beige:'#d9c8a6',gold:'#c9a13b',maroon:'#6d1a2a'};
+const VSYN={gray:'grey',charcoal:'grey',graphite:'grey',gunmetal:'grey',titanium:'grey',platinum:'silver',burgundy:'maroon',wine:'maroon',navy:'blue',cream:'beige',champagne:'beige',bronze:'brown'};
+const VLIB0=[{id:'vl1',make:'Volkswagen',model:'Polo Vivo',colour:'grey',al:[],cls:'saver',src:'car/lib/vw-polo-vivo-grey.webp',demo:true,on:true},
+ {id:'vl2',make:'Mercedes-Benz',model:'C-Class',colour:'red',al:['C200','C220','C300'],cls:'premium',src:'car/lib/mercedes-c-class-red.webp',demo:true,on:true},
+ {id:'vl3',make:'Mercedes-Benz',model:'V-Class',colour:'black',al:['V300','V250','V220'],cls:'exec',src:'car/lib/mercedes-v-class-black.webp',demo:true,on:true}];
+const VMK=[['vw','volkswagen'],['mercedes','mercedesbenz','merc','benz','mb'],['landrover','rangerover'],['chevrolet','chev','chevy']];
+const vnorm=x=>String(x??'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+function vcol(x){const w=String(x??'').toLowerCase().split(/[^a-z]+/).filter(Boolean);for(let i=w.length-1;i>=0;i--)if(VCOL.includes(w[i]))return w[i];for(let i=w.length-1;i>=0;i--)if(VSYN[w[i]])return VSYN[w[i]];return null}
+function vspell(e){const mk=VMK.find(g=>g.includes(vnorm(e.make)))||[vnorm(e.make)];const out=new Set();for(const m of [e.model,...(e.al||[])].map(vnorm).filter(Boolean)){out.add(m);mk.forEach(k=>out.add(k+m))}return out}
+const vlib=()=>(S.vlib||[]).filter(e=>e.on);
+const vlFor=(car,color)=>{const c=vcol(color);return c?vlib().find(e=>e.colour===c&&vspell(e).has(vnorm(car)))||null:null};
+const vlCls=k=>vlib().filter(e=>e.cls===k).slice(-1)[0]||null;
+const vcap=x=>x.charAt(0).toUpperCase()+x.slice(1);
+const vlName=e=>`${vcap(e.colour)} ${e.make} ${e.model}`;
+/* Trip card: the library photo of this driver's car with their plate, or the class picture when there is no exact match. */
+function vlHero(d){const e=vlFor(d.car,d.color);return e?`<div class="vlph"><img src="${esc(e.src)}" alt="${esc(`Your car: ${d.color} ${d.car}, plate ${d.plate}`)}" decoding="async">${plate(d.plate)}</div>`:pic(carImg(d.car,d.color,d.cls),'hero')}
+/* Booking: the example car for the chosen class. */
+function vlClass(k){const e=vlCls(k);return e?`<div class="vlx"><img src="${esc(e.src)}" alt="${esc(`Example car for ${CN[k]}: ${vlName(e)}`)}" decoding="async"><p class="xs mut">${esc(CN[k])}: cars like this ${esc(vlName(e))}. You'll see your driver's own car, colour and number plate as soon as they accept.</p></div>`:''}
+
 const isParcel=k=>CK[k]&&CK[k].g.startsWith('Deliver');
 
 function seed(){
@@ -930,13 +958,13 @@ function seed(){
    {id:'d18',name:'Yusuf Adams',role:'Driver',phone:'076 555 0218',email:'yusuf@example.com',idNo:'8812125233087',idv:'verified',face:0.97,status:'active',joined:'May 2026',rating:4.91},
   ],
   drivers:[
-   {uid:'d1',cls:'saver',car:'VW Polo Vivo',color:'White',plate:'HX 42 KL GP',pos:[96,170],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:640,trips:9,dashcam:true},
+   {uid:'d1',cls:'saver',car:'VW Polo Vivo',color:'Grey',plate:'HX 42 KL GP',pos:[96,170],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:640,trips:9,dashcam:true},
    {uid:'d2',cls:'economy',car:'Toyota Corolla',color:'Silver',plate:'JT 19 PM GP',pos:[104,196],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:880,trips:12,dashcam:false},
    {uid:'d3',cls:'saver',car:'Suzuki Swift',color:'White',plate:'KB 77 ZW GP',pos:[70,212],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:510,trips:7,dashcam:true},
    {uid:'d4',cls:'saver',car:'Toyota Vitz',color:'Silver',plate:'LM 05 RT GP',pos:[160,236],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:1020,trips:14,dashcam:false},
    {uid:'d5',cls:'saver',car:'Kia Picanto',color:'Grey',plate:'ND 63 QS GP',pos:[120,220],online:false,docs:{licence:'ok',pdp:'review',vehicle:'ok',bank:'ok'},earn:0,trips:0,dashcam:false},
    {uid:'d6',cls:'saver',car:'Renault Kwid',color:'Silver',plate:'CF 21 HB GP',pos:[140,180],online:false,docs:{licence:'ok',pdp:'ok',vehicle:'review',bank:'ok'},earn:0,trips:0,dashcam:false},
-   {uid:'d7',cls:'premium',car:'Mercedes-Benz C-Class',color:'Black',plate:'EX 01 MB GP',pos:[80,156],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:1460,trips:6,dashcam:true},
+   {uid:'d7',cls:'premium',car:'Mercedes-Benz C-Class',color:'Red',plate:'EX 01 MB GP',pos:[80,156],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:1460,trips:6,dashcam:true},
    {uid:'d8',cls:'premium',car:'BMW 3 Series',color:'Black',plate:'BM 55 XE GP',pos:[80,200],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:1210,trips:5,dashcam:true},
    {uid:'d9',cls:'economy',car:'Honda Ballade',color:'White',plate:'HB 88 TC GP',pos:[120,150],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:760,trips:10,dashcam:false},
    {uid:'d10',cls:'premium',car:'Audi A4',color:'Grey',plate:'AU 44 DI GP',pos:[92,150],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:990,trips:6,dashcam:true},
@@ -1051,6 +1079,7 @@ function migrate(){
  S.pins=S.pins||[];for(const q of S.pins)if(!PL.some(p=>p.id===q.id))PL.push(q);if(S.ui&&!S.ui.snap)S.ui.snap='half';
  S.prefs=S.prefs||{chat:'any',wait:true};S.gw=S.gw||{list:[]};S.ls=S.ls||{stage:2};
  for(const d of S.drivers)if(!CK[d.cls])d.cls=OLDC[d.cls]||'saver';
+ if(!S.vlib){S.vlib=VLIB0.map(e=>({...e,al:e.al.slice()}));const a=D('d1'),b=D('d7');if(a)a.color='Grey';if(b)b.color='Red'}
  if(S.ui&&!CN[S.ui.cls])S.ui.cls='saver';
 }
 migrate();
@@ -1409,7 +1438,7 @@ function pRide(){
   const air=ok&&isAir(),o=ui.opt||{};
   const optB=c=>{const k=c.k;const nd=S.drivers.filter(d=>d.online&&d.cls===k&&!busy(d.uid)&&capOf(d)>=paxOf(k)&&(!ui.wo||isF(d.uid))&&fitOpt(d,o)).map(d=>dist(d.pos,A.p)).sort((a,b)=>a-b)[0];const pu=nd==null?null:Math.max(2,mins(nd*1.3));const at=pu==null?'':hm(Date.now()+(pu+mins(plen(r)))*60000);
    const pr=priceOf(r,k,paxOf(k)),pk=isParcel(k),fx=air&&!pk&&!hireOn(k)&&k!=='escort',ps=passOn()&&!pk&&!hireOn(k)&&k!=='escort';
-   return `<button class="opt c ${pu==null&&!ui.when?'off':''}" data-a="cls" data-v="${k}" aria-pressed="${ui.cls===k}">${pic(`car/fuo/n/${k}.webp?v=2`,'ol')}<span><b>${c.n}<span class="cap">${c.seats?ic('user')+c.seats+'<span style="width:6px"></span>'+ic('bag')+c.bags:ic('box')+(c.kg>=1000?(c.kg/1000)+' t':c.kg+' kg')}</span></b><span class="meta">${ui.when||hireOn(k)?'Booked ahead':pu==null?((o.child||o.pet||o.wav||ui.wo)?'None nearby with your options':'No drivers nearby'):`${pu} min away · drop-off ${at}`}</span><span class="ds">${c.d}</span></span><span class="pr">${ps?`<s class="was">${R(Math.round(pr/.9*2)/2)}</s>`:''}${R(pr)}${hireOn(k)?`<small class="xs mut" style="display:block;font-weight:520">${ui.hire.days} day${ui.hire.days>1?'s':''}</small>`:''}${fx?'<small class="fxd">Fixed</small>':''}</span></button>${PAX[k]&&ui.cls===k?paxPanel(k,A):''}${k==='dmc'&&ui.cls===k?dmcPanel():''}${k==='escort'&&ui.cls===k?vipPanel(r):''}`};
+   return `<button class="opt c ${pu==null&&!ui.when?'off':''}" data-a="cls" data-v="${k}" aria-pressed="${ui.cls===k}">${pic(`car/fuo/n/${k}.webp?v=2`,'ol')}<span><b>${c.n}<span class="cap">${c.seats?ic('user')+c.seats+'<span style="width:6px"></span>'+ic('bag')+c.bags:ic('box')+(c.kg>=1000?(c.kg/1000)+' t':c.kg+' kg')}</span></b><span class="meta">${ui.when||hireOn(k)?'Booked ahead':pu==null?((o.child||o.pet||o.wav||ui.wo)?'None nearby with your options':'No drivers nearby'):`${pu} min away · drop-off ${at}`}</span><span class="ds">${c.d}</span></span><span class="pr">${ps?`<s class="was">${R(Math.round(pr/.9*2)/2)}</s>`:''}${R(pr)}${hireOn(k)?`<small class="xs mut" style="display:block;font-weight:520">${ui.hire.days} day${ui.hire.days>1?'s':''}</small>`:''}${fx?'<small class="fxd">Fixed</small>':''}</span></button>${ui.cls===k&&!isParcel(k)?vlClass(k):''}${PAX[k]&&ui.cls===k?paxPanel(k,A):''}${k==='dmc'&&ui.cls===k?dmcPanel():''}${k==='escort'&&ui.cls===k?vipPanel(r):''}`};
   const top=isParcel(ui.cls)?['parcel','bike','bakkie','van']:['saver','economy','premium'];if(!top.includes(ui.cls))top.push(ui.cls);
   const hs=h.length,dl=ok?lsDead(r):0;
   const extra=[hs?h.map(x=>x.label).join(', '):'',dl?`${dl} traffic light${dl>1?'s':''} out (Stage ${lsStage()})`:''].filter(Boolean).join(' · ');
@@ -1474,7 +1503,7 @@ function pRide(){
  ${rlTrip(t)}
  ${forCard(t)}
  ${stopList(t)}
- <div class="vcard"><div><div class="row nw" style="gap:10px">${av(du.name,true)}<div><b>${esc(du.name)}</b><div class="row sm" style="gap:3px"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;fill:var(--acc);stroke:none"><path d="${IP.star}"/></svg><b>${du.rating.toFixed(2)}</b><span class="mut">· ${D(t.did).trips+120} trips</span></div></div></div><div class="vcar">${t.dmc?'<span class="xs mut" style="font-weight:520">Support car</span>':''}<b>${esc(d.car)}</b><span class="sm mut">${esc(d.color)} · ${CN[d.cls]}${PAX[d.cls]?` · ${capOf(d)+1} seats`:''}</span>${t.pax>1?`<span class="xs pfit">${ic('user')}Booked for ${t.pax}</span>`:''}</div>${plate(d.plate)}</div>${pic(carImg(d.car,d.color,d.cls),'hero')}</div>
+ <div class="vcard"><div><div class="row nw" style="gap:10px">${av(du.name,true)}<div><b>${esc(du.name)}</b><div class="row sm" style="gap:3px"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;fill:var(--acc);stroke:none"><path d="${IP.star}"/></svg><b>${du.rating.toFixed(2)}</b><span class="mut">· ${D(t.did).trips+120} trips</span></div></div></div><div class="vcar">${t.dmc?'<span class="xs mut" style="font-weight:520">Support car</span>':''}<b>${esc(d.car)}</b><span class="sm mut">${esc(d.color)} · ${CN[d.cls]}${PAX[d.cls]?` · ${capOf(d)+1} seats`:''}</span>${t.pax>1?`<span class="xs pfit">${ic('user')}Booked for ${t.pax}</span>`:''}</div>${vlFor(d.car,d.color)?'':plate(d.plate)}</div>${vlHero(d)}</div>
  <div class="row" style="margin-top:10px;gap:6px">${tag('ok','ID + face','shieldc')}${tag('ok','Licence + PDP','doc')}${tag('ok','Vehicle','car')}${tag('ok','No cash','lock')}${D(t.did)&&D(t.did).dashcam?tag('ok','In & out cams','video'):''}${tag('ok','Smart dress','user')}${t.wo?tag('ok','Woman driver','shieldc'):''}</div>${xCard(t,'p')}${optCard(t,'p')}${recRow(t,'p')}
  ${t.pos&&lsAt(t.pos)?`<div class="alert lsb" style="margin-top:12px">${ic('bolt')}<div><b>No power in ${esc(lsAt(t.pos).n)}</b><div class="sm">Traffic lights are out here. Your driver treats them as 4-way stops. Keep doors locked.</div></div></div>`:''}
  ${msgPrev()}
@@ -1716,11 +1745,24 @@ function vSecurity(){
  <h2>Patrol units</h2><div class="list">${S.patrols.map(p=>`<div class="li" style="background:var(--pan);box-shadow:var(--sh)"><span class="lrow"><span class="ic" style="background:var(--pan2);color:var(--blue)">${ic('shield')}</span><b>${p.id}</b></span><span>${p.status==='Available'?tag('ok','Available'):p.status==='En route'?tag('warn','En route to '+p.target):tag('blue','On scene')}</span></div>`).join('')}</div></div></div>`;
 }
 
+/* admin: vehicle library */
+function vlMissing(){const g={};for(const d of S.drivers){if(vlFor(d.car,d.color))continue;const c=vcol(d.color),k=vnorm(d.car)+'|'+(c||vnorm(d.color));(g[k]=g[k]||{car:d.car,color:d.color,c,cls:[],n:0}).n++;if(!g[k].cls.includes(d.cls))g[k].cls.push(d.cls)}return Object.values(g).sort((a,b)=>b.n-a.n||a.car.localeCompare(b.car))}
+function vVlib(){const L=S.vlib||[],f=ui.vlf||{},mi=vlMissing(),sw=c=>`<span class="vsw" style="background:${VSW[c]||'#999'}"></span>`;
+ return `<div class="grid2" style="align-items:start"><div><h3>Add a photo</h3><div class="card" style="margin-top:12px"><p class="sm mut">One photo per make, model <b>and</b> colour. When a driver registers their car, riders see the matching photo with the driver's number plate. No exact match means no photo, never a car of another colour. Adding the same make, model and colour again replaces the photo.</p>
+ <div class="row nw" style="gap:10px;margin-top:10px"><label style="flex:1">Make<input id="vl-make" value="${esc(f.make||'')}" placeholder="e.g. Volkswagen" maxlength="40"></label><label style="flex:1">Model<input id="vl-model" value="${esc(f.model||'')}" placeholder="e.g. Polo Vivo" maxlength="40"></label></div>
+ <p class="xs mut" style="margin:10px 0 6px">Colour</p><div class="vcols" role="radiogroup" aria-label="Colour">${VCOL.map(c=>`<button data-a="vlcol" data-v="${c}" role="radio" aria-checked="${f.colour===c}">${sw(c)}${vcap(c)}</button>`).join('')}</div>
+ <label style="margin-top:10px;display:block">Other names drivers use (optional)<input id="vl-al" value="${esc(f.al||'')}" placeholder="e.g. V300, V250" maxlength="120"></label>
+ <label style="margin-top:10px;display:block">Example photo for a ride class (optional)<select id="vl-cls"><option value="">No, just match drivers' cars</option>${CLS.filter(c=>!isParcel(c.k)).map(c=>`<option value="${c.k}"${f.cls===c.k?' selected':''}>${esc(c.n)}${vlCls(c.k)?` (replaces ${esc(vlCls(c.k).make+' '+vlCls(c.k).model)})`:''}</option>`).join('')}</select></label>
+ <label style="margin-top:10px;display:block">Photo<input id="vl-file" type="file" accept="image/jpeg,image/png,image/webp"></label>${f.img?`<img class="vlpv" src="${f.img}" alt="Photo to upload">`:''}
+ <p class="xs mut" style="margin-top:6px">Side-front view of the whole car works best. Use your own photo or one you have the rights to. In this demo the photo is shrunk and kept in this browser only.</p>
+ ${f.err?`<p class="sm" style="color:var(--sos);margin-top:8px" role="alert">${esc(f.err)}</p>`:''}<button class="btn pri full" data-a="vladd" style="margin-top:12px">${ic('check')}Add to library</button></div>
+ <h3 style="margin-top:22px">Drivers' cars without a photo</h3><div class="list">${mi.length?mi.slice(0,12).map(m=>`<div class="li" style="background:var(--pan);box-shadow:var(--sh)"><span class="lrow">${m.c?sw(m.c):''}<span><b>${esc(m.car)}</b> · ${esc(m.color)}<br><span class="xs mut">${m.n} car${m.n>1?'s':''} · ${m.cls.map(k=>esc(CN[k]||k)).join(', ')}</span></span></span><button class="btn sm" data-a="vlpre" data-v="${esc(m.car+'|'+(m.c||''))}">Add photo</button></div>`).join(''):'<p class="sm mut">Every driver car has a photo.</p>'}${mi.length>12?`<p class="xs mut">and ${mi.length-12} more</p>`:''}</div></div>
+ <div><h3>In the library</h3><div class="vlg">${L.map(e=>{const n=S.drivers.filter(d=>e.on&&vlFor(d.car,d.color)===e).length;return `<div class="card vlc${e.on?'':' off'}" style="margin-top:0"><img src="${esc(e.src)}" alt="${esc(vlName(e))}" decoding="async"><b style="display:block;margin-top:8px">${esc(e.make)} ${esc(e.model)}</b><div class="row nw sm" style="gap:6px;margin-top:3px">${sw(e.colour)}${vcap(e.colour)}${e.cls?` · ${tag('',`Example for ${CN[e.cls]}`)}`:''}</div>${e.al&&e.al.length?`<div class="xs mut" style="margin-top:3px">Also: ${esc(e.al.join(', '))}</div>`:''}<div class="xs mut" style="margin-top:3px">${n} driver car${n===1?'':'s'} · ${e.demo?'demo photo':'added in this demo'}${e.on?'':' · off'}</div><div class="row nw" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-a="vltog" data-v="${e.id}">${e.on?'Turn off':'Turn on'}</button>${e.cls?`<button class="btn sm" data-a="vlnocls" data-v="${e.id}">Not a class example</button>`:''}</div></div>`}).join('')}</div></div></div>`}
 /* admin */
 function vAdmin(){
  const pend=S.users.filter(u=>u.role==='Driver'&&u.status==='pending');
  const fr=S.fraud.filter(f=>f.status==='Open'),tk=S.tickets.filter(t=>t.status==='Open'),mod=S.reports.filter(r=>r.status==='Pending');
- const tabs=[['overview','Overview','chart'],['users','Users','users'],['approvals','Driver approvals','doc',pend.length],['escort','Security companies','shieldc',(S.secCos||[]).filter(c=>c.status==='pending').length],['trips','Trips','car'],['fraud','Fraud','flag',fr.length],['support','Support','inbox',tk.length],['moderation','Moderation','msg',mod.length],['audit','Audit and compliance','lock']];
+ const tabs=[['overview','Overview','chart'],['users','Users','users'],['approvals','Driver approvals','doc',pend.length],['escort','Security companies','shieldc',(S.secCos||[]).filter(c=>c.status==='pending').length],['trips','Trips','car'],['fraud','Fraud','flag',fr.length],['support','Support','inbox',tk.length],['moderation','Moderation','msg',mod.length],['vehicles','Vehicle library','car'],['audit','Audit and compliance','lock']];
  const online=S.drivers.filter(d=>d.online).length;
  let body='';
  if(ui.atab==='overview'){
@@ -1738,6 +1780,7 @@ function vAdmin(){
   <div class="list sm">${[['Government ID',u.idv==='verified'?'ok':'review'],['Selfie vs ID photo',u.face>=0.9?'ok':'fail'],['Driver licence',d.docs.licence],['PDP',d.docs.pdp],['Vehicle documents',d.docs.vehicle],['Bank account',d.docs.bank],['In & out cameras'+(d.camBook&&!d.dashcam?' · '+d.camBook:''),d.dashcam?'ok':'review']].map(([n,s])=>`<div class="li"><span>${n}</span>${s==='ok'?tag('ok','Verified','check'):s==='fail'?tag('bad','Failed','x'):tag('warn','Needs review')}</div>`).join('')}</div>
   <div class="row nw" style="margin-top:12px"><button class="btn ghost" data-a="reject" data-v="${u.id}" style="flex:1">Reject</button><button class="btn brand" data-a="approve" data-v="${u.id}" style="flex:1" ${u.face<0.9?'disabled':''}>Approve</button></div>${u.face<0.9?'<p class="note">Approval blocked: face match is below the 0.90 threshold.</p>':''}</div>`}).join('')}</div>`:`<div class="card"><b>No applications waiting.</b><p class="sm mut">Start one from Driver app, Account, Start new driver application.</p></div>`;
  if(ui.atab==='escort')body=vSecCos();
+ if(ui.atab==='vehicles')body=vVlib();
  if(ui.atab==='trips'){const t=S.trip;body=`<h3>Live now</h3>${t?`<div class="card"><div class="row between"><span class="lrow"><span class="ic" style="background:var(--pan2)">${ic('car')}</span><span><b>${esc(t.id)} · ${esc(P(t.from).n)} to ${esc(P(t.to).n)}</b><br><span class="sm mut">${esc(U(t.pid).name)}${t.did?' with '+esc(U(t.did).name):''} · ${R(t.fare)}</span></span></span>${tag(t.flags.length?'warn':'ok',t.state==='ontrip'?(t.flags.length?'Flagged: '+t.flags.join(', '):'On trip'):t.state)}</div></div>`:'<p class="mut sm" style="margin-top:6px">No live trips right now. Request one from the Passenger app.</p>'}
   <h2>Completed</h2><div class="tbl stack"><table><thead><tr><th>Trip</th><th>When</th><th>Passenger</th><th>Driver</th><th>Route</th><th>Fare</th><th>Rating</th></tr></thead><tbody>${S.trips.slice().sort((a,b)=>b.t-a.t).map(t=>`<tr><td><b>${esc(t.id)}</b></td><td>${dm(t.t)}</td><td>${esc(U(t.pid).name)}</td><td>${esc(U(t.did).name)}</td><td>${esc(P(t.from).n)} to ${esc(P(t.to).n)}</td><td>${R(t.fare)}</td><td>${t.rating||''}</td></tr>`).join('')}</tbody></table></div>`}
  if(ui.atab==='fraud')body=`<div class="grid2">${S.fraud.map(f=>`<div class="card" style="margin-top:0"><div class="row between nw"><span class="lrow"><span class="ic" style="background:var(--pan2);color:${f.risk==='High'?'var(--sos)':'var(--warn)'}">${ic('flag')}</span><b>${esc(f.kind)}</b></span>${tag(f.risk==='High'?'bad':'warn',f.risk+' risk')}</div><p class="sm" style="margin-top:10px">${esc(f.detail)}</p><p class="xs mut" style="margin-top:6px">${f.uid?esc(U(f.uid).name)+' · ':''}${dm(f.t)}</p>
@@ -2739,6 +2782,17 @@ function gwPayP(g,id,how){const p=g.people.find(x=>x.id===id);if(!p||p.st!=='pen
 function gwTick(){for(const g of S.gw.list){if(g.status==='live'){g.prog=Math.min(1,(g.prog||0)+0.012);if(g.prog>=1){g.status='holiday';feed(`${g.id}: arrived at ${GWDI[g.d.to].n}. Enjoy your holiday!`,'k')}}}}
 
 const A={
+ vlcol:v=>{ui.vlf=ui.vlf||{};vlKeep();ui.vlf.colour=v},
+ vlpre:v=>{const [car,c]=v.split('|');const w=car.split(' ');ui.vlf={make:w[0],model:w.slice(1).join(' '),colour:c||''};toast('Filled in. Choose the photo.')},
+ vltog:v=>{const e=(S.vlib||[]).find(x=>x.id===v);if(!e)return;if(!e.on&&vlib().some(x=>x!==e&&vnorm(x.make)===vnorm(e.make)&&vnorm(x.model)===vnorm(e.model)&&x.colour===e.colour)){toast('There is already an active photo for this car and colour');return}e.on=!e.on;audit('admin.nomsa',`${e.on?'Turned on':'Turned off'} vehicle photo: ${vlName(e)}`);toast(e.on?'Photo turned on':'Photo turned off. Riders no longer see it.')},
+ vlnocls:v=>{const e=(S.vlib||[]).find(x=>x.id===v);if(e){e.cls=null;toast('No longer a class example')}},
+ vladd:()=>{vlKeep();const f=ui.vlf||{};const make=(f.make||'').trim(),model=(f.model||'').trim();
+  f.err=!make?'Enter the make.':!model?'Enter the model.':!f.colour?'Pick the colour.':!f.img?'Choose a photo.':'';ui.vlf=f;if(f.err)return;
+  S.vlib=S.vlib||[];const al=(f.al||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,10);
+  const old=S.vlib.find(x=>x.on&&vnorm(x.make)===vnorm(make)&&vnorm(x.model)===vnorm(model)&&x.colour===f.colour);
+  if(f.cls)S.vlib.forEach(x=>{if(x.cls===f.cls)x.cls=null});
+  if(old){old.src=f.img;old.demo=false;if(al.length)old.al=al;if(f.cls)old.cls=f.cls}else S.vlib.push({id:nid('VL'),make,model,colour:f.colour,al,cls:f.cls||null,src:f.img,demo:false,on:true});
+  audit('admin.nomsa',`${old?'Replaced':'Added'} vehicle photo: ${vcap(f.colour)} ${make} ${model}`);toast(`${old?'Photo replaced':'Added'}: ${vcap(f.colour)} ${make} ${model}`);ui.vlf={}},
  snap:()=>{if(Date.now()-NOCLK<400)return;ui.snap=ui.snap==='peek'?'half':'peek'},
  recentre:()=>{ui.mv=null},
  pk:v=>{const f=v||'to';const id=f==='from'?ui.from:f==='to'?ui.to:(ui.stops||[])[+f.slice(1)];const q=P(id)||P(ui.from);ui.pk=f;ui.wto=null;W.q='';W.res=[];if(W.on)micStop();const w=34,h=w*fmH()/fmW();ui.mv=[q.p[0]-w/2,q.p[1]-h*.31,w,h];ui.mvk='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')},
@@ -2994,7 +3048,7 @@ const A={
 }
 Object.assign(A,GWA);
 /* Test hook used by the automated demo checks. */
-window.fuoDemo={eligible,get S(){return S},get ui(){return ui},A,render,priceOf,routeOf,chainIds,plen,KM,CLS,paxOf,gwQ,gwG,gwIso,gwDraft,gwNewBooking};
+window.fuoDemo={eligible,vlFor,get S(){return S},get ui(){return ui},A,render,priceOf,routeOf,chainIds,plen,KM,CLS,paxOf,gwQ,gwG,gwIso,gwDraft,gwNewBooking};
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
@@ -3005,6 +3059,8 @@ document.addEventListener('input',e=>{if(e.target.id!=='bk-q')return;const q=e.t
 document.addEventListener('change',e=>{
  const el=e.target;
  if(el.dataset.f){const file=el.files&&el.files[0];if(file&&ui.wiz){ui.wiz.d[el.dataset.f]=file.name;render()}return}
+ if(el.id==='vl-file'){vlFile(el.files&&el.files[0]);return}
+ if(el.id==='vl-cls'){vlKeep();return}
  if(/^clang-/.test(el.id)){S.clang=S.clang||{};S.clang[el.id.slice(6)]=el.value;save();toast('Chat language: '+LN(el.value));render();return}
  bind(el);
  if(el.tagName==='SELECT'||(el.dataset.m||'').startsWith('gwd.'))render();
@@ -3014,6 +3070,11 @@ document.addEventListener('input',e=>{if(e.target.id==='wto-q'){wType(e.target.v
  if(e.target.id==='ac-ex'){let d=e.target.value.replace(/\D/g,'').slice(0,4);e.target.value=d.length>2?d.slice(0,2)+'/'+d.slice(2):d}
  if(e.target.id==='ac-cv')e.target.value=e.target.value.replace(/\D/g,'').slice(0,4);if(e.target.dataset.m&&e.target.tagName!=='SELECT')bind(e.target,true)});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const el=e.target;if(el.id==='wto-q'){e.preventDefault();if(W.res[0]){A.wpick(W.res[0].id);save();render()}}else if(el.id&&el.id.startsWith('chat-in-')){e.preventDefault();A.csend(el.id.slice(8));save();render();const n=document.getElementById(el.id);if(n)n.focus()}});
+/* Keep what the admin typed in the vehicle library form across re-renders. */
+function vlKeep(){const g=id=>{const el=document.getElementById(id);return el?el.value:undefined};ui.vlf=ui.vlf||{};for(const [k,id] of [['make','vl-make'],['model','vl-model'],['al','vl-al'],['cls','vl-cls']]){const v=g(id);if(v!==undefined)ui.vlf[k]=v}}
+/* Shrink the chosen photo (max 640 px, WebP) so it fits in this browser's storage. */
+function vlFile(file){if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)){vlKeep();ui.vlf.err='Use a JPEG, PNG or WebP photo.';render();return}
+ const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=Math.min(640,im.width),h=Math.round(im.height*w/im.width);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let u=c.toDataURL('image/webp',.8);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/jpeg',.82);vlKeep();ui.vlf.img=u;ui.vlf.err='';render()};im.onerror=()=>{vlKeep();ui.vlf.err='That file could not be read as a photo.';render()};im.src=r.result};r.readAsDataURL(file)}
 function bind(el,quiet){
  const m=el.dataset.m;if(!m)return;
  const v=el.type==='number'?Number(el.value):el.value;

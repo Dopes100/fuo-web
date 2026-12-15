@@ -7,6 +7,10 @@ import { useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Chip, Input, Alert, errMsg } from '../ui';
 import { pickAndUpload } from '../upload';
 import { DriverEscortCard, checklistWord } from '../escort';
+import { CarPhoto } from '../vehiclephoto';
+
+const COLOURS = ['white', 'black', 'silver', 'grey', 'red', 'blue', 'green', 'yellow', 'orange', 'brown', 'beige', 'gold', 'maroon'];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const DOCS: [string, string][] = [['licence', 'Driving licence'], ['pdp', 'Professional driving permit (PrDP)'], ['vehicle_registration', 'Vehicle registration'],
   ['roadworthy', 'Roadworthy certificate'], ['insurance', 'Insurance'], ['bank_confirmation', 'Bank confirmation letter'], ['police_clearance', 'Police clearance']];
@@ -22,6 +26,11 @@ export default function DriverSetup() {
   const [me, setMe] = useState<any>(null);
   const [bank, setBank] = useState<any>(null);
   const [v, setV] = useState({ rideClass: 'saver', makeModel: '', colour: '', plate: '', seats: '4' });
+  // Makes and models that have photos in the vehicle library: tap one so the spelling matches.
+  const [lib, setLib] = useState<{ make: string; model: string; colours: string[] }[]>([]);
+  useEffect(() => { api<any>('GET', '/v1/vehicle-library/options').then((r) => setLib(r.models ?? [])).catch(() => {}); }, []);
+  const typed = v.makeModel.trim().toLowerCase();
+  const suggest = typed.length < 2 ? [] : lib.map((m) => `${m.make} ${m.model}`).filter((n) => n.toLowerCase().includes(typed) && n.toLowerCase() !== typed).slice(0, 4);
   const [b, setB] = useState({ accountHolder: '', bankName: '', branchCode: '', accountType: 'cheque', accountNumber: '' });
   const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
   const load = useCallback(async () => {
@@ -42,13 +51,22 @@ export default function DriverSetup() {
         : me ? <Alert tone="ok" title="Everything is in order" /> : null}
 
       <T v="h3">Vehicle</T>
-      {me?.readiness?.vehicle ? <Card><T v="h3">{`${me.readiness.vehicle.colour ?? ''} ${me.readiness.vehicle.make_model ?? ''}`}</T><T v="sm">{me.readiness.vehicle.plate}</T></Card> : null}
+      {me?.readiness?.vehicle ? (
+        <Card>
+          {me.readiness.vehicle.photo ? <CarPhoto url={me.readiness.vehicle.photo.url} label={`${me.readiness.vehicle.colour} ${me.readiness.vehicle.make_model}`} plate={me.readiness.vehicle.plate} /> : null}
+          <T v="h3">{`${me.readiness.vehicle.colour ?? ''} ${me.readiness.vehicle.make_model ?? ''}`}</T><T v="sm">{me.readiness.vehicle.plate}</T>
+          <T v="xs">{me.readiness.vehicle.photo ? 'Riders see this photo with your plate when you accept a trip.'
+            : 'No photo for this make, model and colour yet. Riders see your car’s colour, make and plate. FUO adds photos to the library over time.'}</T>
+        </Card>
+      ) : null}
       <Card>
         <Row style={{ flexWrap: 'wrap' }}>{['saver', 'economy', 'premium', 'business', 'exec', 'shuttle', 'electric', 'dmc', 'escort'].map((k) => <Chip key={k} label={CLASS_NAME[k] ?? k} on={v.rideClass === k} onPress={() => setV({ ...v, rideClass: k })} />)}</Row>
         {v.rideClass === 'escort' ? <T v="xs">VIP Escort: use a vehicle your security company loaded into its fleet (same plate).</T> : null}
-        <Input placeholder="Make and model, e.g. Toyota Corolla" value={v.makeModel} onChangeText={(x) => setV({ ...v, makeModel: x })} />
-        <Row><View style={{ flex: 1 }}><Input placeholder="Colour" value={v.colour} onChangeText={(x) => setV({ ...v, colour: x })} /></View>
-          <View style={{ flex: 1 }}><Input placeholder="Plate" autoCapitalize="characters" value={v.plate} onChangeText={(x) => setV({ ...v, plate: x })} /></View></Row>
+        <Input placeholder="Make and model, e.g. VW Polo Vivo" value={v.makeModel} onChangeText={(x) => setV({ ...v, makeModel: x })} />
+        {suggest.length ? <Row style={{ flexWrap: 'wrap' }}>{suggest.map((m) => <Chip key={m} label={m} on={v.makeModel === m} onPress={() => setV({ ...v, makeModel: m })} />)}</Row> : null}
+        <T v="sm">Colour</T>
+        <Row style={{ flexWrap: 'wrap' }}>{COLOURS.map((k) => <Chip key={k} label={cap(k)} on={v.colour.toLowerCase() === k} onPress={() => setV({ ...v, colour: cap(k) })} />)}</Row>
+        <Input placeholder="Plate" autoCapitalize="characters" value={v.plate} onChangeText={(x) => setV({ ...v, plate: x })} />
         <Input label="Passenger seats" placeholder="Seats" keyboardType="number-pad" value={v.seats} onChangeText={(x) => setV({ ...v, seats: x })} />
         <Button title="Save vehicle" disabled={!v.makeModel || !v.colour || v.plate.length < 4} onPress={() => api('PUT', '/v1/driver/vehicle', { ...v, seats: Number(v.seats) || 4 }).then(ok('Vehicle saved')).catch(fail)} />
       </Card>

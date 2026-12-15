@@ -16,8 +16,9 @@ const ACTION = {
   'user.active': 'Reactivated an account', 'user.suspended': 'Suspended an account', 'user.banned': 'Banned an account',
   'incident.acknowledge': 'Acknowledged an alert', 'incident.resolve': 'Resolved an alert', 'incident.false_alarm': 'Closed an alert as a false alarm',
   'support.ticket.status': 'Changed a help conversation status',
+  'vehicle_library.added': 'Added a vehicle photo', 'vehicle_library.photo_replaced': 'Replaced a vehicle photo', 'vehicle_library.updated': 'Changed a vehicle photo',
 };
-const ENTITY = { user: 'Account', driver_document: 'Driver document', identity_document: 'Identity check', organisation: 'Company', trip: 'Trip', payment_intent: 'Payment', payout: 'Payout', payouts: 'Payouts', platform_settings: 'Settings', fare_split: 'Split fare', zone_version: 'Safety zones', risk_zone: 'Safety zone', incident: 'Alert', support_ticket: 'Help conversation' };
+const ENTITY = { user: 'Account', driver_document: 'Driver document', identity_document: 'Identity check', organisation: 'Company', trip: 'Trip', payment_intent: 'Payment', payout: 'Payout', payouts: 'Payouts', platform_settings: 'Settings', fare_split: 'Split fare', zone_version: 'Safety zones', risk_zone: 'Safety zone', incident: 'Alert', support_ticket: 'Help conversation', vehicle_model: 'Vehicle photo' };
 const FILTERS = [['', 'Everything'], ['user', 'Accounts'], ['incident', 'Alerts'], ['driver_document', 'Driver documents'], ['identity_document', 'Identity checks'], ['payouts', 'Payouts'], ['payment_intent', 'Refunds'], ['platform_settings', 'Settings'], ['support_ticket', 'Help desk'], ['organisation', 'Companies']];
 const SECRET = /(password|token|secret|account_?number|id_?number|pin)/i;
 

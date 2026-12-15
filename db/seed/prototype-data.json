@@ -583,7 +583,7 @@
    "rating": 4.92,
    "rideClass": "saver",
    "vehicle": "VW Polo Vivo",
-   "colour": "White",
+   "colour": "Grey",
    "plate": "HX 42 KL GP",
    "seats": 4,
    "online": true,
@@ -727,7 +727,7 @@
    "rating": 4.97,
    "rideClass": "premium",
    "vehicle": "Mercedes-Benz C-Class",
-   "colour": "Black",
+   "colour": "Red",
    "plate": "EX 01 MB GP",
    "seats": 4,
    "online": true,
@@ -1292,6 +1292,40 @@
    "callsign": "P-23",
    "lat": -26.185882,
    "lng": 28.039299
+  }
+ ],
+ "vehicleLibrary": [
+  {
+   "make": "Volkswagen",
+   "model": "Polo Vivo",
+   "colour": "grey",
+   "aliases": [],
+   "rideClass": "saver",
+   "file": "vw-polo-vivo-grey.webp"
+  },
+  {
+   "make": "Mercedes-Benz",
+   "model": "C-Class",
+   "colour": "red",
+   "aliases": [
+    "C200",
+    "C220",
+    "C300"
+   ],
+   "rideClass": "premium",
+   "file": "mercedes-c-class-red.webp"
+  },
+  {
+   "make": "Mercedes-Benz",
+   "model": "V-Class",
+   "colour": "black",
+   "aliases": [
+    "V300",
+    "V250",
+    "V220"
+   ],
+   "rideClass": "exec",
+   "file": "mercedes-v-class-black.webp"
   }
  ]
 }

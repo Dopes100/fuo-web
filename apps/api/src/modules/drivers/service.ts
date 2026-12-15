@@ -1,5 +1,6 @@
 import { requireUpload } from '../uploads/service.js';
 import { riderNeedsView } from '../trips/access.js';
+import { photoFor } from '../vehiclelib/service.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
 import { badRequest, conflict, forbidden } from '../../lib/errors.js';
@@ -31,7 +32,7 @@ export async function readiness(ctx: Ctx, driverId: string) {
   for (const d of docStatus) if (d.status !== 'approved') missing.push(`document_${d.kind}_${d.status}`);
   // FUO VIP Escort: only security-company drivers (PSIRA) in a company fleet vehicle.
   if (vehicle?.ride_class === ESCORT_CLASS) missing.push(...(await escortProblems(ctx.db, driverId)));
-  return { ready: missing.length === 0, missing, approvalStatus: p.approval_status, documents: docStatus, vehicle };
+  return { ready: missing.length === 0, missing, approvalStatus: p.approval_status, documents: docStatus, vehicle: vehicle ? { ...vehicle, photo: await photoFor(ctx, vehicle.make_model, vehicle.colour) } : null };
 }
 
 export async function profile(ctx: Ctx, user: AuthUser) {
@@ -65,6 +66,10 @@ export async function setVehicle(ctx: Ctx, user: AuthUser, v: { rideClass: strin
       ON CONFLICT (plate) DO UPDATE SET active = true, ride_class = EXCLUDED.ride_class, make_model = EXCLUDED.make_model, colour = EXCLUDED.colour, seats = EXCLUDED.seats
       WHERE vehicles.driver_id = $1 RETURNING *`, [user.id, v.rideClass, v.makeModel, v.colour, v.plate.toUpperCase(), v.year ?? null, v.seats])
       .then((r) => { if (!r) throw conflict('plate_taken', 'That number plate is registered to another driver'); return r; });
+  }).then(async (r: any) => {
+    // The photo riders will see. Null means no photo for this make, model and colour yet: riders see the details and plate only.
+    const photo = await photoFor(ctx, r.make_model, r.colour);
+    return { ...r, photo };
   });
 }
 

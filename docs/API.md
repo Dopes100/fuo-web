@@ -224,6 +224,25 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `POST` | `/v1/uploads/confirm` | Tell the API the upload finished (it checks the file is there) |
 | `POST` | `/v1/uploads/download` | Signed link to view a file (owner or staff) |
 
+Upload purposes: `driver_document`, `id_document`, `selfie`, `recording`, `lost_item_photo`, `ticket_attachment`, `dmc_photo`, `parcel_photo`, `company_document`, `vehicle_photo` (admin only; JPEG, PNG or WebP up to 8 MB).
+
+## Vehicle library
+
+A photo for each make, model and colour. A driver's car is shown with a photo only when make, model **and** colour all match (makes such as VW / Volkswagen and Mercedes / Mercedes-Benz count as the same; admins add other model names such as V300). Colours: white, black, silver, grey, red, blue, green, yellow, orange, brown, beige, gold, maroon.
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/vehicle-library/classes` | Public. Example photo for each ride class (booking screen) |
+| `GET` | `/v1/vehicle-library/options` | Colours, and the makes and models that have photos (driver form suggestions) |
+| `GET` | `/v1/vehicle-library/match?makeModel=&colour=` | The photo for a make/model and colour, or `null` |
+| `GET` | `/v1/vehicle-library/:id/photo` | Public. The image itself (cached a day) |
+| `GET` | `/v1/admin/vehicle-library` | Admin. Every photo, with how many drivers' cars each one matches |
+| `GET` | `/v1/admin/vehicle-library/missing` | Admin. Drivers' cars with no photo yet, most common first |
+| `POST` | `/v1/admin/vehicle-library` | Admin. `{make, model, colour, aliases?, rideClass?, imageKey}`. Upload the photo first (purpose `vehicle_photo`). The same make, model and colour again replaces the photo |
+| `PATCH` | `/v1/admin/vehicle-library/:id` | Admin. `{active?, rideClass?, aliases?}`: turn off or on, set or clear the class example |
+
+Also: `GET /v1/ride-classes` gives each class a `photo` (or `null`); a trip's `driver.photoUrl` and the driver's `PUT /v1/driver/vehicle` and `GET /v1/driver/me` (`readiness.vehicle.photo`) give the matched photo or `null`.
+
 ## Help desk
 
 | Method | Path | What it does |

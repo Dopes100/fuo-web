@@ -8,7 +8,7 @@ import type { Ctx, AuthUser } from '../../context.js';
 import { one, Q } from '../../db/pool.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 
-export type Purpose = 'driver_document' | 'id_document' | 'selfie' | 'recording' | 'lost_item_photo' | 'ticket_attachment' | 'dmc_photo' | 'parcel_photo' | 'company_document';
+export type Purpose = 'driver_document' | 'id_document' | 'selfie' | 'recording' | 'lost_item_photo' | 'ticket_attachment' | 'dmc_photo' | 'parcel_photo' | 'company_document' | 'vehicle_photo';
 
 const IMG = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
 const MB = 1024 * 1024;
@@ -22,6 +22,7 @@ export const RULES: Record<Purpose, { types: string[]; maxBytes: number }> = {
   dmc_photo: { types: IMG, maxBytes: 8 * MB },
   parcel_photo: { types: IMG, maxBytes: 8 * MB },
   company_document: { types: [...IMG, 'application/pdf'], maxBytes: 10 * MB },   // security company PSIRA licence
+  vehicle_photo: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 8 * MB },   // staff only: vehicle library
 };
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'application/pdf': 'pdf',
   'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/webm': 'webm', 'video/mp4': 'mp4' };
@@ -31,6 +32,7 @@ export async function createUpload(ctx: Ctx, user: AuthUser, r: { purpose: Purpo
   if (!rule.types.includes(r.contentType)) throw badRequest('file_type', `This file type is not accepted here. Use: ${rule.types.join(', ')}`);
   if (r.sizeBytes > rule.maxBytes) throw badRequest('file_too_large', `The file is too large. The limit is ${Math.round(rule.maxBytes / MB)} MB.`);
   if (r.purpose === 'driver_document' && !user.roles.includes('driver')) throw forbidden();
+  if (r.purpose === 'vehicle_photo' && !user.roles.includes('admin')) throw forbidden();
   const key = `${r.purpose}/${user.id}/${randomUUID()}.${EXT[r.contentType]}`;
   await ctx.db.query('INSERT INTO uploads (key, owner_id, purpose, content_type, max_bytes) VALUES ($1,$2,$3,$4,$5)', [key, user.id, r.purpose, r.contentType, rule.maxBytes]);
   return { key, upload: await ctx.storage.signUpload(key, r.contentType, rule.maxBytes) };

@@ -219,3 +219,15 @@ dialog .row.end{justify-content:flex-end;margin-top:18px}
 .clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wrap{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:600px){table{font-size:13px}.wm small{display:none}.who-top .nm{display:none}}
+
+/* Vehicle library */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:99px;font-size:13px;font-weight:500;cursor:pointer;background:var(--pan)}
+.chip input{position:absolute;opacity:0;width:1px;height:1px}
+.chip:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.chip:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);flex:none}
+.vlgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.vlcard img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:var(--pan2)}
+.vlcard.off{opacity:.55}
+.vlprev{display:block;width:100%;max-width:320px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin:8px 0;background:var(--pan2)}

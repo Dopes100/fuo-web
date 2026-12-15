@@ -16,6 +16,7 @@ import { MapSheet, MapButton, Snap } from '../../mapsheet';
 import { TripContactCard, ParcelCheckCard } from '../../parcel';
 import { VipTripCard } from '../../vip';
 import { say, useReadAloud } from '../../speech';
+import { CarPhoto } from '../../vehiclephoto';
 import { RouteCheck, RouteLockCard, useRiderPing } from '../../routelock';
 
 /** Plates and PINs read one character at a time: "HX 42 KL GP" -> "H X 4 2 K L G P". */
@@ -128,6 +129,7 @@ export default function TripScreen() {
 
         {t.driver && t.status !== 'completed' ? (
           <Card>
+            {t.driver.photoUrl ? <CarPhoto url={t.driver.photoUrl} label={`Your car: ${t.driver.colour} ${t.driver.vehicle}, plate ${t.driver.plate}`} /> : null}
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}><T v="h3">{t.driver.name}</T><T v="sm">{`${t.driver.colour} ${t.driver.vehicle}${t.driver.rating ? ` · ★ ${t.driver.rating}` : ''}`}</T></View>
               <View style={{ backgroundColor: '#F7D27A', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 2, borderColor: '#25221B' }}>

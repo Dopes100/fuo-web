@@ -22,6 +22,8 @@ PostgreSQL 16 with PostGIS 3.4. 67 tables in 9 migrations. Every table has a pri
 | 007 payments | `payment_methods`, `payment_intents`, `ledger_accounts`, `ledger_journals`, `ledger_entries` (append-only), `tips`, `fare_splits`, `payouts`, `refunds`, `invoices`, `vouchers`, `voucher_redemptions` |
 | 008 safety | `incidents`, `incident_events`, `sos_alerts`, `response_units`, `dispatches`, `recordings`, `safe_places`, `zone_versions`, `risk_zones`, `risk_reports`, `demand_cells` |
 | 009 corporate and network | `organisations`, `cost_centres`, `org_members`, `travel_policies`, `org_invoices`, `network_posts`, `moderation_actions`, `alerts`, `notifications` (outbox) |
+| 010–022 | Features added later (uploads, Getaway, parcels, security companies, language access, route lock and others); see `db/migrations/` |
+| 023 vehicle library | `vehicle_models`: one photo per make, model and colour, optional ride-class example; adds the `vehicle_photo` upload purpose |
 
 Some tables exist so the data model is complete but are not used by any endpoint yet: `family_members`, `camera_installs`, `dress_code_acks`, `recordings`, `vouchers` and `voucher_redemptions`, and `fare_splits` charging. See [STATUS.md](STATUS.md).
 

@@ -11,8 +11,9 @@ import risk from './sections/risk.js';
 import network from './sections/network.js';
 import company from './sections/company.js';
 import audit from './sections/audit.js';
+import vehicles from './sections/vehicles.js';
 
-const SECTIONS = [control, drivers, verifications, helpdesk, payments, users, risk, network, company, audit];
+const SECTIONS = [control, drivers, verifications, helpdesk, payments, users, risk, network, vehicles, company, audit];
 const STAFF_ROLES = ['admin', 'security', 'support', 'analyst', 'corporate_admin'];
 
 const $app = document.getElementById('app');

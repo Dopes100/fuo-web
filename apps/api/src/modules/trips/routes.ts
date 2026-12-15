@@ -2,6 +2,7 @@ import { CHOICES, lockAtBooking } from './routelock.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { changeDestination } from './destination.js';
+import { classPhotos } from '../vehiclelib/service.js';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
 import * as trips from './service.js';
@@ -37,7 +38,11 @@ const Hire = z.object({ days: z.number().int().min(1).max(30), hoursPerDay: z.nu
 export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Trips'];
   route(app, ctx, { method: 'GET', url: '/v1/ride-classes', auth: 'public', tags, summary: 'Ride classes with base fare and per-km rate (cents)' },
-    () => many(ctx.db, 'SELECT key, name, grp, seats, bags, max_kg, base_cents, per_km_cents, description, example FROM ride_classes WHERE active ORDER BY sort'));
+    async () => {
+      // photo: the example car for the class from the vehicle library (null until staff pick one).
+      const [rows, photos] = await Promise.all([many(ctx.db, 'SELECT key, name, grp, seats, bags, max_kg, base_cents, per_km_cents, description, example FROM ride_classes WHERE active ORDER BY sort'), classPhotos(ctx)]);
+      return rows.map((r: any) => ({ ...r, photo: photos[r.key] ?? null }));
+    });
   route(app, ctx, { method: 'GET', url: '/v1/places', auth: 'public', tags, summary: 'Search known places',
     query: z.object({ q: z.string().max(80).default('') }) },
   // Every word typed must appear somewhere in the name, area or keywords, in any order ("cape town airport").
