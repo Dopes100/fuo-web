@@ -53,9 +53,9 @@ export default function DriverSetup() {
       <T v="h3">Vehicle</T>
       {me?.readiness?.vehicle ? (
         <Card>
-          {me.readiness.vehicle.photo ? <CarPhoto url={me.readiness.vehicle.photo.url} label={`${me.readiness.vehicle.colour} ${me.readiness.vehicle.make_model}`} plate={me.readiness.vehicle.plate} /> : null}
+          {me.readiness.vehicle.photo ? <CarPhoto url={me.readiness.vehicle.photo.url} label={`${me.readiness.vehicle.colour} ${me.readiness.vehicle.make_model}`} plate={me.readiness.vehicle.plate} painted={me.readiness.vehicle.photo.painted} /> : null}
           <T v="h3">{`${me.readiness.vehicle.colour ?? ''} ${me.readiness.vehicle.make_model ?? ''}`}</T><T v="sm">{me.readiness.vehicle.plate}</T>
-          <T v="xs">{me.readiness.vehicle.photo ? 'Riders see this photo with your plate when you accept a trip.'
+          <T v="xs">{me.readiness.vehicle.photo ? (me.readiness.vehicle.photo.painted ? 'Riders see this photo with your plate when you accept a trip. Its colour was painted by computer from a white car of the same model, so it is marked as a colour preview.' : 'Riders see this photo with your plate when you accept a trip.')
             : 'No photo for this make, model and colour yet. Riders see your car’s colour, make and plate. FUO adds photos to the library over time.'}</T>
         </Card>
       ) : null}

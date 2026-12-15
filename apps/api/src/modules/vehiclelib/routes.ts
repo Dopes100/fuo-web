@@ -30,8 +30,8 @@ export function vehicleLibraryRoutes(app: FastifyInstance, ctx: Ctx) {
     () => lib.list(ctx));
   route(app, ctx, { method: 'GET', url: '/v1/admin/vehicle-library/missing', tags, roles, summary: 'Registered cars with no matching photo yet, most common first' },
     () => lib.missing(ctx));
-  route(app, ctx, { method: 'POST', url: '/v1/admin/vehicle-library', tags, roles, summary: 'Add a photo for a make, model and colour (replaces the photo if that combination exists)',
-    body: z.object({ make: Name, model: Name, colour: z.string().min(3).max(30), aliases: z.array(z.string().max(30)).max(10).optional(), rideClass: z.string().max(20).nullable().optional(), imageKey: Key }) },
+  route(app, ctx, { method: 'POST', url: '/v1/admin/vehicle-library', tags, roles, summary: 'Add a photo for a make, model and colour (replaces the photo if that combination exists). paintedFrom marks a photo painted from a white blueprint; it never replaces a real photo',
+    body: z.object({ make: Name, model: Name, colour: z.string().min(3).max(30), aliases: z.array(z.string().max(30)).max(10).optional(), rideClass: z.string().max(20).nullable().optional(), imageKey: Key, paintedFrom: z.string().uuid().nullable().optional() }) },
   ({ user, body }) => lib.add(ctx, user, body));
   route(app, ctx, { method: 'PATCH', url: '/v1/admin/vehicle-library/:id', tags, roles, summary: 'Turn a photo off or on, set it as a ride class example, or change its other names',
     params: IdParam, body: z.object({ active: z.boolean().optional(), rideClass: z.string().max(20).nullable().optional(), aliases: z.array(z.string().max(30)).max(10).optional() }) },

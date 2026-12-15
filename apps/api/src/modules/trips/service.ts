@@ -228,8 +228,10 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     dmc: t.dmc ? { ...t.dmc, supportPartner: t.support_partner ?? null,
       photos: await many(ctx.db, 'SELECT stage, upload_key, created_at FROM trip_photos WHERE trip_id = $1 ORDER BY created_at', [id]) } : null,
     // photoUrl: the vehicle library photo for this exact make, model and colour, or null (never a wrong-colour photo).
-    driver: t.driver_id ? { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate,
-      photoUrl: (await photoFor(ctx, t.make_model, t.colour))?.url ?? null } : null,
+    // photoPainted: the photo was painted from a white blueprint photo of the same model (shown as a colour preview).
+    driver: t.driver_id ? await (async () => { const ph = await photoFor(ctx, t.make_model, t.colour);
+      return { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate,
+        photoUrl: ph?.url ?? null, photoPainted: !!ph?.painted }; })() : null,
     // Confidential VIP bookings: the driver and provider never see the client's name.
     rider: who !== 'rider' ? { name: t.options?.vip?.confidential && !['admin', 'security'].includes(who) ? 'Confidential client' : (t.rider_name || '').split(' ')[0] } : undefined,
     // What the driver should know (blind, guide dog, deaf). Riders see their own so they know what was shared.

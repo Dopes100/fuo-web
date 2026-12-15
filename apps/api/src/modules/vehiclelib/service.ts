@@ -47,7 +47,7 @@ export function spellings(e: { make: string; model: string; aliases?: string[] }
   return out;
 }
 
-type Entry = { id: string; make: string; model: string; colour: Colour; aliases: string[]; ride_class: string | null; image_key: string; updated_at: Date };
+type Entry = { id: string; make: string; model: string; colour: Colour; aliases: string[]; ride_class: string | null; image_key: string; painted_from: string | null; updated_at: Date };
 
 export function matches(e: Entry, makeModel: string, colour: string) {
   const c = canonColour(colour);
@@ -62,7 +62,7 @@ const caches = new WeakMap<Ctx, { at: number; rows: Entry[] }>();
 async function active(ctx: Ctx) {
   const c = caches.get(ctx);
   if (c && Date.now() - c.at < 30_000) return c.rows;
-  const rows = await many(ctx.db, 'SELECT id, make, model, colour, aliases, ride_class, image_key, updated_at FROM vehicle_models WHERE active ORDER BY updated_at DESC') as Entry[];
+  const rows = await many(ctx.db, 'SELECT id, make, model, colour, aliases, ride_class, image_key, painted_from, updated_at FROM vehicle_models WHERE active ORDER BY updated_at DESC') as Entry[];
   caches.set(ctx, { at: Date.now(), rows });
   return rows;
 }
@@ -71,18 +71,18 @@ async function active(ctx: Ctx) {
 export async function photoFor(ctx: Ctx, makeModel: string | null | undefined, colour: string | null | undefined) {
   if (!makeModel || !colour) return null;
   const e = (await active(ctx)).find((x) => matches(x, makeModel, colour));
-  return e ? { id: e.id, url: photoUrl(ctx, e), make: e.make, model: e.model, colour: e.colour } : null;
+  return e ? { id: e.id, url: photoUrl(ctx, e), make: e.make, model: e.model, colour: e.colour, painted: !!e.painted_from } : null;
 }
 
 /** Example photo per ride class, for the booking screen (newest entry marked for that class). */
 export async function classPhotos(ctx: Ctx) {
-  const out: Record<string, { url: string; make: string; model: string; colour: Colour }> = {};
-  for (const e of await active(ctx)) if (e.ride_class && !out[e.ride_class]) out[e.ride_class] = { url: photoUrl(ctx, e), make: e.make, model: e.model, colour: e.colour };
+  const out: Record<string, { url: string; make: string; model: string; colour: Colour; painted: boolean }> = {};
+  for (const e of await active(ctx)) if (e.ride_class && !out[e.ride_class]) out[e.ride_class] = { url: photoUrl(ctx, e), make: e.make, model: e.model, colour: e.colour, painted: !!e.painted_from };
   return out;
 }
 
 const view = (ctx: Ctx, e: any) => ({ id: e.id, make: e.make, model: e.model, colour: e.colour, aliases: e.aliases, rideClass: e.ride_class,
-  active: e.active, photoUrl: photoUrl(ctx, e), demoPhoto: String(e.image_key).startsWith('seed:'), createdAt: e.created_at, updatedAt: e.updated_at });
+  active: e.active, photoUrl: photoUrl(ctx, e), paintedFrom: e.painted_from ?? null, painted: !!e.painted_from, demoPhoto: String(e.image_key).startsWith('seed:'), createdAt: e.created_at, updatedAt: e.updated_at });
 
 /** What drivers can pick from: makes, models and colours that have photos. */
 export async function options(ctx: Ctx) {
@@ -121,22 +121,39 @@ export async function missing(ctx: Ctx) {
   return [...groups.values()].sort((a, b) => b.count - a.count || a.makeModel.localeCompare(b.makeModel));
 }
 
-type Upsert = { make: string; model: string; colour: string; aliases?: string[]; rideClass?: string | null; imageKey: string };
+type Upsert = { make: string; model: string; colour: string; aliases?: string[]; rideClass?: string | null; imageKey: string; paintedFrom?: string | null };
 
-/** Add a photo. If the same make, model and colour is already in the library, its photo is replaced. */
+/**
+ * Add a photo. If the same make, model and colour is already in the library, its photo is replaced.
+ * paintedFrom: this photo was painted by the console from a white blueprint photo of the same make and
+ * model. A painted photo never replaces a real one (the result says skipped); a real photo replaces a painted one.
+ */
 export async function add(ctx: Ctx, user: AuthUser, r: Upsert) {
   const colour = canonColour(r.colour);
   if (!colour) throw badRequest('colour', `Pick one of: ${COLOURS.join(', ')}`);
   await requireUpload(ctx, r.imageKey, user.id, ['vehicle_photo']);
   if (r.rideClass && !(await one(ctx.db, 'SELECT 1 FROM ride_classes WHERE key = $1', [r.rideClass]))) throw badRequest('ride_class', 'Unknown ride class');
   const aliases = [...new Set((r.aliases ?? []).map((a) => a.trim()).filter(Boolean))].slice(0, 10);
-  const old = await one(ctx.db, 'SELECT id FROM vehicle_models WHERE active AND lower(make) = lower($1) AND lower(model) = lower($2) AND colour = $3', [r.make.trim(), r.model.trim(), colour]);
+  let paintedFrom: string | null = null;
+  if (r.paintedFrom) {
+    const bp = await one(ctx.db, 'SELECT id, make, model, colour FROM vehicle_models WHERE id = $1 AND active', [r.paintedFrom]);
+    if (!bp) throw badRequest('painted_from', 'The blueprint photo was not found or is turned off');
+    if (bp.colour !== 'white') throw badRequest('painted_from', 'Only a photo of a white car can be used as a blueprint');
+    if (colour === 'white') throw badRequest('painted_from', 'The white photo is the blueprint itself');
+    if (norm(bp.make) !== norm(r.make) || norm(bp.model) !== norm(r.model)) throw badRequest('painted_from', 'A painted photo must be the same make and model as its blueprint');
+    paintedFrom = bp.id;
+  }
+  const old = await one(ctx.db, 'SELECT id, painted_from FROM vehicle_models WHERE active AND lower(make) = lower($1) AND lower(model) = lower($2) AND colour = $3', [r.make.trim(), r.model.trim(), colour]);
+  if (old && paintedFrom && !old.painted_from) {
+    const row = await one(ctx.db, 'SELECT * FROM vehicle_models WHERE id = $1', [old.id]);
+    return { ...view(ctx, row), replaced: false, skipped: 'real_photo' as const };
+  }
   const row = old
-    ? await one(ctx.db, `UPDATE vehicle_models SET image_key = $2, aliases = CASE WHEN cardinality($3::text[]) > 0 THEN $3 ELSE aliases END, ride_class = COALESCE($4, ride_class), updated_at = now() WHERE id = $1 RETURNING *`,
-        [old.id, r.imageKey, aliases, r.rideClass ?? null])
-    : await one(ctx.db, `INSERT INTO vehicle_models (make, model, colour, aliases, ride_class, image_key, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-        [r.make.trim(), r.model.trim(), colour, aliases, r.rideClass ?? null, r.imageKey, user.id]);
-  await audit(ctx.db, user, old ? 'vehicle_library.photo_replaced' : 'vehicle_library.added', 'vehicle_model', row.id, { make: row.make, model: row.model, colour });
+    ? await one(ctx.db, `UPDATE vehicle_models SET image_key = $2, aliases = CASE WHEN cardinality($3::text[]) > 0 THEN $3 ELSE aliases END, ride_class = COALESCE($4, ride_class), painted_from = $5, updated_at = now() WHERE id = $1 RETURNING *`,
+        [old.id, r.imageKey, aliases, r.rideClass ?? null, paintedFrom])
+    : await one(ctx.db, `INSERT INTO vehicle_models (make, model, colour, aliases, ride_class, image_key, created_by, painted_from) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+        [r.make.trim(), r.model.trim(), colour, aliases, r.rideClass ?? null, r.imageKey, user.id, paintedFrom]);
+  await audit(ctx.db, user, old ? 'vehicle_library.photo_replaced' : 'vehicle_library.added', 'vehicle_model', row.id, { make: row.make, model: row.model, colour, ...(paintedFrom ? { paintedFrom } : {}) });
   caches.delete(ctx);
   return { ...view(ctx, row), replaced: !!old };
 }

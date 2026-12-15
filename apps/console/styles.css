@@ -231,3 +231,10 @@ dialog .row.end{justify-content:flex-end;margin-top:18px}
 .vlcard img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:var(--pan2)}
 .vlcard.off{opacity:.55}
 .vlprev{display:block;width:100%;max-width:320px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin:8px 0;background:var(--pan2)}
+.vlbp{margin:8px 0}
+.vlbpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:10px}
+.vlbpc{display:block;margin:0;cursor:pointer}
+.vlbpc img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:var(--pan2)}
+.vlbpc .chk{gap:5px;margin-top:4px;min-height:0}
+.vlbpc .chk input{width:16px;height:16px}
+.vlbpc.off img{opacity:.35}

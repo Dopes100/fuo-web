@@ -1326,6 +1326,123 @@
    ],
    "rideClass": "exec",
    "file": "mercedes-v-class-black.webp"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "white",
+   "aliases": [],
+   "rideClass": "economy",
+   "file": "toyota-corolla-white.webp",
+   "blueprint": true
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "black",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-black.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "silver",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-silver.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "grey",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-grey.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "red",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-red.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "blue",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-blue.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "green",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-green.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "yellow",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-yellow.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "orange",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-orange.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "brown",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-brown.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "beige",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-beige.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "gold",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-gold.webp",
+   "paintedFrom": "white"
+  },
+  {
+   "make": "Toyota",
+   "model": "Corolla",
+   "colour": "maroon",
+   "aliases": [],
+   "rideClass": null,
+   "file": "toyota-corolla-maroon.webp",
+   "paintedFrom": "white"
   }
  ]
 }

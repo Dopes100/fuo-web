@@ -49,13 +49,13 @@ describe('matching rules', () => {
 });
 
 describe('vehicle library', () => {
-  it('seeds the three demo photos: grey Polo Vivo (Saver), red C-Class (Premium), black V-Class (Executive Shuttle)', async () => {
+  it('seeds the demo photos: grey Polo Vivo (Saver), white Corolla (Economy), red C-Class (Premium), black V-Class (Executive Shuttle)', async () => {
     const r = await t.call('GET', '/v1/ride-classes', null);
     const by = Object.fromEntries(r.body.map((c: any) => [c.key, c.photo]));
     expect(by.saver).toMatchObject({ make: 'Volkswagen', model: 'Polo Vivo', colour: 'grey' });
     expect(by.premium).toMatchObject({ make: 'Mercedes-Benz', model: 'C-Class', colour: 'red' });
     expect(by.exec).toMatchObject({ make: 'Mercedes-Benz', model: 'V-Class', colour: 'black' });
-    expect(by.economy).toBeNull();
+    expect(by.economy).toMatchObject({ make: 'Toyota', model: 'Corolla', colour: 'white', painted: false });
     // The photo is served as an image anyone can load.
     const img = await t.app.inject({ method: 'GET', url: pathOf(by.saver.url) });
     expect(img.statusCode).toBe(200);
@@ -74,6 +74,7 @@ describe('vehicle library', () => {
     const trip = (await t.call('GET', `/v1/trips/${b.body.id}`, tok.rider)).body;
     expect(trip.driver).toMatchObject({ vehicle: 'VW Polo Vivo', colour: 'Grey', plate: 'HX 42 KL GP' });
     expect(trip.driver.photoUrl).toMatch(/\/v1\/vehicle-library\/[0-9a-f-]{36}\/photo/);
+    expect(trip.driver.photoPainted).toBe(false);
     await t.call('POST', `/v1/trips/${b.body.id}/cancel`, tok.rider, { reason: 'changed_plans' });
   });
 
@@ -137,7 +138,7 @@ describe('vehicle library', () => {
     // Turned off: no longer matched or shown, but the photo link still works (a trip screen already open doesn't break).
     expect((await t.call('PATCH', `/v1/admin/vehicle-library/${quest.id}`, tok.admin, { active: false })).body.active).toBe(false);
     classes = (await t.call('GET', '/v1/vehicle-library/classes', null)).body;
-    expect(classes.economy).toBeUndefined();
+    expect(classes.economy).toMatchObject({ model: 'Corolla', colour: 'white' });   // back to the seeded example
     expect((await t.call('GET', '/v1/vehicle-library/match?makeModel=Toyota%20Corolla%20Quest&colour=Silver', tok.rider)).body.photo).toBeNull();
     expect((await t.app.inject({ method: 'GET', url: pathOf(quest.photoUrl) })).statusCode).toBe(200);
 
@@ -146,5 +147,61 @@ describe('vehicle library', () => {
     expect(opts.colours).toContain('grey');
     expect(opts.models).toContainEqual({ make: 'Volkswagen', model: 'Polo Vivo', colours: ['grey'] });
     expect(opts.models.find((m: any) => m.model === 'Corolla Quest')).toBeUndefined();
+  });
+
+  it('blueprint: one white Corolla photo painted in every other colour; the silver one shows for Naledi (Economy)', async () => {
+    const list = (await t.call('GET', '/v1/admin/vehicle-library', tok.admin)).body;
+    const corolla = list.filter((e: any) => e.make === 'Toyota' && e.model === 'Corolla' && e.active);
+    const white = corolla.find((e: any) => e.colour === 'white');
+    expect(white).toMatchObject({ painted: false, paintedFrom: null, rideClass: 'economy' });
+    expect(corolla).toHaveLength(13);
+    for (const e of corolla.filter((x: any) => x.colour !== 'white')) expect(e).toMatchObject({ painted: true, paintedFrom: white.id });
+
+    // d2 Naledi drives a silver Toyota Corolla on Economy: the painted silver photo matches, and says it is painted.
+    const m = (await t.call('GET', '/v1/vehicle-library/match?makeModel=Toyota%20Corolla&colour=Silver', tok.rider)).body;
+    expect(m.photo).toMatchObject({ make: 'Toyota', model: 'Corolla', colour: 'silver', painted: true });
+    expect(corolla.find((e: any) => e.colour === 'silver').vehiclesMatched).toBe(1);
+    const img = await t.app.inject({ method: 'GET', url: pathOf(m.photo.url) });
+    expect(img.statusCode).toBe(200);
+    expect(img.headers['content-type']).toBe('image/webp');
+    // On a real Economy trip with Naledi, the rider sees the silver photo, marked as painted (the app labels it a colour preview).
+    const d2 = driverSeed('d2');
+    const naledi = (await t.otpLogin('+27745550122')).accessToken;
+    t.clock.t = Date.now();
+    await t.call('POST', '/v1/driver/online', naledi, { lat: d2.lat, lng: d2.lng });
+    const q = (await t.call('POST', '/v1/quotes', tok.rider, { rideClass: 'economy', stops: [A, B] })).body;
+    const bk = await t.call('POST', '/v1/trips', tok.rider, { quoteId: q.quoteId });
+    const o = await t.call('GET', '/v1/driver/offer', naledi);
+    expect((await t.call('POST', `/v1/offers/${o.body.id}/accept`, naledi)).status).toBe(200);
+    const trip = (await t.call('GET', `/v1/trips/${bk.body.id}`, tok.rider)).body;
+    expect(trip.driver).toMatchObject({ vehicle: 'Toyota Corolla', colour: 'Silver', plate: 'JT 19 PM GP', photoPainted: true });
+    expect(trip.driver.photoUrl).toBe(m.photo.url);
+    await t.call('POST', `/v1/trips/${bk.body.id}/cancel`, tok.rider, { reason: 'changed_plans' });
+    await t.call('POST', '/v1/driver/offline', naledi);
+    // A red Corolla gets the painted red one.
+    expect((await t.call('GET', '/v1/vehicle-library/match?makeModel=Toyota%20Corolla&colour=Red', tok.rider)).body.photo).toMatchObject({ colour: 'red', painted: true });
+  });
+
+  it('blueprint rules: white only, same make and model, and a painted photo never replaces a real one', async () => {
+    const list = (await t.call('GET', '/v1/admin/vehicle-library', tok.admin)).body;
+    const polo = list.find((e: any) => e.model === 'Polo Vivo' && e.colour === 'grey');
+    const white = list.find((e: any) => e.model === 'Corolla' && e.colour === 'white');
+    const key = async () => (await upload(tok.admin)).body.key;
+    const post = async (b: any) => t.call('POST', '/v1/admin/vehicle-library', tok.admin, b);
+
+    expect((await post({ make: 'Volkswagen', model: 'Polo Vivo', colour: 'red', imageKey: await key(), paintedFrom: polo.id })).body.error.code).toBe('painted_from');  // grey is not a blueprint
+    expect((await post({ make: 'Toyota', model: 'Yaris', colour: 'red', imageKey: await key(), paintedFrom: white.id })).body.error.code).toBe('painted_from');       // other model
+    expect((await post({ make: 'Toyota', model: 'Corolla', colour: 'white', imageKey: await key(), paintedFrom: white.id })).body.error.code).toBe('painted_from');   // itself
+
+    // A real photo of a blue Corolla replaces the painted one ...
+    const real = await post({ make: 'Toyota', model: 'Corolla', colour: 'blue', imageKey: await key() });
+    expect(real.body).toMatchObject({ replaced: true, painted: false, paintedFrom: null });
+    // ... and repainting from the blueprint afterwards leaves the real photo alone.
+    const again = await post({ make: 'Toyota', model: 'Corolla', colour: 'blue', imageKey: await key(), paintedFrom: white.id });
+    expect(again.body).toMatchObject({ id: real.body.id, skipped: 'real_photo', painted: false });
+    // Repainting a colour that is still painted replaces the painted photo.
+    const green = await post({ make: 'Toyota', model: 'Corolla', colour: 'green', imageKey: await key(), paintedFrom: white.id });
+    expect(green.body).toMatchObject({ replaced: true, painted: true, paintedFrom: white.id });
+    expect((await t.call('GET', '/v1/vehicle-library/match?makeModel=Toyota%20Corolla&colour=Blue', tok.rider)).body.photo).toMatchObject({ painted: false });
   });
 });

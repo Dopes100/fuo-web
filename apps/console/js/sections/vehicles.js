@@ -18,8 +18,11 @@ async function shrink(file) {
 }
 
 async function uploadPhoto(file) {
-  const blob = await shrink(file);
-  const type = blob.type || file.type;
+  return uploadBlob(await shrink(file), file.type);
+}
+
+async function uploadBlob(blob, fallbackType) {
+  const type = blob.type || fallbackType;
   const r = await api.post('/v1/uploads', { purpose: 'vehicle_photo', contentType: type, sizeBytes: blob.size });
   const res = await fetch(r.upload.url, { method: r.upload.method || 'PUT', headers: r.upload.headers || { 'Content-Type': type }, body: blob });
   if (!res.ok) throw new Error('The photo did not upload. Try again.');
@@ -27,10 +30,31 @@ async function uploadPhoto(file) {
   return r.key;
 }
 
+/* Blueprint: a photo of a WHITE car is repainted in every other colour in the browser (js/paint.js).
+ * Painted at 960 px wide, the size the painter is tuned for. */
+const BP_WHY = { no_body: 'no car body found', not_white: 'the car is not white (or the photo is too dark)', too_small: 'the car is too small in the photo' };
+async function blueprint(file) {
+  const img = await createImageBitmap(file);
+  const w = Math.min(960, img.width), h = Math.round(img.height * (w / img.width));
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const data = g.getImageData(0, 0, w, h), m = self.FuoPaint.mask(data);
+  const out = { ok: m.ok, why: BP_WHY[m.reason] || m.reason, base: null, paints: {} };
+  if (!m.ok) return out;
+  const toBlob = () => new Promise((res) => c.toBlob(res, 'image/webp', 0.82));
+  out.base = await toBlob();
+  for (const [k, rgb] of Object.entries(self.FuoPaint.PAINT)) {
+    const o = g.createImageData(w, h); self.FuoPaint.paint(data, m, rgb, o); g.putImageData(o, 0, 0);
+    const blob = await toBlob();
+    out.paints[k] = { blob, url: URL.createObjectURL(blob), keep: true };
+  }
+  return out;
+}
+
 export default {
   id: 'vehicles', title: 'Vehicle library', nav: 'Vehicles', icon: 'car', roles: ['admin'],
   mount({ head, body }) {
-    let rows = null, missing = [], classes = [], alive = true, preview = null, prefill = null;
+    let rows = null, missing = [], classes = [], alive = true, preview = null, prefill = null, bp = null, bpFile = null, bpOn = true;
 
     function render() {
       const r = Array.isArray(rows) ? rows : [];
@@ -56,6 +80,7 @@ export default {
             <select id="vl-cls" name="rideClass"><option value="">No, just match drivers’ cars</option>${classes.map((c) => html`<option value="${c.key}">${c.name}${c.photo ? ` (replaces ${c.photo.make} ${c.photo.model})` : ''}</option>`)}</select>
             <label for="vl-file">Photo</label><input id="vl-file" name="file" type="file" accept="image/jpeg,image/png,image/webp" required>
             ${preview ? html`<img class="vlprev" src="${preview}" alt="Photo to upload">` : ''}
+            <div id="vl-bp"></div>
             <p class="xs mut">Side-front view of the whole car on a plain background works best. Use your own photo or one you have the rights to. The photo is shrunk to 1280 px before it is sent.</p>
             <div id="vl-err" role="alert"></div>
             <button class="btn brand full" type="submit">${ic('check')}Add to library</button>
@@ -71,6 +96,7 @@ export default {
             <div class="row between nw" style="margin-top:10px"><b>${x.make} ${x.model}</b>${x.active ? '' : tag('', 'Off')}</div>
             <div class="row sm" style="margin-top:4px">${swatch(x.colour)}${words(x.colour)}${x.rideClass ? html` · ${tag('blue', `Example for ${(classes.find((c) => c.key === x.rideClass) || {}).name || words(x.rideClass)}`)}` : ''}</div>
             ${x.aliases && x.aliases.length ? html`<div class="xs mut" style="margin-top:4px">Also: ${x.aliases.join(', ')}</div>` : ''}
+            ${x.painted ? html`<div style="margin-top:6px">${tag('', 'Painted from blueprint')}</div>` : r.some((y) => y.paintedFrom === x.id && y.active) ? html`<div style="margin-top:6px">${tag('green', `Blueprint · ${r.filter((y) => y.paintedFrom === x.id && y.active).length} painted colours`)}</div>` : ''}
             <div class="xs mut" style="margin-top:4px">${x.vehiclesMatched} driver car${x.vehiclesMatched === 1 ? '' : 's'} · ${x.demoPhoto ? 'demo photo' : `added ${when(x.createdAt)}`}</div>
             <div class="row" style="margin-top:10px;flex-wrap:wrap">
               ${x.active ? html`<button class="btn xs ghost" data-a="off" data-v="${x.id}">Turn off</button>` : html`<button class="btn xs ghost" data-a="on" data-v="${x.id}">Turn on</button>`}
@@ -94,7 +120,31 @@ export default {
       const img = body.querySelector('.vlprev');
       if (img && preview) img.src = preview;
       else if (preview) inp.insertAdjacentHTML('afterend', `<img class="vlprev" src="${preview}" alt="Photo to upload">`);
+      showBp();
     });
+    const dropBp = () => { if (bp) for (const p of Object.values(bp.paints)) URL.revokeObjectURL(p.url); bp = null; bpFile = null; };
+    // The blueprint panel: only for a white car. It paints the photo in the other colours for the admin to check.
+    async function showBp() {
+      const box = body.querySelector('#vl-bp'), form = body.querySelector('#vl-f');
+      if (!box || !form) return;
+      const file = form.file.files && form.file.files[0], colour = (form.querySelector('input[name=colour]:checked') || {}).value;
+      if (!file || colour !== 'white') { box.innerHTML = ''; return; }
+      if (bpFile !== file) {
+        dropBp(); bpFile = file;
+        set(box, html`<div class="card flush vlbp"><span class="spin"></span> Painting the other colours…</div>`);
+        try { const r = await blueprint(file); if (bpFile !== file) return; bp = r; }
+        catch (ex) { bp = { ok: false, why: errMsg(ex), paints: {} }; }
+      }
+      if (!bp.ok) { set(box, html`<div class="alert warn vlbp">${ic('alert')}<div class="sm">This photo can’t be used as a blueprint: ${bp.why}. It will be added as a white car only.</div></div>`); return; }
+      set(box, html`<div class="card flush vlbp">
+        <label class="chk" style="margin:0"><input type="checkbox" id="vl-bpon" ${bpOn ? html`checked` : ''}><b>Blueprint: also add this car in the other colours</b></label>
+        <p class="xs mut" style="margin:6px 0 0">The computer repaints the body of your white photo. Glass, wheels, lights and grille stay as they are. Untick any colour that looks wrong (shaded corners can stay white). Riders are never shown a painted photo of a colour a driver didn’t register, and a real photo you add later always replaces a painted one.</p>
+        ${bpOn ? html`<div class="vlbpg">${Object.entries(bp.paints).map(([k, p]) => html`<label class="vlbpc ${p.keep ? '' : 'off'}"><img src="${p.url}" alt="${`${words(k)}, painted`}"><span class="chk xs"><input type="checkbox" data-bpk="${k}" ${p.keep ? html`checked` : ''}>${swatch(k)}${words(k)}</span></label>`)}</div>` : ''}
+      </div>`);
+    }
+    const offCol = on(body, 'change', 'input[name=colour]', () => showBp());
+    const offBpOn = on(body, 'change', '#vl-bpon', (e, inp) => { bpOn = inp.checked; showBp(); });
+    const offBpK = on(body, 'change', '[data-bpk]', (e, inp) => { bp.paints[inp.dataset.bpk].keep = inp.checked; inp.closest('.vlbpc').classList.toggle('off', !inp.checked); });
     const offSub = on(body, 'submit', '#vl-f', async (e, form) => {
       e.preventDefault();
       const err = body.querySelector('#vl-err');
@@ -105,11 +155,23 @@ export default {
       const btn = form.querySelector('button[type=submit]');
       btn.disabled = true; btn.textContent = 'Uploading…';
       try {
-        const imageKey = await uploadPhoto(file);
+        const useBp = colour === 'white' && bpOn && bp && bp.ok && bpFile === file;
+        const imageKey = useBp ? await uploadBlob(bp.base, 'image/webp') : await uploadPhoto(file);
         const aliases = form.aliases.value.split(',').map((s) => s.trim()).filter(Boolean);
         const r = await api.post('/v1/admin/vehicle-library', { make, model, colour, imageKey, ...(aliases.length ? { aliases } : {}), ...(form.rideClass.value ? { rideClass: form.rideClass.value } : {}) });
-        toast(r.replaced ? `Photo replaced: ${words(colour)} ${make} ${model}` : `Added: ${words(colour)} ${make} ${model}`);
-        prefill = null; if (preview) URL.revokeObjectURL(preview); preview = null;
+        let painted = 0, kept = 0;
+        if (useBp) {
+          const todo = Object.entries(bp.paints).filter(([, p]) => p.keep);
+          for (const [i, [k, p]] of todo.entries()) {
+            btn.textContent = `Adding painted colours ${i + 1}/${todo.length}…`;
+            const pk = await uploadBlob(p.blob, 'image/webp');
+            const pr = await api.post('/v1/admin/vehicle-library', { make, model, colour: k, imageKey: pk, paintedFrom: r.id, ...(aliases.length ? { aliases } : {}) });
+            if (pr.skipped) kept++; else painted++;
+          }
+        }
+        toast((r.replaced ? `Photo replaced: ${words(colour)} ${make} ${model}` : `Added: ${words(colour)} ${make} ${model}`)
+          + (useBp ? ` + ${painted} painted colour${painted === 1 ? '' : 's'}${kept ? ` (${kept} real photo${kept === 1 ? '' : 's'} kept)` : ''}` : ''));
+        prefill = null; if (preview) URL.revokeObjectURL(preview); preview = null; dropBp();
         await load();
       } catch (ex) {
         set(err, html`<div class="alert bad">${ic('alert')}<div class="sm">${errMsg(ex)}</div></div>`);
@@ -131,6 +193,6 @@ export default {
       if (r) load();
     });
     load();
-    return () => { alive = false; offFile(); offSub(); offPre(); offAct(); if (preview) URL.revokeObjectURL(preview); };
+    return () => { alive = false; offFile(); offSub(); offPre(); offAct(); offCol(); offBpOn(); offBpK(); dropBp(); if (preview) URL.revokeObjectURL(preview); };
   },
 };

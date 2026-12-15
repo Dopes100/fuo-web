@@ -238,10 +238,12 @@ A photo for each make, model and colour. A driver's car is shown with a photo on
 | `GET` | `/v1/vehicle-library/:id/photo` | Public. The image itself (cached a day) |
 | `GET` | `/v1/admin/vehicle-library` | Admin. Every photo, with how many drivers' cars each one matches |
 | `GET` | `/v1/admin/vehicle-library/missing` | Admin. Drivers' cars with no photo yet, most common first |
-| `POST` | `/v1/admin/vehicle-library` | Admin. `{make, model, colour, aliases?, rideClass?, imageKey}`. Upload the photo first (purpose `vehicle_photo`). The same make, model and colour again replaces the photo |
+| `POST` | `/v1/admin/vehicle-library` | Admin. `{make, model, colour, aliases?, rideClass?, imageKey, paintedFrom?}`. Upload the photo first (purpose `vehicle_photo`). The same make, model and colour again replaces the photo. `paintedFrom` is the id of a white photo of the same make and model that this photo was painted from (blueprint); a painted photo never replaces a real one (the answer then says `skipped: "real_photo"`), and a real photo replaces a painted one |
 | `PATCH` | `/v1/admin/vehicle-library/:id` | Admin. `{active?, rideClass?, aliases?}`: turn off or on, set or clear the class example |
 
-Also: `GET /v1/ride-classes` gives each class a `photo` (or `null`); a trip's `driver.photoUrl` and the driver's `PUT /v1/driver/vehicle` and `GET /v1/driver/me` (`readiness.vehicle.photo`) give the matched photo or `null`.
+**Blueprints.** The staff console repaints a photo of a **white** car in the other 12 colours in the browser (`apps/console/js/paint.js`): it finds the bright, colourless, smooth body panels and recolours them, keeping shading and reflections; glass, wheels, lights and grille are left alone. The admin ticks the colours that look right, and each one is saved with `paintedFrom`. Photos carry `painted: true` and the app labels them *Colour preview*. A photo that isn't a white car is refused as a blueprint.
+
+Also: `GET /v1/ride-classes` gives each class a `photo` (or `null`); a trip's `driver.photoUrl` (and `driver.photoPainted`) and the driver's `PUT /v1/driver/vehicle` and `GET /v1/driver/me` (`readiness.vehicle.photo`) give the matched photo or `null`.
 
 ## Help desk
 

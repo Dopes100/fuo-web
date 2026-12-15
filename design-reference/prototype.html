@@ -219,6 +219,10 @@ input[type=file]{padding:9px;font-size:calc(12.5px*var(--fs))}
 .vsw{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid rgba(127,127,127,.45);flex:none}
 .vlg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:12px}.vlc img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:var(--pan2)}.vlc.off{opacity:.55}
 .vlpv{display:block;width:100%;max-width:300px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin-top:8px}
+.vlpvw{position:absolute;left:6px;top:6px;background:#14120ea0;color:#fff;border-radius:99px;padding:2px 8px;font-size:calc(10.5px*var(--fs));font-weight:500;letter-spacing:.01em}.vlx{position:relative}.vlx .vlpvw{left:16px;top:16px}
+.vlbp{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--pan)}.vlbpon{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;color:inherit;text-align:left;font-size:calc(13px*var(--fs))}
+.vlbx{flex:none;width:16px;height:16px;border-radius:4px;border:1.5px solid var(--mut);display:inline-block;position:relative}[aria-checked=true]>.vlbx,[aria-checked=true]>span>.vlbx{background:var(--ink);border-color:var(--ink)}[aria-checked=true]>.vlbx::after,[aria-checked=true]>span>.vlbx::after{content:'';position:absolute;left:4.5px;top:1px;width:4px;height:8px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.vlbpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}.vlbpc{background:none;border:0;padding:0;color:inherit;text-align:left}.vlbpc img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px}.vlbpc>span{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:calc(12px*var(--fs))}.vlbpc[aria-checked=false] img{opacity:.35}
 .opt[aria-pressed=true]:has(+.pax){border-radius:18px 18px 0 0;border-bottom-color:transparent;box-shadow:none}
 .pax{border:2px solid var(--acc);border-top:0;border-radius:0 0 18px 18px;margin-top:-2px;padding:8px 14px 14px;background:color-mix(in srgb,var(--acc) 8%,var(--pan))}
 @keyframes paxin{from{opacity:0;transform:translateY(-6px)}}
@@ -700,6 +704,212 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'dark'</script>
+<script>/* Same painter as the staff console (apps/console/js/paint.js). */
+/* FUO blueprint painter.
+ * Takes one photo of a WHITE car and repaints the body panels in another colour.
+ * Pure pixel maths on {data,width,height} (canvas ImageData shape), no libraries.
+ * Used by the staff console (vehicle library) and by the seed generator; the demo inlines a copy.
+ *
+ * How it works: the body of a white car is bright, colourless and smooth. Those pixels are
+ * grouped into connected areas; big areas away from the photo's edge are the body, small ones
+ * next to it are mirrors and handles. Glass, tyres, grille, lights and the background are left
+ * alone. Each body pixel keeps its shading (lightness relative to the typical body lightness)
+ * and bright highlights stay as reflections. Shaded corners can stay white: an admin checks
+ * every painted colour before saving it.
+ */
+(function (root) {
+  'use strict';
+
+  // Paint colours, sRGB. White is the blueprint itself.
+  var PAINT = {
+    black: [22, 23, 26], silver: [178, 182, 188], grey: [112, 116, 122], red: [172, 22, 28],
+    blue: [28, 64, 150], green: [28, 92, 52], yellow: [226, 180, 20], orange: [214, 96, 20],
+    brown: [92, 60, 38], beige: [200, 184, 150], gold: [176, 140, 60], maroon: [98, 20, 34]
+  };
+
+  function dilate(m, w, h, it, within) {
+    var cur = m, nxt;
+    for (var k = 0; k < it; k++) {
+      nxt = new Uint8Array(cur);
+      for (var y = 0; y < h; y++) {
+        var row = y * w;
+        for (var x = 0; x < w; x++) {
+          var i = row + x;
+          if (cur[i]) continue;
+          if ((x > 0 && cur[i - 1]) || (x < w - 1 && cur[i + 1]) || (y > 0 && cur[i - w]) || (y < h - 1 && cur[i + w])) {
+            if (!within || within[i]) nxt[i] = 1;
+          }
+        }
+      }
+      cur = nxt;
+    }
+    return cur;
+  }
+
+  function erode(m, w, h, it) {
+    var cur = m, nxt;
+    for (var k = 0; k < it; k++) {
+      nxt = new Uint8Array(cur);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          var i = y * w + x;
+          if (!cur[i]) continue;
+          // outside the image counts as empty (same as scipy's default border)
+          if (x === 0 || x === w - 1 || y === 0 || y === h - 1 || !cur[i - 1] || !cur[i + 1] || !cur[i - w] || !cur[i + w]) nxt[i] = 0;
+        }
+      }
+      cur = nxt;
+    }
+    return cur;
+  }
+
+  // 4-connected components. Returns {lab, n, size, edge, minY, maxY} (labels start at 1).
+  function label(m, w, h) {
+    var lab = new Int32Array(w * h), stack = new Int32Array(w * h), n = 0;
+    var size = [0], edge = [false], minY = [0], maxY = [0];
+    for (var s = 0; s < w * h; s++) {
+      if (!m[s] || lab[s]) continue;
+      n++; var sp = 0, cnt = 0, ed = false, y0 = h, y1 = 0;
+      stack[sp++] = s; lab[s] = n;
+      while (sp) {
+        var i = stack[--sp], x = i % w, y = (i - x) / w; cnt++;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) ed = true;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = n; stack[sp++] = i - 1; }
+        if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = n; stack[sp++] = i + 1; }
+        if (y > 0 && m[i - w] && !lab[i - w]) { lab[i - w] = n; stack[sp++] = i - w; }
+        if (y < h - 1 && m[i + w] && !lab[i + w]) { lab[i + w] = n; stack[sp++] = i + w; }
+      }
+      size.push(cnt); edge.push(ed); minY.push(y0); maxY.push(y1);
+    }
+    return { lab: lab, n: n, size: size, edge: edge, minY: minY, maxY: maxY };
+  }
+
+  function fillHoles(m, w, h) {
+    var out = new Uint8Array(w * h), seen = new Uint8Array(w * h), stack = new Int32Array(w * h), sp = 0, i, x, y;
+    function push(j) { if (!m[j] && !seen[j]) { seen[j] = 1; stack[sp++] = j; } }
+    for (x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (sp) {
+      i = stack[--sp]; x = i % w; y = (i - x) / w;
+      if (x > 0) push(i - 1); if (x < w - 1) push(i + 1); if (y > 0) push(i - w); if (y < h - 1) push(i + w);
+    }
+    for (i = 0; i < w * h; i++) out[i] = seen[i] ? 0 : 1;
+    return out;
+  }
+
+  // Local standard deviation of v over a (2r+1)^2 window, using integral images.
+  function localStd(v, w, h, r) {
+    var W = w + 1, s1 = new Float64Array(W * (h + 1)), s2 = new Float64Array(W * (h + 1)), out = new Float32Array(w * h);
+    for (var y = 0; y < h; y++) {
+      var a = 0, b = 0;
+      for (var x = 0; x < w; x++) {
+        var t = v[y * w + x]; a += t; b += t * t;
+        s1[(y + 1) * W + x + 1] = s1[y * W + x + 1] + a;
+        s2[(y + 1) * W + x + 1] = s2[y * W + x + 1] + b;
+      }
+    }
+    for (y = 0; y < h; y++) {
+      var y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+      for (x = 0; x < w; x++) {
+        var x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), n = (y1 - y0) * (x1 - x0);
+        var m1 = (s1[y1 * W + x1] - s1[y0 * W + x1] - s1[y1 * W + x0] + s1[y0 * W + x0]) / n;
+        var m2 = (s2[y1 * W + x1] - s2[y0 * W + x1] - s2[y1 * W + x0] + s2[y0 * W + x0]) / n;
+        out[y * w + x] = Math.sqrt(Math.max(m2 - m1 * m1, 0));
+      }
+    }
+    return out;
+  }
+
+  function blur1(a, w, h) {
+    var k = [0.054, 0.244, 0.403, 0.244, 0.054], t = new Float32Array(w * h), o = new Float32Array(w * h), x, y, j, s;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      s = 0; for (j = -2; j <= 2; j++) s += k[j + 2] * a[y * w + Math.min(w - 1, Math.max(0, x + j))]; t[y * w + x] = s;
+    }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      s = 0; for (j = -2; j <= 2; j++) s += k[j + 2] * t[Math.min(h - 1, Math.max(0, y + j)) * w + x]; o[y * w + x] = s;
+    }
+    return o;
+  }
+
+  /* Finds the painted body of a white car. Returns {alpha, ref, coverage, ok, reason}. */
+  function mask(img) {
+    var w = img.width, h = img.height, d = img.data, N = w * h, i;
+    var L = new Float32Array(N), S = new Float32Array(N);
+    for (i = 0; i < N; i++) {
+      var r = d[i * 4] / 255, g = d[i * 4 + 1] / 255, b = d[i * 4 + 2] / 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      L[i] = (mx + mn) / 2; S[i] = (mx - mn) / Math.max(mx, 1e-6);
+    }
+    var sd = localStd(L, w, h, 3);
+    var cand = new Uint8Array(N);
+    for (i = 0; i < N; i++) cand[i] = (L[i] > 0.62 && S[i] < 0.14 && sd[i] < 0.06) ? 1 : 0;
+    var c = label(cand, w, h), bigMin = 0.004 * N, big = new Uint8Array(c.n + 1), keep = new Uint8Array(N), k;
+    // The car is the largest bright area; other large areas count only if they are within 24 px of it
+    // (hood, doors and boot are split by panel lines; bright patches of background are further away).
+    var bm = new Uint8Array(N), first = 0, near;
+    for (k = 1; k <= c.n; k++) if (c.size[k] >= bigMin && !c.edge[k] && (!first || c.size[k] > c.size[first])) first = k;
+    if (!first) return { ok: false, reason: 'no_body', alpha: new Float32Array(N), ref: 1, coverage: 0 };
+    big[first] = 1;
+    for (var grew = true; grew;) {
+      for (i = 0; i < N; i++) bm[i] = big[c.lab[i]];
+      near = dilate(bm, w, h, 24); grew = false;
+      for (i = 0; i < N; i++) { k = c.lab[i]; if (k && near[i] && !big[k] && c.size[k] >= bigMin && !c.edge[k]) { big[k] = 1; grew = true; } }
+    }
+    // small areas (mirrors, handles) count if at least half of them lies within 24 px of the body, or within
+    // 40 px when they are as colourless as white paint (a mirror sticks out further; beige background is not grey)
+    var near40 = dilate(near, w, h, 16), inNear = new Int32Array(c.n + 1), in40 = new Int32Array(c.n + 1), sumS = new Float64Array(c.n + 1);
+    for (i = 0; i < N; i++) { k = c.lab[i]; if (k) { if (near[i]) inNear[k]++; if (near40[i]) in40[k]++; sumS[k] += S[i]; } }
+    for (i = 0; i < N; i++) {
+      k = c.lab[i];
+      if (k && !c.edge[k] && (big[k] || (c.size[k] >= 40 && c.size[k] < bigMin &&
+          (inNear[k] * 2 >= c.size[k] || (in40[k] * 2 >= c.size[k] && sumS[k] / c.size[k] < 0.04))))) keep[i] = 1;
+    }
+    // second pass: curved bright parts with more shading (mirror caps), right next to the body, not low down
+    var c2m = new Uint8Array(N);
+    for (i = 0; i < N; i++) c2m[i] = (!keep[i] && L[i] > 0.66 && S[i] < 0.14 && sd[i] < 0.11) ? 1 : 0;
+    var c2 = label(c2m, w, h), nearb = dilate(keep, w, h, 6), touch = new Uint8Array(c2.n + 1);
+    for (i = 0; i < N; i++) if (c2.lab[i] && nearb[i]) touch[c2.lab[i]] = 1;
+    var lowY = Math.floor(0.55 * h);
+    for (i = 0; i < N; i++) { k = c2.lab[i]; if (k && touch[k] && c2.size[k] >= 30 && c2.maxY[k] < lowY) keep[i] = 1; }
+    keep = fillHoles(keep, w, h);
+    var bright = new Uint8Array(N);
+    for (i = 0; i < N; i++) bright[i] = (L[i] > 0.64 && S[i] < 0.16) ? 1 : 0;
+    keep = dilate(keep, w, h, 4, bright);
+    keep = erode(dilate(keep, w, h, 2), w, h, 2);
+    var a = new Float32Array(N), ls = [];
+    for (i = 0; i < N; i++) if (keep[i]) { a[i] = Math.min(1, Math.max(0, (L[i] - 0.56) / 0.12)); ls.push(L[i]); }
+    a = blur1(a, w, h);
+    ls.sort(function (p, q) { return p - q; });
+    var ref = ls[Math.floor(0.6 * (ls.length - 1))], coverage = ls.length / N;
+    var ok = coverage >= 0.08 && ref >= 0.8, reason = ok ? null : (ref < 0.8 ? 'not_white' : 'too_small');
+    return { ok: ok, reason: reason, alpha: a, ref: ref, coverage: coverage };
+  }
+
+  /* Repaints into a new {data,width,height}; rgb is [r,g,b] 0-255. */
+  function paint(img, m, rgb, out) {
+    var w = img.width, h = img.height, d = img.data, N = w * h, o = out || { width: w, height: h, data: new Uint8ClampedArray(d.length) };
+    var C = [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255], ref = m.ref, span = 1 / ref - 1;
+    for (var i = 0; i < N; i++) {
+      var p = i * 4, al = m.alpha[i];
+      o.data[p + 3] = d[p + 3];
+      if (al <= 0.002) { o.data[p] = d[p]; o.data[p + 1] = d[p + 1]; o.data[p + 2] = d[p + 2]; continue; }
+      var r = d[p] / 255, g = d[p + 1] / 255, b = d[p + 2] / 255;
+      var f = ((Math.max(r, g, b) + Math.min(r, g, b)) / 2) / ref;
+      var hi = Math.min(1, Math.max(0, (f - 1) / span)), hs = Math.pow(hi, 1.6) * 0.85, base = Math.min(f, 1);
+      for (var c = 0; c < 3; c++) {
+        var nv = C[c] * base + (1 - C[c]) * hs, ov = d[p + c] / 255;
+        o.data[p + c] = Math.round(255 * Math.min(1, Math.max(0, ov * (1 - al) + nv * al)));
+      }
+    }
+    return o;
+  }
+
+  var api = { PAINT: PAINT, mask: mask, paint: paint };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.FuoPaint = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
 </head>
 <body>
 <header class="top"><div class="topin">
@@ -900,7 +1110,10 @@ const VSW={white:'#f4f4f4',black:'#111',silver:'#c0c4c8',grey:'#7d8288',red:'#c4
 const VSYN={gray:'grey',charcoal:'grey',graphite:'grey',gunmetal:'grey',titanium:'grey',platinum:'silver',burgundy:'maroon',wine:'maroon',navy:'blue',cream:'beige',champagne:'beige',bronze:'brown'};
 const VLIB0=[{id:'vl1',make:'Volkswagen',model:'Polo Vivo',colour:'grey',al:[],cls:'saver',src:'car/lib/vw-polo-vivo-grey.webp',demo:true,on:true},
  {id:'vl2',make:'Mercedes-Benz',model:'C-Class',colour:'red',al:['C200','C220','C300'],cls:'premium',src:'car/lib/mercedes-c-class-red.webp',demo:true,on:true},
- {id:'vl3',make:'Mercedes-Benz',model:'V-Class',colour:'black',al:['V300','V250','V220'],cls:'exec',src:'car/lib/mercedes-v-class-black.webp',demo:true,on:true}];
+ {id:'vl3',make:'Mercedes-Benz',model:'V-Class',colour:'black',al:['V300','V250','V220'],cls:'exec',src:'car/lib/mercedes-v-class-black.webp',demo:true,on:true},
+ /* Blueprint: one white Corolla photo; the other colours were painted from it by the same painter the admin uses. */
+ {id:'vl4',make:'Toyota',model:'Corolla',colour:'white',al:[],cls:'economy',src:'car/lib/toyota-corolla-white.webp',demo:true,on:true},
+ ...['black','silver','grey','red','blue','green','yellow','orange','brown','beige','gold','maroon'].map((c,i)=>({id:'vl'+(5+i),make:'Toyota',model:'Corolla',colour:c,al:[],cls:null,src:`car/lib/toyota-corolla-${c}.webp`,demo:true,on:true,pf:'vl4'}))];
 const VMK=[['vw','volkswagen'],['mercedes','mercedesbenz','merc','benz','mb'],['landrover','rangerover'],['chevrolet','chev','chevy']];
 const vnorm=x=>String(x??'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 function vcol(x){const w=String(x??'').toLowerCase().split(/[^a-z]+/).filter(Boolean);for(let i=w.length-1;i>=0;i--)if(VCOL.includes(w[i]))return w[i];for(let i=w.length-1;i>=0;i--)if(VSYN[w[i]])return VSYN[w[i]];return null}
@@ -911,9 +1124,10 @@ const vlCls=k=>vlib().filter(e=>e.cls===k).slice(-1)[0]||null;
 const vcap=x=>x.charAt(0).toUpperCase()+x.slice(1);
 const vlName=e=>`${vcap(e.colour)} ${e.make} ${e.model}`;
 /* Trip card: the library photo of this driver's car with their plate, or the class picture when there is no exact match. */
-function vlHero(d){const e=vlFor(d.car,d.color);return e?`<div class="vlph"><img src="${esc(e.src)}" alt="${esc(`Your car: ${d.color} ${d.car}, plate ${d.plate}`)}" decoding="async">${plate(d.plate)}</div>`:pic(carImg(d.car,d.color,d.cls),'hero')}
+const vlPv=e=>e&&e.pf?'<span class="vlpvw">Colour preview</span>':'';
+function vlHero(d){const e=vlFor(d.car,d.color);return e?`<div class="vlph"><img src="${esc(e.src)}" alt="${esc(`Your car: ${d.color} ${d.car}, plate ${d.plate}${e.pf?'. Colour preview':''}`)}" decoding="async">${vlPv(e)}${plate(d.plate)}</div>`:pic(carImg(d.car,d.color,d.cls),'hero')}
 /* Booking: the example car for the chosen class. */
-function vlClass(k){const e=vlCls(k);return e?`<div class="vlx"><img src="${esc(e.src)}" alt="${esc(`Example car for ${CN[k]}: ${vlName(e)}`)}" decoding="async"><p class="xs mut">${esc(CN[k])}: cars like this ${esc(vlName(e))}. You'll see your driver's own car, colour and number plate as soon as they accept.</p></div>`:''}
+function vlClass(k){const e=vlCls(k);return e?`<div class="vlx"><img src="${esc(e.src)}" alt="${esc(`Example car for ${CN[k]}: ${vlName(e)}`)}" decoding="async">${vlPv(e)}<p class="xs mut">${esc(CN[k])}: cars like this ${esc(vlName(e))}. You'll see your driver's own car, colour and number plate as soon as they accept.</p></div>`:''}
 
 const isParcel=k=>CK[k]&&CK[k].g.startsWith('Deliver');
 
@@ -1080,6 +1294,7 @@ function migrate(){
  S.prefs=S.prefs||{chat:'any',wait:true};S.gw=S.gw||{list:[]};S.ls=S.ls||{stage:2};
  for(const d of S.drivers)if(!CK[d.cls])d.cls=OLDC[d.cls]||'saver';
  if(!S.vlib){S.vlib=VLIB0.map(e=>({...e,al:e.al.slice()}));const a=D('d1'),b=D('d7');if(a)a.color='Grey';if(b)b.color='Red'}
+ if(!S.vlib.some(e=>e.id==='vl4')){const own=S.vlib.some(e=>e.on&&e.cls==='economy');for(const e of VLIB0.filter(x=>/^vl([4-9]|1[0-6])$/.test(x.id)))if(!S.vlib.some(x=>x.on&&vnorm(x.make)===vnorm(e.make)&&vnorm(x.model)===vnorm(e.model)&&x.colour===e.colour))S.vlib.push({...e,al:[],cls:own?null:e.cls})}
  if(S.ui&&!CN[S.ui.cls])S.ui.cls='saver';
 }
 migrate();
@@ -1754,10 +1969,14 @@ function vVlib(){const L=S.vlib||[],f=ui.vlf||{},mi=vlMissing(),sw=c=>`<span cla
  <label style="margin-top:10px;display:block">Other names drivers use (optional)<input id="vl-al" value="${esc(f.al||'')}" placeholder="e.g. V300, V250" maxlength="120"></label>
  <label style="margin-top:10px;display:block">Example photo for a ride class (optional)<select id="vl-cls"><option value="">No, just match drivers' cars</option>${CLS.filter(c=>!isParcel(c.k)).map(c=>`<option value="${c.k}"${f.cls===c.k?' selected':''}>${esc(c.n)}${vlCls(c.k)?` (replaces ${esc(vlCls(c.k).make+' '+vlCls(c.k).model)})`:''}</option>`).join('')}</select></label>
  <label style="margin-top:10px;display:block">Photo<input id="vl-file" type="file" accept="image/jpeg,image/png,image/webp"></label>${f.img?`<img class="vlpv" src="${f.img}" alt="Photo to upload">`:''}
+ ${f.img&&f.colour==='white'&&f.bp?(f.bp.ok?`<div class="vlbp"><button class="vlbpon" data-a="vlbpon" role="checkbox" aria-checked="${!f.bpOff}"><span class="vlbx"></span><b>Blueprint: also add this car in the other colours</b></button>
+  <p class="xs mut" style="margin-top:6px">The computer repaints the body of your white photo. Glass, wheels, lights and grille stay as they are. Untick any colour that looks wrong (shaded corners can stay white). A real photo added later always replaces a painted one.</p>
+  ${f.bpOff?'':`<div class="vlbpg">${Object.keys(f.bp.p).map(c=>`<button class="vlbpc" data-a="vlbpk" data-v="${c}" role="checkbox" aria-checked="${!f.bp.no[c]}"><img src="${f.bp.p[c]}" alt="${vcap(c)}, painted"><span><span class="vlbx"></span>${sw(c)}${vcap(c)}</span></button>`).join('')}</div>`}</div>`
+  :`<p class="sm mut vlbp" role="note">This photo can't be used as a blueprint: ${esc(f.bp.why)}. It will be added as a white car only.</p>`):''}
  <p class="xs mut" style="margin-top:6px">Side-front view of the whole car works best. Use your own photo or one you have the rights to. In this demo the photo is shrunk and kept in this browser only.</p>
  ${f.err?`<p class="sm" style="color:var(--sos);margin-top:8px" role="alert">${esc(f.err)}</p>`:''}<button class="btn pri full" data-a="vladd" style="margin-top:12px">${ic('check')}Add to library</button></div>
  <h3 style="margin-top:22px">Drivers' cars without a photo</h3><div class="list">${mi.length?mi.slice(0,12).map(m=>`<div class="li" style="background:var(--pan);box-shadow:var(--sh)"><span class="lrow">${m.c?sw(m.c):''}<span><b>${esc(m.car)}</b> · ${esc(m.color)}<br><span class="xs mut">${m.n} car${m.n>1?'s':''} · ${m.cls.map(k=>esc(CN[k]||k)).join(', ')}</span></span></span><button class="btn sm" data-a="vlpre" data-v="${esc(m.car+'|'+(m.c||''))}">Add photo</button></div>`).join(''):'<p class="sm mut">Every driver car has a photo.</p>'}${mi.length>12?`<p class="xs mut">and ${mi.length-12} more</p>`:''}</div></div>
- <div><h3>In the library</h3><div class="vlg">${L.map(e=>{const n=S.drivers.filter(d=>e.on&&vlFor(d.car,d.color)===e).length;return `<div class="card vlc${e.on?'':' off'}" style="margin-top:0"><img src="${esc(e.src)}" alt="${esc(vlName(e))}" decoding="async"><b style="display:block;margin-top:8px">${esc(e.make)} ${esc(e.model)}</b><div class="row nw sm" style="gap:6px;margin-top:3px">${sw(e.colour)}${vcap(e.colour)}${e.cls?` · ${tag('',`Example for ${CN[e.cls]}`)}`:''}</div>${e.al&&e.al.length?`<div class="xs mut" style="margin-top:3px">Also: ${esc(e.al.join(', '))}</div>`:''}<div class="xs mut" style="margin-top:3px">${n} driver car${n===1?'':'s'} · ${e.demo?'demo photo':'added in this demo'}${e.on?'':' · off'}</div><div class="row nw" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-a="vltog" data-v="${e.id}">${e.on?'Turn off':'Turn on'}</button>${e.cls?`<button class="btn sm" data-a="vlnocls" data-v="${e.id}">Not a class example</button>`:''}</div></div>`}).join('')}</div></div></div>`}
+ <div><h3>In the library</h3><div class="vlg">${L.map(e=>{const n=S.drivers.filter(d=>e.on&&vlFor(d.car,d.color)===e).length;return `<div class="card vlc${e.on?'':' off'}" style="margin-top:0"><img src="${esc(e.src)}" alt="${esc(vlName(e))}" decoding="async"><b style="display:block;margin-top:8px">${esc(e.make)} ${esc(e.model)}</b><div class="row nw sm" style="gap:6px;margin-top:3px">${sw(e.colour)}${vcap(e.colour)}${e.cls?` · ${tag('',`Example for ${CN[e.cls]}`)}`:''}</div>${e.al&&e.al.length?`<div class="xs mut" style="margin-top:3px">Also: ${esc(e.al.join(', '))}</div>`:''}${e.pf?`<div style="margin-top:5px">${tag('','Painted from blueprint')}</div>`:(()=>{const k=L.filter(x=>x.pf===e.id&&x.on).length;return k?`<div style="margin-top:5px">${tag('',`Blueprint · ${k} painted colour${k===1?'':'s'}`)}</div>`:''})()}<div class="xs mut" style="margin-top:3px">${n} driver car${n===1?'':'s'} · ${e.demo?'demo photo':'added in this demo'}${e.on?'':' · off'}</div><div class="row nw" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-a="vltog" data-v="${e.id}">${e.on?'Turn off':'Turn on'}</button>${e.cls?`<button class="btn sm" data-a="vlnocls" data-v="${e.id}">Not a class example</button>`:''}</div></div>`}).join('')}</div></div></div>`}
 /* admin */
 function vAdmin(){
  const pend=S.users.filter(u=>u.role==='Driver'&&u.status==='pending');
@@ -2785,14 +3004,20 @@ const A={
  vlcol:v=>{ui.vlf=ui.vlf||{};vlKeep();ui.vlf.colour=v},
  vlpre:v=>{const [car,c]=v.split('|');const w=car.split(' ');ui.vlf={make:w[0],model:w.slice(1).join(' '),colour:c||''};toast('Filled in. Choose the photo.')},
  vltog:v=>{const e=(S.vlib||[]).find(x=>x.id===v);if(!e)return;if(!e.on&&vlib().some(x=>x!==e&&vnorm(x.make)===vnorm(e.make)&&vnorm(x.model)===vnorm(e.model)&&x.colour===e.colour)){toast('There is already an active photo for this car and colour');return}e.on=!e.on;audit('admin.nomsa',`${e.on?'Turned on':'Turned off'} vehicle photo: ${vlName(e)}`);toast(e.on?'Photo turned on':'Photo turned off. Riders no longer see it.')},
+ vlbpon:()=>{vlKeep();ui.vlf.bpOff=!ui.vlf.bpOff},
+ vlbpk:v=>{vlKeep();const b=ui.vlf.bp;if(b)b.no[v]=!b.no[v]},
  vlnocls:v=>{const e=(S.vlib||[]).find(x=>x.id===v);if(e){e.cls=null;toast('No longer a class example')}},
  vladd:()=>{vlKeep();const f=ui.vlf||{};const make=(f.make||'').trim(),model=(f.model||'').trim();
   f.err=!make?'Enter the make.':!model?'Enter the model.':!f.colour?'Pick the colour.':!f.img?'Choose a photo.':'';ui.vlf=f;if(f.err)return;
   S.vlib=S.vlib||[];const al=(f.al||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,10);
   const old=S.vlib.find(x=>x.on&&vnorm(x.make)===vnorm(make)&&vnorm(x.model)===vnorm(model)&&x.colour===f.colour);
   if(f.cls)S.vlib.forEach(x=>{if(x.cls===f.cls)x.cls=null});
-  if(old){old.src=f.img;old.demo=false;if(al.length)old.al=al;if(f.cls)old.cls=f.cls}else S.vlib.push({id:nid('VL'),make,model,colour:f.colour,al,cls:f.cls||null,src:f.img,demo:false,on:true});
-  audit('admin.nomsa',`${old?'Replaced':'Added'} vehicle photo: ${vcap(f.colour)} ${make} ${model}`);toast(`${old?'Photo replaced':'Added'}: ${vcap(f.colour)} ${make} ${model}`);ui.vlf={}},
+  let me=old;if(old){old.src=f.img;old.demo=false;old.pf=null;if(al.length)old.al=al;if(f.cls)old.cls=f.cls}else S.vlib.push(me={id:nid('VL'),make,model,colour:f.colour,al,cls:f.cls||null,src:f.img,demo:false,on:true});
+  /* Blueprint: add the painted colours. A painted photo never replaces a real one. */
+  let pn=0,kept=0;if(f.colour==='white'&&f.bp&&f.bp.ok&&!f.bpOff)for(const c of Object.keys(f.bp.p)){if(f.bp.no[c])continue;
+   const o=S.vlib.find(x=>x.on&&vnorm(x.make)===vnorm(make)&&vnorm(x.model)===vnorm(model)&&x.colour===c);
+   if(o&&!o.pf){kept++;continue}pn++;if(o){o.src=f.bp.p[c];o.demo=false;o.pf=me.id}else S.vlib.push({id:nid('VL'),make,model,colour:c,al:al.slice(),cls:null,src:f.bp.p[c],demo:false,on:true,pf:me.id})}
+  audit('admin.nomsa',`${old?'Replaced':'Added'} vehicle photo: ${vcap(f.colour)} ${make} ${model}${pn?` + ${pn} painted colours`:''}`);toast(`${old?'Photo replaced':'Added'}: ${vcap(f.colour)} ${make} ${model}${pn||kept?` + ${pn} painted colour${pn===1?'':'s'}${kept?` (${kept} real photo${kept===1?'':'s'} kept)`:''}`:''}`);ui.vlf={}},
  snap:()=>{if(Date.now()-NOCLK<400)return;ui.snap=ui.snap==='peek'?'half':'peek'},
  recentre:()=>{ui.mv=null},
  pk:v=>{const f=v||'to';const id=f==='from'?ui.from:f==='to'?ui.to:(ui.stops||[])[+f.slice(1)];const q=P(id)||P(ui.from);ui.pk=f;ui.wto=null;W.q='';W.res=[];if(W.on)micStop();const w=34,h=w*fmH()/fmW();ui.mv=[q.p[0]-w/2,q.p[1]-h*.31,w,h];ui.mvk='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')},
@@ -3071,10 +3296,17 @@ document.addEventListener('input',e=>{if(e.target.id==='wto-q'){wType(e.target.v
  if(e.target.id==='ac-cv')e.target.value=e.target.value.replace(/\D/g,'').slice(0,4);if(e.target.dataset.m&&e.target.tagName!=='SELECT')bind(e.target,true)});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const el=e.target;if(el.id==='wto-q'){e.preventDefault();if(W.res[0]){A.wpick(W.res[0].id);save();render()}}else if(el.id&&el.id.startsWith('chat-in-')){e.preventDefault();A.csend(el.id.slice(8));save();render();const n=document.getElementById(el.id);if(n)n.focus()}});
 /* Keep what the admin typed in the vehicle library form across re-renders. */
+/* Blueprint: paint a white car in the other colours (painted at 960 px, kept at 640 px in this browser). */
+const VLWHY={no_body:'no car body found',not_white:'the car is not white (or the photo is too dark)',too_small:'the car is too small in the photo'};
+function vlPaint(im){try{const W=Math.min(960,im.width),H=Math.round(im.height*W/im.width),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(im,0,0,W,H);
+ const data=g.getImageData(0,0,W,H),m=FuoPaint.mask(data);if(!m.ok)return {ok:false,why:VLWHY[m.reason]||m.reason};
+ const w=Math.min(640,W),h=Math.round(H*w/W),s=document.createElement('canvas');s.width=w;s.height=h;const sg=s.getContext('2d'),p={};
+ for(const [k,rgb] of Object.entries(FuoPaint.PAINT)){const o=g.createImageData(W,H);FuoPaint.paint(data,m,rgb,o);g.putImageData(o,0,0);sg.drawImage(c,0,0,w,h);let u=s.toDataURL('image/webp',.78);if(!u.startsWith('data:image/webp'))u=s.toDataURL('image/jpeg',.8);p[k]=u}
+ return {ok:true,p,no:{}}}catch(e){return {ok:false,why:'it could not be painted in this browser'}}}
 function vlKeep(){const g=id=>{const el=document.getElementById(id);return el?el.value:undefined};ui.vlf=ui.vlf||{};for(const [k,id] of [['make','vl-make'],['model','vl-model'],['al','vl-al'],['cls','vl-cls']]){const v=g(id);if(v!==undefined)ui.vlf[k]=v}}
 /* Shrink the chosen photo (max 640 px, WebP) so it fits in this browser's storage. */
 function vlFile(file){if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)){vlKeep();ui.vlf.err='Use a JPEG, PNG or WebP photo.';render();return}
- const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=Math.min(640,im.width),h=Math.round(im.height*w/im.width);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let u=c.toDataURL('image/webp',.8);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/jpeg',.82);vlKeep();ui.vlf.img=u;ui.vlf.err='';render()};im.onerror=()=>{vlKeep();ui.vlf.err='That file could not be read as a photo.';render()};im.src=r.result};r.readAsDataURL(file)}
+ const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=Math.min(640,im.width),h=Math.round(im.height*w/im.width);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let u=c.toDataURL('image/webp',.8);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/jpeg',.82);vlKeep();ui.vlf.img=u;ui.vlf.err='';ui.vlf.bp=vlPaint(im);render()};im.onerror=()=>{vlKeep();ui.vlf.err='That file could not be read as a photo.';render()};im.src=r.result};r.readAsDataURL(file)}
 function bind(el,quiet){
  const m=el.dataset.m;if(!m)return;
  const v=el.type==='number'?Number(el.value):el.value;

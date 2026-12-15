@@ -10,7 +10,7 @@ import { api } from './api';
 import { font, radius, useTheme } from './theme';
 import { T, Card } from './ui';
 
-export type LibPhoto = { url: string; make: string; model: string; colour: string };
+export type LibPhoto = { url: string; make: string; model: string; colour: string; painted?: boolean };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 let classCache: Record<string, LibPhoto> | null = null;
@@ -33,12 +33,17 @@ export function Plate({ plate, small }: { plate: string; small?: boolean }) {
   );
 }
 
-/** A library photo, optionally with the driver's plate on it. */
-export function CarPhoto({ url, label, plate }: { url: string; label: string; plate?: string | null }) {
+/**
+ * A library photo, optionally with the driver's plate on it.
+ * painted: the photo was painted by computer from a white photo of the same model, so it is labelled a colour preview.
+ */
+export function CarPhoto({ url, label, plate, painted }: { url: string; label: string; plate?: string | null; painted?: boolean }) {
   const { c } = useTheme();
   return (
     <View style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.pan2 }}>
-      <Image source={{ uri: url }} style={{ width: '100%', aspectRatio: 16 / 10 }} resizeMode="cover" accessibilityLabel={label} />
+      <Image source={{ uri: url }} style={{ width: '100%', aspectRatio: 16 / 10 }} resizeMode="cover" accessibilityLabel={painted ? `${label}. Colour preview` : label} />
+      {painted ? <View style={{ position: 'absolute', left: 10, top: 10, backgroundColor: 'rgba(20,18,14,0.62)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+        <T v="xs" color="#fff" style={{ fontFamily: font.semibold }}>Colour preview</T></View> : null}
       {plate ? <View style={{ position: 'absolute', right: 10, bottom: 10 }}><Plate plate={plate} small /></View> : null}
     </View>
   );
@@ -50,7 +55,7 @@ export function ClassPhotoCard({ photo, className }: { photo?: LibPhoto | null; 
   const what = `${cap(photo.colour)} ${photo.make} ${photo.model}`;
   return (
     <Card style={{ gap: 8 }}>
-      <CarPhoto url={photo.url} label={`Example car for ${className}: ${what}`} />
+      <CarPhoto url={photo.url} label={`Example car for ${className}: ${what}`} painted={photo.painted} />
       <T v="sm">{`${className}: cars like this ${what}. You’ll see your driver’s own car, colour and number plate as soon as they accept.`}</T>
     </Card>
   );
