@@ -501,10 +501,10 @@ export default function Book() {
             ) : (
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
               {/* The price is on the chosen row above; the button keeps it only when a promo changes it. */}
-              <Button style={{ flex: 1 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
+              <Button style={{ flex: 1, paddingVertical: 13 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
                 disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
               <Pressable onPress={() => { setShowOpts(true); setSnap('full'); }} accessibilityRole="button" accessibilityLabel={when ? 'Change pickup time' : 'Book for later'}
-                style={({ pressed }) => ({ width: 56, borderRadius: 999, backgroundColor: when ? c.acc : c.pan2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+                style={({ pressed }) => ({ width: 50, borderRadius: 999, backgroundColor: when ? c.acc : c.pan2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
                 <CalIcon color={when ? c.onAcc : c.ink} />
               </Pressable>
             </View>

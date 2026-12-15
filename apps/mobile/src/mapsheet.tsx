@@ -78,8 +78,9 @@ export function MapSheet({ map, overlay, header, footer, children, snap, onSnap,
             contentContainerStyle={{ paddingHorizontal: space(5), paddingTop: space(1), gap: space(4), paddingBottom: space(6) }}>
             {children}
           </ScrollView>
-          {footer && !lowered ? (
-            <View style={{ paddingHorizontal: space(5), paddingTop: space(3), paddingBottom: space(3), borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: c.bg }}>{footer}</View>
+          {/* The main action stays put at the bottom, also when the sheet is lowered to see the map. */}
+          {footer ? (
+            <View style={{ paddingHorizontal: space(5), paddingTop: space(2), paddingBottom: space(2), borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: c.bg }}>{footer}</View>
           ) : null}
         </Animated.View>
       ) : null}
