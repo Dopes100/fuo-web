@@ -1,7 +1,7 @@
 import type { Q } from '../db/pool.js';
 import { DEFAULT_RULES, PriceRules } from '../modules/pricing/rules.js';
 
-export const DEFAULT_PLATFORM_FEE_BPS = 1800; // 18% platform / 82% driver
+export const DEFAULT_PLATFORM_FEE_BPS = 2000; // 20% platform / 80% driver
 
 export async function getSetting<T>(q: Q, key: string, fallback: T): Promise<T> {
   const r = await q.query('SELECT value FROM platform_settings WHERE key = $1', [key]);

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { changeDestination } from './destination.js';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
 import * as trips from './service.js';
@@ -47,7 +48,7 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       ORDER BY featured DESC, name LIMIT 10`, [words]);
   });
 
-  route(app, ctx, { method: 'POST', url: '/v1/quotes', tags, summary: 'Price for one class. Locked for 10 minutes; shows the 18% / 82% split',
+  route(app, ctx, { method: 'POST', url: '/v1/quotes', tags, summary: 'Price for one class. Locked for 10 minutes; shows the 20% / 80% split',
     body: z.object({ rideClass: z.string(), stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options, hire: Hire.nullish() }) },
   ({ user, body }) => trips.createQuote(ctx, user, body));
   route(app, ctx, { method: 'POST', url: '/v1/quotes/all', tags, summary: 'Prices for every class (booking screen list)',
@@ -65,6 +66,8 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       escort: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15) }).nullish(),
       /** FUO VIP: Book Now, Schedule for Later, or Request Custom Quotation */
       vipMode: z.enum(['now', 'scheduled', 'quote']).optional(),
+      /** Promo or refer-a-friend code; FUO pays the discount. */
+      promoCode: z.string().trim().min(4).max(24).optional(),
       parcel: z.object({ role: z.enum(['sending', 'receiving']), name: z.string().trim().min(1).max(80), phone: Phone,
         share: z.array(z.enum(['sms', 'whatsapp'])).min(1).max(2).default(['sms', 'whatsapp']) }).nullish(),
     }) },
@@ -99,6 +102,8 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
     ({ user, params }) => trips.getTrip(ctx, user, params.id));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/cancel', tags, summary: 'Cancel', params: IdParam, body: z.object({ reason: z.string().max(200).optional() }) },
     ({ user, params, body }) => trips.cancel(ctx, user, params.id, body.reason));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/destination', tags, summary: 'Rider: change the drop-off during the trip (fare priced again, driver told)', params: IdParam, body: Stop },
+    ({ user, params, body }) => changeDestination(ctx, user, params.id, body));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/arrived', tags, roles: ['driver'], summary: 'Driver: I am at the pickup', params: IdParam },
     ({ user, params }) => trips.arrive(ctx, user, params.id));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/start', tags, roles: ['driver'], summary: "Driver: enter the rider's PIN to start",

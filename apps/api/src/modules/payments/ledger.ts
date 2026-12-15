@@ -9,7 +9,7 @@
  *   split_receivable:T      asset      shares of split trip T that the other riders still owe
  *   rider_wallet:X          liability  wallet balance FUO holds for rider X
  *   driver_payable:X        liability  earnings FUO owes driver X
- *   platform_revenue        revenue    FUO's commission (the 18%)
+ *   platform_revenue        revenue    FUO's commission (the 20%)
  *   gateway_fees            expense    card fees, paid by FUO, never by the driver
  *   promotions              expense    vouchers / wallet credits given by FUO
  *   getaway_held:B          liability  FUO Getaway payments for booking B, held until the holiday is delivered
@@ -83,19 +83,22 @@ export type FundingSource = { kind: 'card'; gatewayFeeCents: number } | { kind: 
 /**
  * Lines for a completed trip:
  *   Dr source            fare + waiting fee
- *   Cr driver_payable    82% of fare + 100% waiting fee
- *   Cr platform_revenue  18% of fare
+ *   Cr driver_payable    80% of fare + 100% waiting fee
+ *   Cr platform_revenue  20% of fare
  * and, for cards, FUO's gateway fee: Dr gateway_fees / Cr gateway_clearing.
  */
 export function tripPaymentLines(p: { fareCents: number; waitingFeeCents: number; platformFeeBps: number; driverId: string; source: FundingSource;
   /** Split fares: the part other riders still owe, booked to split_receivable:<tripId>. */
-  split?: { tripId: string; othersCents: number } }): Posting[] {
+  split?: { tripId: string; othersCents: number };
+  /** Promo code: FUO pays this part of the fare (Dr promotions); the driver's share is still on the full fare. */
+  discountCents?: number }): Posting[] {
   const s = splitFare(p.fareCents, p.platformFeeBps, p.waitingFeeCents);
   const total = p.fareCents + p.waitingFeeCents;
   const src = p.source.kind === 'card' ? 'gateway_clearing' : p.source.kind === 'wallet' ? `rider_wallet:${p.source.riderId}` : `corporate_receivable:${p.source.orgId}`;
-  const others = p.split?.othersCents ?? 0;
+  const others = p.split?.othersCents ?? 0, disc = p.discountCents ?? 0;
   const lines: Posting[] = [
-    { account: src, cents: total - others },
+    { account: src, cents: total - others - disc },
+    ...(disc ? [{ account: 'promotions', cents: disc }] : []),
     ...(others ? [{ account: `split_receivable:${p.split!.tripId}`, cents: others }] : []),
     { account: `driver_payable:${p.driverId}`, cents: -s.driverTotal },
     { account: 'platform_revenue', cents: -s.platformFee },

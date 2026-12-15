@@ -81,7 +81,7 @@ describe('sign-in and access control', () => {
   });
 });
 
-describe('a full ride: quote → dispatch → PIN → GPS → complete → 18% / 82% payment', () => {
+describe('a full ride: quote → dispatch → PIN → GPS → complete → 20% / 80% payment', () => {
   let quote: any, trip: any, pin: string;
 
   it('driver with missing documents cannot go online', async () => {
@@ -100,7 +100,7 @@ describe('a full ride: quote → dispatch → PIN → GPS → complete → 18% /
     const r = await t.call('POST', '/v1/quotes', tok.amahle, { rideClass: 'saver', stops: [place('sandton'), place('rosebank')], options: { waitUntilInside: true } });
     expect(r.status).toBe(200);
     quote = r.body;
-    expect(quote.commission.platformFeeBps).toBe(1800);
+    expect(quote.commission.platformFeeBps).toBe(2000);
     expect(quote.totalCents).toBe(quote.fareCents + 1000);
     expect(quote.lines.reduce((s: number, l: any) => s + l.cents, 0)).toBe(quote.totalCents);
     expect(quote.fareCents % 50).toBe(0);
@@ -114,7 +114,7 @@ describe('a full ride: quote → dispatch → PIN → GPS → complete → 18% /
     expect(trip.status).toBe('offered');
     const offer = await t.call('GET', '/v1/driver/offer', tok.thabo);
     expect(offer.body.trip_id).toBe(trip.id);
-    expect(offer.body.platform_fee_bps).toBe(1800);
+    expect(offer.body.platform_fee_bps).toBe(2000);
     expect(t.events.some((e) => e.channel === `user:${ids.thabo}` && e.event.type === 'offer')).toBe(true);
     expect((await t.call('POST', '/v1/trips', tok.amahle, { quoteId: quote.quoteId })).body.error.code).toBe('quote_used');
   });
@@ -161,10 +161,10 @@ describe('a full ride: quote → dispatch → PIN → GPS → complete → 18% /
     const r = await t.call('POST', `/v1/trips/${trip.id}/complete`, tok.thabo, { waitedUntilInside: true });
     expect(r.body.payment.status).toBe('succeeded');
     const fare = quote.fareCents, total = fare + 1000;
-    const driverShare = Math.floor((fare * 8200 + 5000) / 10000);
-    expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(driverShare + 1000);    // 82% + 100% of waiting fee
+    const driverShare = Math.floor((fare * 8000 + 5000) / 10000);
+    expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(driverShare + 1000);    // 80% + 100% of waiting fee
     const fin = (await t.call('GET', '/v1/admin/finance/summary', tok.admin)).body;
-    expect(fin.platformRevenueCents).toBe(fare - driverShare);                           // 18%
+    expect(fin.platformRevenueCents).toBe(fare - driverShare);                           // 20%
     expect(fin.gatewayFeesCents).toBe(MockGateway.fee(total));                           // paid by FUO
     expect(fin.ledgerBalanced).toBe(true);
     const { chargeTrip } = await import('../src/modules/payments/service.js');
@@ -175,8 +175,8 @@ describe('a full ride: quote → dispatch → PIN → GPS → complete → 18% /
   it('receipt discloses the platform fee and the driver share', async () => {
     const r = await t.call('GET', `/v1/me/receipts/${trip.id}`, tok.amahle);
     expect(r.body.number).toMatch(/^FUO-\d{4}-\d{6}$/);
-    expect(r.body.data.breakdown.platformFeeBps).toBe(1800);
-    expect(r.body.data.breakdown.note).toContain('FUO keeps 18% of the fare');
+    expect(r.body.data.breakdown.platformFeeBps).toBe(2000);
+    expect(r.body.data.breakdown.note).toContain('FUO keeps 20% of the fare');
     expect(r.body.data.breakdown.note).toContain('Card fees are paid by FUO');
     expect(r.body.data.breakdown.platformFeeCents + r.body.data.breakdown.driverTotalCents).toBe(r.body.data.totalCents);
   });
@@ -334,10 +334,10 @@ describe('commission setting and wallet', () => {
     expect((await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 1500, reason: 'Launch promotion' })).status).toBe(200);
     const fresh = await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'economy', stops: [place('sandton'), place('melrose')] });
     expect(fresh.body.commission.platformFeeBps).toBe(1500);
-    expect((await t.db.query('SELECT platform_fee_bps FROM quotes WHERE id = $1', [old.body.quoteId])).rows[0].platform_fee_bps).toBe(1800);
+    expect((await t.db.query('SELECT platform_fee_bps FROM quotes WHERE id = $1', [old.body.quoteId])).rows[0].platform_fee_bps).toBe(2000);
     const a = (await t.call('GET', '/v1/admin/audit?entity=platform_settings', tok.admin)).body[0];
-    expect(a.data).toMatchObject({ from: 1800, to: 1500, reason: 'Launch promotion' });
-    await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 1800, reason: 'Back to standard' });
+    expect(a.data).toMatchObject({ from: 2000, to: 1500, reason: 'Launch promotion' });
+    await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 2000, reason: 'Back to standard' });
   });
 
   it('wallet top-up is idempotent and wallet trips need enough balance', async () => {

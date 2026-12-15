@@ -300,9 +300,9 @@ describe('admin: users, roles, settings', () => {
     expect((await t.call('POST', `/v1/admin/users/${ids.sipho}/roles`, tok.control, { role: 'admin', grant: true })).status).toBe(403);
   });
 
-  it('GET /v1/admin/settings/platform-fee shows the 18% / 82% split', async () => {
+  it('GET /v1/admin/settings/platform-fee shows the 20% / 80% split', async () => {
     const r = await t.call('GET', '/v1/admin/settings/platform-fee', tok.admin);
-    expect(r.body).toEqual({ platformFeeBps: 1800, platformPercent: 18, driverPercent: 82 });
+    expect(r.body).toEqual({ platformFeeBps: 2000, platformPercent: 20, driverPercent: 80 });
     expect((await t.call('GET', '/v1/admin/settings/platform-fee', tok.analyst)).status).toBe(403);
   });
 
@@ -581,16 +581,16 @@ describe('corporate portal', () => {
       expect((await t.call('GET', '/v1/trips', tok.amahle)).body.map((x: any) => x.id)).not.toContain(trip.id);
     });
 
-    it('GET /v1/driver/earnings counts today’s trip and the 82% owed', async () => {
+    it('GET /v1/driver/earnings counts today’s trip and the 80% owed', async () => {
       const e = (await t.call('GET', '/v1/driver/earnings', tok.naledi)).body;
       expect(e.today.trips).toBe(1);
       expect(Number(e.today.fares)).toBe(trip.fareCents);
-      expect(e.owedCents).toBe(Math.floor((trip.fareCents * 8200 + 5000) / 10000));
+      expect(e.owedCents).toBe(Math.floor((trip.fareCents * 8000 + 5000) / 10000));
     });
 
     it('GET /v1/admin/trips lists recent trips and filters by status', async () => {
       const all = (await t.call('GET', '/v1/admin/trips', tok.admin)).body;
-      expect(all.find((x: any) => x.id === trip.id)).toMatchObject({ status: 'completed', rider: 'Priya Naidoo', driver: 'Naledi Khumalo', platform_fee_bps: 1800 });
+      expect(all.find((x: any) => x.id === trip.id)).toMatchObject({ status: 'completed', rider: 'Priya Naidoo', driver: 'Naledi Khumalo', platform_fee_bps: 2000 });
       const done = (await t.call('GET', '/v1/admin/trips?status=completed&limit=5', tok.admin)).body;
       expect(done.length).toBeGreaterThan(0);
       expect(done.every((x: any) => x.status === 'completed')).toBe(true);

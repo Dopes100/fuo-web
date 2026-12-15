@@ -6,6 +6,7 @@
  * Opened from Home ("Let's go", the mic) or from Special services (?service=exec etc.), which shows only that service.
  * Quick options in step 1 and 2: Plan my trips, Courier my package, Trip for someone.
  */
+import { PromoField } from '../promo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View, Pressable, Text, useWindowDimensions } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
@@ -88,6 +89,8 @@ export default function Book() {
   const [vipQuote, setVipQuote] = useState<(Quote & { vip?: VipQuote }) | null>(null);
   const [vipErr, setVipErr] = useState('');
   const [q, setQ] = useState('');
+  const [promo, setPromo] = useState<string | null>(null);
+  const [promoOff, setPromoOff] = useState(0);
   const nearRef = useRef<{ lat: number; lng: number } | null>(null);
   const [results, setResults] = useState<Found[]>([]);
   const [searching, setSearching] = useState(false);
@@ -272,6 +275,7 @@ export default function Book() {
         ...(sel === 'escort' && vipMode ? { vipMode } : {}),
         flight: atAirport && fl ? { number: fl, date: new Date().toISOString().slice(0, 10) } : null,
         parcel: isParcel ? pc : null,
+        ...(promo ? { promoCode: promo } : {}),
       });
       router.replace(`/trip/${t.id}`);
     }
@@ -475,6 +479,7 @@ export default function Book() {
                 {bookErr.code === 'verify_first' ? <Chip label="Verify my ID" onPress={() => router.push('/verify')} /> : null}
               </View>
             ) : null}
+            {sel !== 'escort' && !orgId && !split?.length ? <PromoField quoteId={chosen.quoteId} fareTotal={chosen.fareCents} onChange={(code, off) => { setPromo(code); setPromoOff(off); }} /> : null}
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}
@@ -482,7 +487,7 @@ export default function Book() {
                 <Button title="Request Custom Quotation" kind={vipNeed === 'quote' ? 'pri' : 'ghost'} onPress={() => book('quote')} busy={busy} disabled={!vipCarOk} />
               </>
             ) : (
-            <Button title={cta} right={R(chosen.totalCents)} onPress={() => book()} busy={busy}
+            <Button title={cta} right={R(chosen.totalCents - (promo ? promoOff : 0))} onPress={() => book()} busy={busy}
               disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
             )}
             </View>

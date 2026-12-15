@@ -39,7 +39,7 @@ Full instructions, including running without Docker, tests and the mobile app: *
 
 | Rule | Where | Default |
 |---|---|---|
-| Platform fee (commission) | `PUT /v1/admin/settings/platform-fee` (audited); default in `apps/api/src/lib/settings.ts` | 18% FUO / 82% driver |
+| Platform fee (commission) | `PUT /v1/admin/settings/platform-fee` (audited); default in `apps/api/src/lib/settings.ts` | 20% FUO / 80% driver |
 | Tips and waiting fees | `apps/api/src/lib/money.ts` | 100% to driver |
 | Card fees | ledger account `gateway_fees` | paid by FUO |
 | Prices per class | table `ride_classes` and `price_rules` | from the prototype |

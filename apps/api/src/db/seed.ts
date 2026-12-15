@@ -24,7 +24,15 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
   await tx(db, async (c) => {
     const set = (k: string, v: unknown, desc: string) => c.query(`INSERT INTO platform_settings (key, value, description) VALUES ($1,$2,$3)
       ON CONFLICT (key) DO NOTHING`, [k, JSON.stringify(v), desc]);
-    await set('platform_fee_bps', DEFAULT_PLATFORM_FEE_BPS, 'FUO commission in basis points (1800 = 18%). Driver keeps the rest of the fare.');
+    await set('platform_fee_bps', DEFAULT_PLATFORM_FEE_BPS, 'FUO commission in basis points (2000 = 20%). Driver keeps the rest of the fare.');
+    await set('cancel_fee_cents', 3000, 'Late cancellation / no-show fee in cents (R30). The driver gets it less the platform fee.');
+    await set('cancel_free_s', 120, 'Seconds after a driver accepts during which the rider can cancel for free.');
+    await set('no_show_wait_s', 300, 'Seconds a driver waits at pickup before they can cancel as a no-show.');
+    await set('promo_min_charge_cents', 1000, 'With a promo code the rider still pays at least this (R10).');
+    await set('referral_friend_cents', 5000, 'Refer-a-friend: off the friend\'s first trip (R50), paid by FUO.');
+    await set('referral_reward_cents', 5000, 'Refer-a-friend: wallet credit for the rider who shared the code, after the friend\'s first paid trip (R50).');
+    await c.query(`INSERT INTO promo_codes (code, description, pct_off, max_off_cents, first_trip_only) VALUES ('WELCOME', '20% off your first FUO trip (up to R40)', 20, 4000, true)
+      ON CONFLICT (code) DO NOTHING`);
     await set('required_driver_documents', ['licence', 'pdp', 'vehicle_registration', 'bank_confirmation'], 'Documents that must be approved before a driver can go online');
     await c.query(`INSERT INTO price_rules (key, value, description) VALUES ('default', $1, 'Prototype pricing rules (cents)') ON CONFLICT (key) DO NOTHING`, [DEFAULT_RULES]);
 

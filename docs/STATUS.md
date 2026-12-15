@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 14 December 2026. Read this before planning work.
+Last updated: 15 December 2026. Read this before planning work.
 
 **In one line:** all the features of the prototype now have server code, database tables, app screens and automated tests. What is left needs FUO itself: contracts and keys for the outside providers (card payments, SMS, road maps, ID checks, calls, WhatsApp, flights, bank payouts), app store accounts, legal documents and an outside security test. Until the keys are added, those providers run in **test mode**.
 
@@ -15,16 +15,17 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **172 / 172 pass** against PostgreSQL 16 + PostGIS and Redis 7 (5 test files: unit, integration, coverage of every older endpoint, the new features, and FUO Getaway with 32 tests) |
-| Every API endpoint has a test | Yes. The 163 endpoints in [API.md](API.md) (135 before, plus 28 for FUO Getaway) are each called at least once by the tests. |
+| Automated tests (`npm test`) | **226 / 226 pass** against PostgreSQL 16 + PostGIS and Redis 7 (12 test files, including cancellation fees, promo codes and referrals, change destination and heading home) |
+| Every API endpoint has a test | Yes. The endpoints in [API.md](API.md), including the 6 added on 15 December (promos, referral, change destination, heading home), are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
-| Database | All 11 migrations apply to an empty database. Demo data loads, and loads again safely. |
+| Database | All 20 migrations apply to an empty database. Demo data loads, and loads again safely. |
 | API type-check and build | Clean |
 | Docker | **Verified.** The API image builds; in the container the migrations and demo data ran, `/health` was green, and a smoke test passed (sign-in, file upload, place search, voice match, 12 prices, `/docs`). This found and fixed one real bug (the container crashed looking for a development-only log formatter). Note: where this was made, the build needed the sandbox's proxy certificate added; on a normal machine `docker compose up --build` needs nothing extra. |
 | Load test | `apps/api/scripts/load-test.mjs`, one 4-core machine, 15 s per endpoint, **0 errors**: `/health` 8,377 req/s (p99 12 ms); place search 2,249 req/s (p99 35 ms); one price 1,505 req/s (p99 50 ms); all 12 prices at once 177 req/s (p99 161 ms). This is a single-machine check, not a production capacity test. |
 | Mobile app type-check | Clean |
 | Mobile app web bundle | Builds (`expo export -p web`) |
-| Mobile app in the browser | 11 scripted runs against the live API, all pass, **0 console errors**: rider booking with stops, schedule, someone else and split; trip chat; help desk and lost item; saved places; split requests; alerts; ID verification; privacy (consents, export); driver setup with document photo; driver network; driver trip with chat. Screenshots in `docs/screenshots/`. |
+| Mobile app in the browser (15 Dec) | Latest runs against the live API: booking flow 42/42, VIP 20/20, escort 15/15, parcel security 17/17, promo + invite + cancel 7/7, all with 0 page errors. Earlier: 11 scripted runs against the live API, all pass, **0 console errors**: rider booking with stops, schedule, someone else and split; trip chat; help desk and lost item; saved places; split requests; alerts; ID verification; privacy (consents, export); driver setup with document photo; driver network; driver trip with chat. Screenshots in `docs/screenshots/`. |
+| Demo prototype (15 Dec) | 16 scripted browser runs, **246 checks, 0 failures, 0 page errors**: booking, maps and live car tracking, VIP, escort, parcels, cancellation fees, promo codes, change destination, heading home and the 3D driver map. |
 | Staff web console | Two scripted browser runs against the live API: **38 / 38** checks on the main suite and **6 / 6** on the later additions, **0 page errors**. Every staff role was signed in except support (no demo support login). The rider's SOS reached the control room live over the WebSocket in about 0.3 s. Screenshots in `docs/screenshots/console/`. |
 
 ## Backend (API + database)
@@ -38,7 +39,7 @@ Labels used here:
 | Rate limits per user (signed in) or per IP (signed out) | ✅ | Tighter limits on sign-in, ID checks, bank details, data export |
 | Prices for every class, airport fee, passengers, multi-stop | ✅ | |
 | Executive Shuttle multi-day hire | ✅ | |
-| 18% / 82% split; admin can change it (audited, new trips only) | ✅ | |
+| 20% / 80% split; admin can change it (audited, new trips only) | ✅ | |
 | Booking: now, scheduled, for someone else, company account | ✅ | |
 | Driver matching, offers, women-only rides | ✅ | |
 | Nearest drivers first, widening circles | ✅ | Offers go one driver at a time, nearest first. The search widens 1.5 → 3 → 5 → 8 → 12 km only when no closer suitable driver is free or all said no. 15 s per driver. Tested with drivers at 1, 4 and 10 km. Circles set in `.env` (`DISPATCH_RINGS_M`). |
@@ -74,6 +75,24 @@ Labels used here:
 | `/metrics` for monitoring (Prometheus, needs a token) and `/health` | ✅ | |
 | Road distance for prices | 🟡 | `straight` (as the crow flies × 1.3). OSRM and Google adapters ⚪ |
 
+## Matching other ride-hailing apps (added 15 December 2026)
+
+Checked against what riders and drivers expect from the big ride-hailing apps. Money rule everywhere: **FUO keeps 20% of the fare, the driver gets 80%**, plus 100% of tips and waiting fees.
+
+| Feature | Status | Notes |
+|---|---|---|
+| Late cancellation fee (R30 after 2 min, or once the driver is waiting) | ✅ | Server, app and demo. Driver gets R24, FUO R6. Amounts are settings (`cancel_fee_cents`, `cancel_free_s`). The app shows the free-cancel countdown and asks before charging. |
+| No-show fee (driver waited 5 min at pickup) | ✅ | Same fee and split. Refused before 5 min (`no_show_too_early`). |
+| Driver hands a trip back → rider is matched again, free | ✅ | The trip goes back to the search; the driver who dropped it is not asked again. |
+| Promo codes (admin-created) and refer-a-friend (R50 / R50) | ✅ | FUO pays every discount (ledger account `promotions`); the driver is paid on the **full** fare. Rider always pays at least R10. A cancelled trip gives the code back. Demo code: `WELCOME` (20% off the first trip, up to R40). |
+| Change destination during a trip | ✅ | Priced again with the booking's rules and commission; driver notified (address only after the PIN). Not for deliveries, VIP or day hire. |
+| Driver "Heading home" filter (twice a day) | ✅ | Only trips that end closer to home than they start. |
+| Driver navigation: tilted 3D map, heading-up, turn banner | Demo ✅ · App ⚪ | Demo tested. App: 3D follow camera with buildings plus one-tap **Waze** / **Google Maps** hand-off; type-checked but not yet run on a phone (the web preview has no map). Real turn-by-turn voice comes from Waze or Google Maps. |
+| Surge pricing | Not built (decision) | FUO sells fixed prices. Add only if the team decides to. |
+| Rider offers their own price (bidding) | Not built (decision) | Conflicts with fixed prices; a team decision. |
+| Per-minute waiting charge at pickup | Not built | The no-show fee covers the long-wait case. |
+| Tolls on city trips | Not needed now | Gauteng e-tolls were switched off in 2024. Long-distance tolls are already in FUO Getaway prices. |
+
 ## FUO Getaway (holiday travel with a private driver)
 
 Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service, routes), migration `db/migrations/011_getaway.sql`, tests `apps/api/test/getaway.test.ts`.
@@ -86,7 +105,7 @@ Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service,
 | Driver accommodation: included (R700/night, allowance paid to the driver 24 h before departure) or customer-provided room (bed, bathroom, privacy) | ✅ | If the driver is replaced before departure, the allowance is taken back and goes to the new driver (bug found and fixed by the tests) |
 | Split fare: full, equal, custom (amounts or percentages), by family/group; invites by SMS, WhatsApp link, email, app, secure link and QR; pay without the app; organiser dashboard; daily reminders; cover the balance; replace contributors; adjust unpaid shares; split locked once anyone has paid | 🟡 | Card payments and SMS run on the test-mode providers. WhatsApp returns a wa.me link (no WhatsApp Business account yet). Email is queued as a notification row; no email provider is connected 🔴 |
 | Confirmed only when **fully paid and a driver has accepted** | ✅ | |
-| Driver offer with the full itinerary, earnings, 18% commission and payout; accept or decline the whole booking; dates reserved | ✅ | The database itself refuses overlapping reservations for a driver (PostgreSQL exclusion constraint) |
+| Driver offer with the full itinerary, earnings, 20% commission and payout; accept or decline the whole booking; dates reserved | ✅ | The database itself refuses overlapping reservations for a driver (PostgreSQL exclusion constraint) |
 | Emergency replacement driver (driver withdraws or staff replace) | ✅ | |
 | My Getaway: itinerary, countdown, driver and vehicle, schedule, arrangement, accommodation, price, split status, expenses, changes, cancellation | ✅ | API only. **Live tracking during the holiday reuses the normal trip tracking and is not wired to Getaway yet** 🔴 |
 | Changes (extra stop, extend, collection time, extra service): customer approves the cost, then the driver must accept | ✅ | |
@@ -155,12 +174,13 @@ Not done here: a map view (the console links to a map instead); payout bank file
 - **Provider accounts and keys:** payment gateway (Peach or Paystack, plus its card SDK in the app), SMS (Clickatell or Twilio), road distance (OSRM server or Google), ID checks (Smile ID), masked calls (Twilio), WhatsApp (Meta, with approved templates), flights (AeroDataBox), bank payouts (Paystack), push (Expo EAS project). Each adapter is written; each needs a sandbox test with the real account. In production the server refuses to start with the test-mode payment, SMS or ID-check provider, and warns about the others.
 - **App store accounts** (Apple and Google) and app signing.
 - **Native-speaker review** of the four draft translations.
-- **POPIA:** privacy policy, terms, information officer registration, and legal review of the 18% / 82% driver terms. Set `retention_days` to what the lawyers decide.
+- **POPIA:** privacy policy, terms, information officer registration, and legal review of the 20% / 80% driver terms. Set `retention_days` to what the lawyers decide.
 - **Armed-response partner contract** and their radio or phone link for `response_units`.
 - **Insurance partner** for Drive My Car.
 - **Production hosting:** managed PostgreSQL with backups, Redis, HTTPS, log storage, alerts on `/metrics`.
 - **External security test (pen test)**, a production-size load test, and a backup restore test.
 - **Offline maps** (to build, if wanted).
+- **Promo budget:** decide the welcome and referral amounts (settings `referral_friend_cents`, `referral_reward_cents`) and who may create promo codes.
 
 ## Before launch: checklist
 

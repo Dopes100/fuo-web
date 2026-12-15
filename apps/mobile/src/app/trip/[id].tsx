@@ -1,4 +1,6 @@
 /** Live trip (prototype trip sheet): status, driver and plate, PIN, live map, SOS, then receipt, tip and rating. */
+import { ChangeDestination } from '../../promo';
+import { RiderCancel } from '../../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
@@ -121,7 +123,10 @@ export default function TripScreen() {
         {t.driver && (live || t.status === 'completed') ? <TripChat tripId={t.id} live={live} /> : null}
         {live || searching ? <SosNote /> : null}
         {searching || t.status === 'accepted' || t.status === 'arrived' ? (
-          <Button title="Cancel trip" kind="ghost" onPress={() => api('POST', `/v1/trips/${t.id}/cancel`, { reason: 'Rider cancelled' }).then(load).catch((e) => setErr(errMsg(e)))} />
+          <RiderCancel t={t} onDone={load} onError={setErr} />
+        ) : null}
+        {['accepted', 'arrived', 'in_progress'].includes(t.status) && !t.parcel && t.rideClass !== 'escort' ? (
+          <ChangeDestination tripId={t.id} onDone={load} />
         ) : null}
 
         {t.status === 'completed' && receipt ? (
@@ -131,6 +136,7 @@ export default function TripScreen() {
             <View style={{ height: 1, backgroundColor: c.line }} />
             <Row style={{ justifyContent: 'space-between' }}><T v="sm">Fare</T><T v="sm">{R(receipt.data.fareCents)}</T></Row>
             {receipt.data.waitingFeeCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Waited until you were inside</T><T v="sm">{R(receipt.data.waitingFeeCents)}</T></Row> : null}
+            {receipt.data.discountCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">{`Promo ${receipt.data.promoCode ?? ''} (paid by FUO)`}</T><T v="sm">{`−${R(receipt.data.discountCents)}`}</T></Row> : null}
             {receipt.data.tipCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Tip</T><T v="sm">{R(receipt.data.tipCents)}</T></Row> : null}
             <T v="xs">{receipt.data.breakdown.note}</T>
           </Card>
@@ -154,6 +160,8 @@ export default function TripScreen() {
           </Card>
         ) : null}
         {t.status === 'completed' ? <Button title="Left something behind? Get help" kind="ghost" onPress={() => router.push('/help/new?category=lost')} /> : null}
+        {t.status === 'cancelled' && t.cancelFeeCents ? <Alert tone="warn" title={`Cancellation fee ${R(t.cancelFeeCents)}`}><T v="xs">Charged to your payment method and paid to your driver for their time. Think it was unfair? Get help below.</T></Alert> : null}
+        {t.status === 'cancelled' && t.cancelFeeCents ? <Button title="Dispute this fee" kind="ghost" onPress={() => router.push('/help/new?category=fare')} /> : null}
         {['completed', 'cancelled', 'no_driver'].includes(t.status) ? <Button title="Done" onPress={() => router.replace('/ride')} /> : null}
         {err ? <Alert tone="sos" title={err} /> : null}
     </>

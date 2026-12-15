@@ -1,4 +1,5 @@
 /** Account: wallet, cards, preferences, driver mode switch, sign out. */
+import { ReferralCard } from '../promo';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -43,6 +44,7 @@ export default function Account() {
           <Row style={{ justifyContent: 'space-between' }}><T v="h3">FUO Wallet</T><T v="h2">{pay ? R(pay.walletCents) : '…'}</T></Row>
           <Button title="Top up R200" kind="ghost" onPress={topUp} disabled={!pay?.methods?.length} />
         </Card>
+        <ReferralCard />
         <T v="h3">Cards</T>
         {pay?.methods?.map((m: any) => <Card key={m.id}><Row style={{ justifyContent: 'space-between' }}><T v="h3">{`${m.brand} •••• ${m.last4}`}</T><T v="sm">{m.is_default ? 'Default' : ''}</T></Row></Card>)}
         <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />

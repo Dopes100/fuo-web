@@ -148,7 +148,7 @@ describe('FUO Getaway booking flow', () => {
     expect(o).toMatchObject({ destination: DBN.address, passengers: { adults: 7, children: 2 }, luggage: { bags: 9, special: 'Two surfboards', childSeats: 1 } });
     expect(o.dailyWork.hours).toEqual({ start: '08:00', end: '18:00' });
     expect(o.earnings.totalPayoutCents).toBe(o.earnings.serviceAndKmCents - o.earnings.commissionCents + o.earnings.accommodationAllowanceCents + o.earnings.tollsAndParkingCents);
-    expect(o.earnings.commissionBps).toBe(1800);
+    expect(o.earnings.commissionBps).toBe(2000);
   });
 
   it('splits the fare equally, and by passengers', async () => {
@@ -282,12 +282,12 @@ describe('FUO Getaway booking flow', () => {
     expect(grp.body.shares.filter((x: any) => x.link)).toHaveLength(2);
   });
 
-  it('starts and completes; the driver is paid 82% of km and service plus 100% of allowance and costs', async () => {
+  it('starts and completes; the driver is paid 80% of km and service plus 100% of allowance and costs', async () => {
     expect((await t.call('POST', `/v1/driver/getaway/bookings/${id}/start`, tok.amahle)).status).toBe(403);
     expect((await t.call('POST', `/v1/driver/getaway/bookings/${id}/start`, tok.mpho)).body.status).toBe('in_progress');
     expect((await t.call('POST', `/v1/driver/getaway/bookings/${id}/complete`, tok.mpho)).body.status).toBe('completed');
     const b = (await t.db.query('SELECT quote FROM getaway_bookings WHERE id = $1', [id])).rows[0];
-    const q = b.quote, extra = 70000 + 70000 + 60 * 700, fee = Math.floor(((q.driver.commissionableCents + extra) * 1800 + 5000) / 10000);
+    const q = b.quote, extra = 70000 + 70000 + 60 * 700, fee = Math.floor(((q.driver.commissionableCents + extra) * 2000 + 5000) / 10000);
     expect(await owed(t.db, `driver_payable:${ids.mpho}`)).toBe(q.driver.commissionableCents + extra - fee + q.driver.reimbursedCents + q.driver.allowanceCents + 90000);
     const rate = await t.call('POST', `/v1/getaway/bookings/${id}/rate`, tok.amahle, { stars: 5, comment: 'Safe and on time' });
     expect(rate.status).toBe(200);

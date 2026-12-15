@@ -15,7 +15,7 @@ export function roundTo(n: number, step: number): Cents {
   return Math.sign(q) * Math.round(Math.abs(q) + 1e-9) * step;
 }
 
-/** basis points: 1800 bps = 18%. Result rounded half-up to whole cents. */
+/** basis points: 2000 bps = 20%. Result rounded half-up to whole cents. */
 export function bpsOf(amount: Cents, bps: number): Cents {
   assertCents(amount);
   return Math.floor((amount * bps + 5000) / 10000);

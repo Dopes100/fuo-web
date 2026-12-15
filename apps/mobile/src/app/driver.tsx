@@ -1,4 +1,7 @@
 /** Driver mode (prototype "Drive" tab): go-online checklist, offers with countdown, pickup → PIN → drop-off, earnings. */
+import { HeadingHome } from '../promo';
+import { NavMap } from '../navmap';
+import { DriverCancel } from '../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Switch } from 'react-native';
 import * as Location from 'expo-location';
@@ -113,6 +116,7 @@ export default function Driver() {
             <T v="ey">{`${trip.ref} · ${trip.rider?.name ?? 'Rider'}`}</T>
             <T v="h3">{trip.status === 'in_progress' ? (trip.dropoff.address ?? '') : trip.pickup.address}</T>
             {trip.status !== 'in_progress' ? <T v="sm">{`Destination area: ${trip.dropoff.area ?? '…'} (full address after the PIN)`}</T> : null}
+            {['accepted', 'arrived', 'in_progress'].includes(trip.status) ? <NavMap trip={trip} /> : null}
             <TripContactCard t={trip} as="driver" />
             <DriverParcelCard t={trip} code={dcode} setCode={setDcode}
               takePhoto={(stage) => act(async () => { const k = await pickAndUpload('parcel_photo', 'camera'); if (k) await api('POST', `/v1/trips/${trip.id}/photos`, { stage, uploadKey: k }); })()}
@@ -144,10 +148,11 @@ export default function Driver() {
                   onPress={act(() => api('POST', `/v1/trips/${trip.id}/complete`, { waitedUntilInside: waited, ...(trip.parcel ? { deliveryCode: dcode } : {}) }).then(() => setDcode('')))} />
               </>
             ) : null}
+            <DriverCancel t={trip} act={act} />
             <SosButton tripId={trip.id} compact />
           </Card>
         ) : null}
-        {trip ? <TripChat tripId={trip.id} live /> : null}
+        {trip ? <TripChat tripId={trip.id} live /> : <HeadingHome />}
         <Row><Button style={{ flex: 1 }} kind="ghost" title="Setup" onPress={() => router.push('/driver-setup')} /><Button style={{ flex: 1 }} kind="ghost" title="Network" onPress={() => router.push('/network')} /></Row>
 
         {earn ? (
@@ -155,7 +160,7 @@ export default function Driver() {
             <T v="ey">Earnings</T>
             <Row style={{ justifyContent: 'space-between' }}><T v="sm">Owed to you</T><T v="h2">{R(earn.owedCents)}</T></Row>
             <T v="sm">{`Today: ${earn.today.trips} ${earn.today.trips === 1 ? "trip" : "trips"} · ${R(Number(earn.today.fares))} in fares · ${R(Number(earn.today.extras))} tips and waiting fees`}</T>
-            <T v="xs">You keep 82% of every fare plus 100% of tips and waiting fees. Card fees are paid by FUO.</T>
+            <T v="xs">You keep 80% of every fare plus 100% of tips and waiting fees. Card fees are paid by FUO.</T>
           </Card>
         ) : null}
         {err ? <Alert tone="sos" title={err} /> : null}

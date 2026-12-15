@@ -18,6 +18,9 @@ export function driverRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'PATCH', url: '/v1/driver/preferences', tags, roles, summary: 'Women riders only, avoid red zones at night, child seat, pets, wheelchair',
     body: z.object({ womenRidersOnly: z.boolean().optional(), avoidRedZonesAtNight: z.boolean().optional(), offersChildSeat: z.boolean().optional(), acceptsPets: z.boolean().optional(), wheelchairAccessible: z.boolean().optional(), drivesManual: z.boolean().optional() }) },
   ({ user, body }) => d.setPreferences(ctx, user, body));
+  route(app, ctx, { method: 'PUT', url: '/v1/driver/heading-home', tags, roles, summary: 'Heading home: only get trips that end closer to this place (twice a day)',
+    body: LatLng.extend({ address: z.string().trim().min(1).max(200) }) }, ({ user, body }) => d.setHeadingHome(ctx, user, body));
+  route(app, ctx, { method: 'DELETE', url: '/v1/driver/heading-home', tags, roles, summary: 'Stop heading home: get every trip again' }, ({ user }) => d.setHeadingHome(ctx, user, null));
   route(app, ctx, { method: 'POST', url: '/v1/driver/online', tags, roles, summary: 'Go online (only if every check passes)', body: LatLng },
     ({ user, body }) => d.goOnline(ctx, user, body));
   route(app, ctx, { method: 'POST', url: '/v1/driver/offline', tags, roles, summary: 'Go offline' }, ({ user }) => d.goOffline(ctx, user));

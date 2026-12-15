@@ -85,6 +85,22 @@ export async function setPreferences(ctx: Ctx, user: AuthUser, p: Partial<{ wome
     [user.id, p.womenRidersOnly ?? null, p.avoidRedZonesAtNight ?? null, p.offersChildSeat ?? null, p.acceptsPets ?? null, p.wheelchairAccessible ?? null, p.drivesManual ?? null]);
 }
 
+/** Heading home: only trips that end closer to this place than they start. Twice a day (local date); null turns it off. */
+export async function setHeadingHome(ctx: Ctx, user: AuthUser, to: { lat: number; lng: number; address: string } | null) {
+  if (!to) {
+    await ctx.db.query('UPDATE driver_profiles SET heading_home = NULL, heading_home_address = NULL WHERE user_id = $1', [user.id]);
+    return { on: false };
+  }
+  const perDay = Number(await getSetting(ctx.db, 'heading_home_per_day', 2));
+  const r = await one(ctx.db, `UPDATE driver_profiles SET heading_home = ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography, heading_home_address = $4,
+      heading_home_uses = CASE WHEN heading_home_day = ($5::timestamptz AT TIME ZONE $6)::date THEN heading_home_uses + 1 ELSE 1 END,
+      heading_home_day = ($5::timestamptz AT TIME ZONE $6)::date
+    WHERE user_id = $1 AND (heading_home_day IS DISTINCT FROM ($5::timestamptz AT TIME ZONE $6)::date OR heading_home_uses < $7)
+    RETURNING heading_home_uses`, [user.id, to.lat, to.lng, to.address, ctx.now(), ctx.cfg.TIMEZONE, perDay]);
+  if (!r) throw badRequest('heading_home_limit', `You can use Heading home ${perDay} times a day`);
+  return { on: true, address: to.address, usesLeftToday: perDay - r.heading_home_uses };
+}
+
 export async function earnings(ctx: Ctx, user: AuthUser) {
   const today = await one(ctx.db, `SELECT count(*)::int AS trips, coalesce(sum(fare_cents),0)::bigint AS fares, coalesce(sum(waiting_fee_cents + tip_cents),0)::bigint AS extras
     FROM trips WHERE driver_id = $1 AND status = 'completed' AND completed_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Johannesburg') AT TIME ZONE 'Africa/Johannesburg'`, [user.id]);

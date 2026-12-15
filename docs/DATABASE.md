@@ -33,7 +33,7 @@ The prototype used an invented grid. Its places were converted to real Johannesb
 ## Money and the ledger
 
 - Every amount is a `bigint` in **cents** (R60.50 = `6050`).
-- **Fare split:** driver share = `floor((fare × (10000 − fee_bps) + 5000) / 10000)`. FUO keeps the rest, so the two always add up to the fare exactly. The default `fee_bps` is 1800 (18%), stored in `platform_settings`. Each quote and trip records the fee that applied, so changing the fee never changes past trips.
+- **Fare split:** driver share = `floor((fare × (10000 − fee_bps) + 5000) / 10000)`. FUO keeps the rest, so the two always add up to the fare exactly. The default `fee_bps` is 2000 (20%), stored in `platform_settings`. Each quote and trip records the fee that applied, so changing the fee never changes past trips.
 - Tips and waiting fees go **100% to the driver**. Card gateway fees are FUO's expense.
 - **Double-entry ledger:** every money event is one `ledger_journals` row plus entries that **must sum to zero**. A deferred constraint trigger (`ledger_balanced`) rejects the transaction if they don't. Entries cannot be updated or deleted; mistakes are fixed with a reversing journal.
 - Accounts: `gateway_clearing`, `bank`, `platform_revenue`, `gateway_fees`, `promotions`, `rider_wallet:<user>`, `driver_payable:<user>` and `corporate_receivable:<org>`.
@@ -43,10 +43,10 @@ Worked example (from the tested end-to-end run): a Saver fare of R60.50, plus R1
 | Account | Debit (+) / Credit (−) |
 |---|---|
 | gateway_clearing | +70.50 |
-| platform_revenue | −10.89 (18% of R60.50) |
-| driver_payable:Thabo | −59.61 (R49.61 fare share + R10 waiting) |
+| platform_revenue | −12.10 (20% of R60.50) |
+| driver_payable:Thabo | −58.40 (R48.40 fare share + R10 waiting) |
 
-A R20 tip then adds another journal: gateway_clearing +20.00 and driver_payable −20.00. The driver is owed R79.61 in total.
+A R20 tip then adds another journal: gateway_clearing +20.00 and driver_payable −20.00. The driver is owed R78.40 in total.
 
 ## Data protection (POPIA) notes for the database team
 

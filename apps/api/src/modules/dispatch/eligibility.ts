@@ -23,6 +23,8 @@ export interface Candidate {
   /** FUO VIP Escort: approved security company (valid PSIRA licence), confirmed by it, PSIRA officer certificate, company fleet vehicle. */
   escortOk?: boolean;
   escortCompanyId?: string | null;
+  /** Heading home: null when off; otherwise whether this trip ends closer to the driver's home than it starts. */
+  towardsHome?: boolean | null;
 }
 
 export interface TripNeeds {
@@ -70,6 +72,7 @@ export function reasonsToSkip(c: Candidate, t: TripNeeds, l: Limits): string[] {
   if (t.options.wheelchair && !c.wheelchair) r.push('needs_wheelchair_vehicle');
   if ((t.options.childSeats ?? 0) > 0 && !c.childSeat) r.push('needs_child_seat');
   if (t.options.pet && !c.pets) r.push('no_pets');
+  if (c.towardsHome === false) r.push('not_towards_driver_home');
   return r;
 }
 

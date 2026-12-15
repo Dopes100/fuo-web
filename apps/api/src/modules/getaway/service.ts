@@ -556,7 +556,7 @@ export async function cancelBooking(ctx: Ctx, user: AuthUser, id: string, reason
     refunded += amt;
     if (p.phone) await smsTo(ctx.db, p.phone, 'getaway_refund', `FUO: The holiday ${b.ref} was cancelled. ${rands(amt)} is being refunded to you.`);
   }
-  // What is kept compensates the driver who reserved these dates (82%) and FUO (18%).
+  // What is kept compensates the driver who reserved these dates (80%) and FUO (20%).
   const kept = (await owed(ctx.db, held(id)));
   await tx(ctx.db, async (c) => {
     if (kept > 0 && b.driver_id) {

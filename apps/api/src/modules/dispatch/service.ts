@@ -35,6 +35,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
     SELECT u.id, u.status, u.gender, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
            dp.offers_child_seat, dp.accepts_pets, dp.wheelchair_accessible, v.ride_class, v.seats,
            dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref, ${ESCORT_OK_SQL} AS escort_ok, dp.escort_company_id,
+           CASE WHEN dp.heading_home IS NULL THEN NULL ELSE (SELECT ST_Distance(dp.heading_home, t.dropoff) < ST_Distance(dp.heading_home, t.pickup) FROM trips t WHERE t.id = $2) END AS towards_home,
            NOT EXISTS (
              SELECT 1 FROM jsonb_array_elements_text(${REQUIRED_DOCS}) k(kind)
              WHERE NOT EXISTS (SELECT 1 FROM driver_documents d WHERE d.driver_id = u.id AND d.kind = k.kind
@@ -44,7 +45,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
              OR EXISTS (SELECT 1 FROM trip_offers o WHERE o.driver_id = u.id AND o.status = 'pending') AS busy
     FROM users u JOIN driver_profiles dp ON dp.user_id = u.id
     LEFT JOIN vehicles v ON v.driver_id = u.id AND v.active
-    WHERE u.id = ANY($1::uuid[])`, [near.map((n) => n.driverId)]);
+    WHERE u.id = ANY($1::uuid[])`, [near.map((n) => n.driverId), trip.id]);
   return rows.map((r) => {
     const n = near.find((x) => x.driverId === r.id)!;
     return {
@@ -53,7 +54,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
       gender: r.gender, womenRidersOnly: r.women_riders_only, avoidRedZonesAtNight: r.avoid_red_zones_at_night,
       wheelchair: r.wheelchair_accessible, childSeat: r.offers_child_seat, pets: r.accepts_pets,
       dmc: { supportPartner: !!r.support_partner, drivesManual: !!r.drives_manual, insured: !!r.dmc_insurance_ref },
-      escortOk: !!r.escort_ok, escortCompanyId: r.escort_company_id ?? null,
+      escortOk: !!r.escort_ok, escortCompanyId: r.escort_company_id ?? null, towardsHome: r.towards_home ?? null,
     };
   });
 }

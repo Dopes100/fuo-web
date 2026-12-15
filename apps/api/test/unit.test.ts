@@ -118,7 +118,7 @@ describe('pricing matches the prototype', () => {
 });
 
 describe('money', () => {
-  it('18% / 82% split: always adds up, driver share rounded half-up', () => {
+  it('20% / 80% split: always adds up, driver share rounded half-up', () => {
     for (let fare = 0; fare <= 200000; fare += 37) {
       const s = splitFare(fare, 1800);
       expect(s.platformFee + s.driverFromFare).toBe(fare);

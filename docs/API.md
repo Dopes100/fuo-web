@@ -63,6 +63,8 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `POST` | `/v1/me/payment-methods` | Save a card TOKEN from the gateway SDK (the app never sends card numbers to FUO) |
 | `DELETE` | `/v1/me/payment-methods/{id}` | Remove a card |
 | `POST` | `/v1/me/wallet/top-up` | Top up the FUO Wallet from my card |
+| `POST` | `/v1/promos/check` | Check a promo or refer-a-friend code against a quote before booking |
+| `GET` | `/v1/me/referral` | My refer-a-friend code: friends get money off their first trip, I get wallet credit when they ride |
 | `GET` | `/v1/me/receipts/{id}` | Receipt for a trip, with the full fare split |
 | `GET` | `/v1/me/splits` | Split-fare requests sent to me, and ones I sent |
 | `POST` | `/v1/splits/{id}/pay` | Pay my share of a split fare |
@@ -80,12 +82,13 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 |---|---|---|
 | `GET` | `/v1/ride-classes` | Ride classes with base fare and per-km rate (cents) *(no sign-in)* |
 | `GET` | `/v1/places` | Search known places *(no sign-in)* |
-| `POST` | `/v1/quotes` | Price for one class. Locked for 10 minutes; shows the 18% / 82% split |
+| `POST` | `/v1/quotes` | Price for one class. Locked for 10 minutes; shows the 20% / 80% split |
 | `POST` | `/v1/quotes/all` | Prices for every class (booking screen list) |
 | `POST` | `/v1/trips` | Book a trip from a quote (now, scheduled, for someone else, company, split) |
 | `GET` | `/v1/trips` | My trips (rider or driver) |
 | `GET` | `/v1/trips/{id}` | Trip details (PIN shown to the rider only) |
-| `POST` | `/v1/trips/{id}/cancel` | Cancel |
+| `POST` | `/v1/trips/{id}/cancel` | Cancel. Rider: free for 2 min after a driver accepts, then R30 (also once the driver is waiting). Driver: reason `no_show` after 5 min at pickup charges the rider the same fee; any other reason hands the trip back and it is matched again. The driver gets the fee less the platform fee. |
+| `POST` | `/v1/trips/{id}/destination` | Rider: change the drop-off during the trip (fare priced again, driver told) |
 | `POST` | `/v1/trips/{id}/arrived` | Driver: I am at the pickup *(driver)* |
 | `POST` | `/v1/trips/{id}/start` | Driver: enter the rider's PIN to start *(driver)* |
 | `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)* |
@@ -105,6 +108,8 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `PUT` | `/v1/driver/vehicle` | Register or change my vehicle *(driver)* |
 | `POST` | `/v1/driver/documents` | Submit a document (upload the file to storage first, then send its key) *(driver)* |
 | `PATCH` | `/v1/driver/preferences` | Women riders only, avoid red zones at night, child seat, pets, wheelchair *(driver)* |
+| `PUT` | `/v1/driver/heading-home` | Heading home: only get trips that end closer to this place (twice a day) *(driver)* |
+| `DELETE` | `/v1/driver/heading-home` | Stop heading home: get every trip again *(driver)* |
 | `POST` | `/v1/driver/online` | Go online (only if every check passes) *(driver)* |
 | `POST` | `/v1/driver/offline` | Go offline *(driver)* |
 | `POST` | `/v1/driver/location` | GPS fix (also accepted over the WebSocket) *(driver)* |
@@ -150,12 +155,13 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `POST` | `/v1/admin/users/{id}/roles` | Grant or remove a staff role *(admin)* |
 | `GET` | `/v1/admin/trips` | Recent trips *(admin)* |
 | `GET` | `/v1/admin/audit` | Audit log *(admin)* |
-| `GET` | `/v1/admin/settings/platform-fee` | Current platform fee (basis points: 1800 = 18%) *(admin)* |
+| `POST` | `/v1/admin/promos` | Create a promo code (FUO pays the discount; drivers are paid on the full fare) *(admin)* |
+| `GET` | `/v1/admin/settings/platform-fee` | Current platform fee (basis points: 2000 = 20%) *(admin)* |
 | `PUT` | `/v1/admin/settings/platform-fee` | Change the platform fee. Applies to NEW quotes only; audited. *(admin)* |
 | `GET` | `/v1/admin/finance/summary` | Ledger totals: FUO revenue, owed to drivers, wallets; checks the ledger balances *(admin)* |
 | `POST` | `/v1/admin/payouts/run` | Create payouts for every driver owed at least R100 *(admin)* |
 | `POST` | `/v1/admin/payouts/{id}/paid` | Mark a payout as paid after the bank transfer *(admin)* |
-| `POST` | `/v1/admin/payments/{id}/refund` | Refund a trip payment (shared 18/82 between FUO and driver) *(admin)* |
+| `POST` | `/v1/admin/payments/{id}/refund` | Refund a trip payment (shared 20/80 between FUO and driver) *(admin)* |
 | `POST` | `/v1/admin/network/{id}/moderate` | Hide, remove or restore a driver-network post *(admin)* |
 | `GET` | `/v1/admin/network/posts` | All driver-network posts of the last 7 days, including hidden and removed ones (to restore) *(admin)* |
 | `POST` | `/v1/admin/alerts` | Broadcast an alert (e.g. load-shedding, road closures) *(admin)* |

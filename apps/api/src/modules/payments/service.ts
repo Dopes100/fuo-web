@@ -14,6 +14,7 @@ import { splitFare, rands } from '../../lib/money.js';
 import { post, owed, tripPaymentLines, FundingSource } from './ledger.js';
 import { audit } from '../../lib/audit.js';
 import { finaliseShares, sendRequests } from './splits.js';
+import { onTripPaid } from './promos.js';
 
 export async function defaultMethod(q: Q, userId: string) {
   return one(q, `SELECT * FROM payment_methods WHERE user_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, created_at DESC LIMIT 1`, [userId]);
@@ -30,14 +31,15 @@ export function receipt(trip: any, extra: { method: string }) {
     tripRef: trip.ref, rideClass: trip.ride_class, from: trip.pickup_address, to: trip.dropoff_address,
     distanceKm: +(trip.distance_m / 1000).toFixed(1), paidWith: extra.method,
     fareCents: trip.fare_cents, waitingFeeCents: trip.waiting_fee_cents, tipCents: trip.tip_cents,
-    totalCents: trip.fare_cents + trip.waiting_fee_cents + trip.tip_cents,
+    discountCents: trip.discount_cents ?? 0, promoCode: trip.promo_code ?? null,
+    totalCents: trip.fare_cents + trip.waiting_fee_cents + trip.tip_cents - (trip.discount_cents ?? 0),
     breakdown: {
       platformFeeBps: trip.platform_fee_bps,
       platformFeeCents: s.platformFee,
       driverFareShareCents: s.driverFromFare,
       driverExtrasCents: s.extrasToDriver,
       driverTotalCents: s.driverTotal,
-      note: `FUO keeps ${trip.platform_fee_bps / 100}% of the fare (${rands(s.platformFee)}). The driver gets ${rands(s.driverTotal)}, including 100% of tips and waiting fees. Card fees are paid by FUO. There are no other deductions.`,
+      note: `FUO keeps ${trip.platform_fee_bps / 100}% of the fare (${rands(s.platformFee)}). The driver gets ${rands(s.driverTotal)}, including 100% of tips and waiting fees. Card fees are paid by FUO. There are no other deductions.${trip.discount_cents ? ` Your ${rands(trip.discount_cents)} promo discount is paid by FUO, not the driver.` : ''}`,
     },
   };
 }
@@ -58,7 +60,7 @@ export async function chargeTrip(ctx: Ctx, tripId: string) {
 }
 
 async function chargeTripInner(ctx: Ctx, trip: any, amount: number, key: string, split?: { tripId: string; othersCents: number }) {
-  const due = amount - (split?.othersCents ?? 0);
+  const due = amount - (split?.othersCents ?? 0) - (trip.discount_cents ?? 0);
 
   // Corporate and wallet: no network call, one transaction.
   if (trip.org_id || !trip.payment_method_id) {
@@ -76,7 +78,8 @@ async function chargeTripInner(ctx: Ctx, trip: any, amount: number, key: string,
       const pi = await one(c, `INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, amount_cents, status, idempotency_key)
         VALUES ($1,$2,$3,'trip',$4,$5,'succeeded',$6) RETURNING id`, [trip.id, trip.rider_id, pm?.id ?? null, source.kind, due, key]);
       await post(c, { kind: 'trip_payment', refType: 'trip', refId: trip.id, idempotencyKey: key,
-        lines: tripPaymentLines({ fareCents: trip.fare_cents, waitingFeeCents: trip.waiting_fee_cents, platformFeeBps: trip.platform_fee_bps, driverId: trip.driver_id, source, split }) });
+        lines: tripPaymentLines({ fareCents: trip.fare_cents, waitingFeeCents: trip.waiting_fee_cents, platformFeeBps: trip.platform_fee_bps, driverId: trip.driver_id, source, split, discountCents: trip.discount_cents ?? 0 }) });
+      await onTripPaid(c, trip);
       await c.query('INSERT INTO invoices (trip_id, rider_id, data) VALUES ($1,$2,$3) ON CONFLICT (trip_id) DO NOTHING',
         [trip.id, trip.rider_id, receipt(trip, { method: source.kind === 'corporate' ? 'Company account' : 'FUO Wallet' })]);
       return { status: 'succeeded', intentId: pi!.id };
@@ -104,7 +107,8 @@ async function chargeCard(ctx: Ctx, trip: any, pm: any, amount: number, key: str
     await c.query(`UPDATE payment_intents SET status = 'succeeded', gateway_ref = $2, gateway_fee_cents = $3 WHERE id = $1`, [cur.id, r.gatewayRef, r.feeCents]);
     await post(c, { kind: 'trip_payment', refType: 'trip', refId: trip.id, idempotencyKey: key,
       lines: tripPaymentLines({ fareCents: trip.fare_cents, waitingFeeCents: trip.waiting_fee_cents, platformFeeBps: trip.platform_fee_bps, driverId: trip.driver_id,
-        source: { kind: 'card', gatewayFeeCents: r.feeCents }, split }) });
+        source: { kind: 'card', gatewayFeeCents: r.feeCents }, split, discountCents: trip.discount_cents ?? 0 }) });
+    await onTripPaid(c, trip);
     await c.query('INSERT INTO invoices (trip_id, rider_id, data) VALUES ($1,$2,$3) ON CONFLICT (trip_id) DO NOTHING',
       [trip.id, trip.rider_id, receipt(trip, { method: `${pm.brand ?? 'Card'} •••• ${pm.last4 ?? ''}` })]);
     return { status: 'succeeded', intentId: cur.id };
@@ -161,7 +165,7 @@ export async function topUp(ctx: Ctx, user: AuthUser, cents: number, idempotency
   });
 }
 
-/** Refund part or all of a trip payment. The fare refund is shared by FUO and the driver in the same 18/82 proportion. */
+/** Refund part or all of a trip payment. The fare refund is shared by FUO and the driver in the same 20/80 proportion. */
 export async function refund(ctx: Ctx, admin: AuthUser, intentId: string, cents: number, reason: string) {
   const pi = await one(ctx.db, 'SELECT p.*, t.driver_id, t.org_id, t.fare_cents, t.waiting_fee_cents, t.platform_fee_bps FROM payment_intents p JOIN trips t ON t.id = p.trip_id WHERE p.id = $1', [intentId]);
   if (!pi) throw notFound('Payment');
@@ -239,7 +243,8 @@ export async function financeSummary(q: Q) {
  * Charge a rider a small amount that goes 100% to a driver (e.g. delivering a lost item).
  * Card first, wallet if there is no card. Safe to retry with the same key.
  */
-export async function chargeRiderForDriver(ctx: Ctx, riderId: string, driverId: string, cents: number, key: string, reference: string, kind: string) {
+/** Charge the rider an amount owed to a driver (lost-item delivery, late cancellation, no-show). FUO keeps platformFeeBps of it. */
+export async function chargeRiderForDriver(ctx: Ctx, riderId: string, driverId: string, cents: number, key: string, reference: string, kind: string, platformFeeBps = 0) {
   const ex = await one(ctx.db, `SELECT 1 FROM ledger_journals WHERE idempotency_key = $1`, [key]);
   if (ex) return { status: 'succeeded', duplicate: true };
   const pm = await defaultMethod(ctx.db, riderId);
@@ -251,7 +256,8 @@ export async function chargeRiderForDriver(ctx: Ctx, riderId: string, driverId: 
   } else if ((await walletBalance(ctx.db, riderId)) < cents) throw badRequest('insufficient_wallet_balance', 'Add a card or top up your wallet');
   await tx(ctx.db, (c) => post(c, { kind, refType: 'user', refId: riderId, idempotencyKey: key, lines: [
     { account: source === 'card' ? 'gateway_clearing' : `rider_wallet:${riderId}`, cents },
-    { account: `driver_payable:${driverId}`, cents: -cents },
+    { account: `driver_payable:${driverId}`, cents: -(cents - Math.round((cents * platformFeeBps) / 10000)) },
+    ...(platformFeeBps ? [{ account: 'platform_revenue', cents: -Math.round((cents * platformFeeBps) / 10000) }] : []),
     ...(fee ? [{ account: 'gateway_fees', cents: fee }, { account: 'gateway_clearing', cents: -fee }] : []),
   ] }));
   return { status: 'succeeded', source };

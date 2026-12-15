@@ -6,6 +6,7 @@ import { one, many } from '../../db/pool.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { pointWkt } from '../../lib/geo.js';
 import { walletBalance, topUp } from '../payments/service.js';
+import { evaluate, myReferral } from '../payments/promos.js';
 
 export function userRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Me'];
@@ -77,6 +78,16 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'POST', url: '/v1/me/wallet/top-up', tags: pay, summary: 'Top up the FUO Wallet from my card',
     body: z.object({ cents: z.number().int(), idempotencyKey: z.string().min(8).max(64) }) },
   ({ user, body }) => topUp(ctx, user, body.cents, body.idempotencyKey));
+  route(app, ctx, { method: 'POST', url: '/v1/promos/check', tags: pay, summary: 'Check a promo or refer-a-friend code against a quote before booking',
+    body: z.object({ code: z.string().trim().min(4).max(24), quoteId: z.string().uuid() }) },
+  async ({ user, body }) => {
+    const q = await one(ctx.db, 'SELECT breakdown FROM quotes WHERE id = $1 AND rider_id = $2', [body.quoteId, user.id]);
+    if (!q) throw notFound('Quote');
+    const e = await evaluate(ctx.db, user.id, body.code, q.breakdown.fareCents, ctx.now());
+    return { code: e.code, centsOff: e.centsOff, description: e.description, youPayCents: q.breakdown.fareCents + (q.breakdown.waitingFeeCents ?? 0) - e.centsOff };
+  });
+  route(app, ctx, { method: 'GET', url: '/v1/me/referral', tags: pay, summary: 'My refer-a-friend code: friends get money off their first trip, I get wallet credit when they ride' },
+  ({ user }) => myReferral(ctx, user));
   route(app, ctx, { method: 'GET', url: '/v1/me/receipts/:id', tags: pay, summary: 'Receipt for a trip, with the full fare split', params: IdParam },
   async ({ user, params }) => {
     const r = await one(ctx.db, 'SELECT number, data, issued_at FROM invoices i JOIN trips t ON t.id = i.trip_id WHERE i.trip_id = $1 AND (t.rider_id = $2 OR t.driver_id = $2)', [params.id, user.id]);

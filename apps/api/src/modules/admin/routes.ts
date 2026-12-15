@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng } from '../../http/route.js';
 import { one, many, tx } from '../../db/pool.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
 import { platformFeeBps } from '../../lib/settings.js';
 import * as pay from '../payments/service.js';
@@ -87,7 +87,20 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
       WHERE ($1::text IS NULL OR a.entity = $1) AND ($2::text IS NULL OR a.entity_id = $2) ORDER BY a.id DESC LIMIT $3`, [query.entity ?? null, query.entityId ?? null, query.limit]));
 
   // Commission
-  route(app, ctx, { method: 'GET', url: '/v1/admin/settings/platform-fee', tags, roles, summary: 'Current platform fee (basis points: 1800 = 18%)' },
+  route(app, ctx, { method: 'POST', url: '/v1/admin/promos', tags, roles, summary: 'Create a promo code (FUO pays the discount; drivers are paid on the full fare)',
+    body: z.object({ code: z.string().trim().regex(/^[A-Za-z0-9]{4,20}$/), description: z.string().max(120).default(''),
+      centsOff: z.number().int().positive().optional(), pctOff: z.number().int().min(1).max(100).optional(), maxOffCents: z.number().int().positive().optional(),
+      firstTripOnly: z.boolean().default(false), usesLeft: z.number().int().min(1).optional(), perUser: z.number().int().min(1).default(1), expiresAt: z.string().datetime().optional() })
+      .refine((b) => !!b.centsOff !== !!b.pctOff, 'Give centsOff or pctOff') },
+  async ({ user, body }) => {
+    const p = await one(ctx.db, `INSERT INTO promo_codes (code, description, cents_off, pct_off, max_off_cents, first_trip_only, uses_left, per_user, expires_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING *`, [body.code.toUpperCase(), body.description, body.centsOff ?? null, body.pctOff ?? null,
+      body.maxOffCents ?? null, body.firstTripOnly, body.usesLeft ?? null, body.perUser, body.expiresAt ?? null]);
+    if (!p) throw conflict('promo_exists', 'That code already exists');
+    await audit(ctx.db, user, 'promo.create', 'promo', p.code, {});
+    return p;
+  });
+  route(app, ctx, { method: 'GET', url: '/v1/admin/settings/platform-fee', tags, roles, summary: 'Current platform fee (basis points: 2000 = 20%)' },
     async () => { const bps = await platformFeeBps(ctx.db); return { platformFeeBps: bps, platformPercent: bps / 100, driverPercent: 100 - bps / 100 }; });
   route(app, ctx, { method: 'PUT', url: '/v1/admin/settings/platform-fee', tags, roles, summary: 'Change the platform fee. Applies to NEW quotes only; audited.',
     body: z.object({ platformFeeBps: z.number().int().min(0).max(5000), reason: z.string().min(5).max(300) }) },
@@ -106,7 +119,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     ({ user, body }) => pay.createPayouts(ctx, user, body.minCents));
   route(app, ctx, { method: 'POST', url: '/v1/admin/payouts/:id/paid', tags, roles, summary: 'Mark a payout as paid after the bank transfer', params: IdParam, body: z.object({ providerRef: z.string().min(2).max(100) }) },
     ({ user, params, body }) => pay.markPayoutPaid(ctx, user, params.id, body.providerRef));
-  route(app, ctx, { method: 'POST', url: '/v1/admin/payments/:id/refund', tags, roles, summary: 'Refund a trip payment (shared 18/82 between FUO and driver)', params: IdParam,
+  route(app, ctx, { method: 'POST', url: '/v1/admin/payments/:id/refund', tags, roles, summary: 'Refund a trip payment (shared 20/80 between FUO and driver)', params: IdParam,
     body: z.object({ cents: z.number().int().min(1), reason: z.string().min(3).max(300) }) },
   ({ user, params, body }) => pay.refund(ctx, user, params.id, body.cents, body.reason));
 

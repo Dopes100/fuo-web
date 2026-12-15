@@ -15,7 +15,9 @@ import { quote as priceQuote, clampPax, clampEscortVehicles, HireRequest, TripOp
 import { assertTransition, checkPin, TripStatus, Actor } from './stateMachine.js';
 import { routeRisk, recordDemand, zoneAt } from '../hotspots/service.js';
 import { dispatchTrip } from '../dispatch/service.js';
-import { chargeTrip, defaultMethod, walletBalance } from '../payments/service.js';
+import { applyToTrip } from '../payments/promos.js';
+import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance } from '../payments/service.js';
+import { getSetting } from '../../lib/settings.js';
 import { raiseIncident } from '../safety/service.js';
 import { audit } from '../../lib/audit.js';
 
@@ -77,6 +79,8 @@ export interface TripRequest {
   flight?: { number: string; date: string } | null;
   /** Deliveries: the other person (receiver when sending, sender when receiving). Required for parcel classes. */
   parcel?: ParcelContact | null;
+  /** Promo or refer-a-friend code. */
+  promoCode?: string;
 }
 
 export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
@@ -148,6 +152,10 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, pendingProvider ? 'pending_provider' : scheduled ? 'scheduled' : 'requested',
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
        pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort, r.parcel ?? null, trackToken]);
+    if (r.promoCode) {
+      if (r.orgId || r.splitWith?.length) throw badRequest('promo_not_here', 'Promo codes are for trips you pay for yourself (not company or split trips)');
+      await applyToTrip(c, user.id, t.id, r.promoCode, b.fareCents, ctx.now());
+    }
     if (r.parcel) await c.query('UPDATE trips SET delivery_code = $2 WHERE id = $1', [t.id, newDeliveryCode()]);
     for (const [i, s] of stops.entries()) await c.query('INSERT INTO trip_stops (trip_id, seq, location, address) VALUES ($1,$2,$3::geography,$4)', [t.id, i, pointWkt(s), s.address]);
     if (r.splitWith?.length) {
@@ -202,7 +210,8 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     // Drivers see only the destination area until the PIN is verified (prototype: "Destination area (approx.)").
     dropoff: who === 'driver' && !t.pin_verified_at ? { area: t.dropoff_address.split(',').slice(-1)[0].trim() } : { lat: t.dlat, lng: t.dlng, address: t.dropoff_address },
     stops: who === 'driver' && !t.pin_verified_at ? stops.length - 2 : stops,
-    distanceM: t.distance_m, fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, tipCents: t.tip_cents, platformFeeBps: t.platform_fee_bps,
+    distanceM: t.distance_m, fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, tipCents: t.tip_cents, platformFeeBps: t.platform_fee_bps, cancelFeeCents: t.cancel_fee_cents ?? 0, discountCents: t.discount_cents ?? 0, promoCode: t.promo_code ?? null, acceptedAt: t.accepted_at, arrivedAt: t.arrived_at,
+    cancelPolicy: ['accepted', 'arrived'].includes(t.status) ? await (async () => { const r = await cancelRules(ctx.db); return { feeCents: r.feeCents, freeUntil: t.status === 'arrived' ? null : new Date(new Date(t.accepted_at).getTime() + r.freeS * 1000).toISOString(), noShowAfter: t.arrived_at ? new Date(new Date(t.arrived_at).getTime() + r.noShowS * 1000).toISOString() : null }; })() : null,
     scheduledFor: t.scheduled_for,
     flight: t.flight,
     escort: t.escort ?? null,
@@ -305,13 +314,67 @@ export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boo
   return { trip, payment };
 }
 
+/**
+ * Cancelling, as riders know it from other apps:
+ *  - Rider: free until CANCEL_FREE_S after a driver accepted. Later (or once the driver is waiting at pickup)
+ *    a cancellation fee is charged; the driver gets it less FUO's commission.
+ *  - Driver, rider did not come: after NO_SHOW_WAIT_S at pickup the driver can cancel as a no-show; same fee.
+ *  - Driver drops the trip for any other reason: the trip goes back to the search and another driver is found.
+ */
+export async function cancelRules(q: any) {
+  return {
+    feeCents: Number(await getSetting(q, 'cancel_fee_cents', 3000)),
+    freeS: Number(await getSetting(q, 'cancel_free_s', 120)),
+    noShowS: Number(await getSetting(q, 'no_show_wait_s', 300)),
+  };
+}
 export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: string) {
+  const t0 = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [id]);
+  if (!t0) throw notFound('Trip');
+  const actor = actorFor(user, t0);
+  const rules = await cancelRules(ctx.db);
+  const now = ctx.now().getTime();
+  let feeCents = 0, feeKind = '';
+  if (actor === 'driver' && ['accepted', 'arrived'].includes(t0.status)) {
+    if (reason === 'no_show') {
+      if (t0.status !== 'arrived' || now - new Date(t0.arrived_at).getTime() < rules.noShowS * 1000)
+        throw badRequest('no_show_too_early', `Wait ${Math.round(rules.noShowS / 60)} minutes at pickup before cancelling as a no-show`);
+      feeCents = rules.feeCents; feeKind = 'no_show_fee';
+    } else {
+      // Not a no-show: find the rider another driver instead of cancelling their trip.
+      await tx(ctx.db, async (c) => {
+        const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [id]);
+        assertTransition(t.status, 'requested', 'driver');
+        await c.query(`UPDATE trip_offers SET status = 'declined', responded_at = now() WHERE trip_id = $1 AND driver_id = $2 AND status = 'accepted'`, [id, user.id]);
+        await c.query(`UPDATE trips SET status = 'requested', driver_id = NULL, vehicle_id = NULL, accepted_at = NULL, arrived_at = NULL, requested_at = now() WHERE id = $1`, [id]);
+        await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1, 'driver_dropped', $2, $3)`, [id, user.id, { reason: reason ?? null }]);
+        await audit(c, user, 'trip.driver_dropped', 'trip', id, { reason });
+      });
+      await ctx.publish(ch.user(t0.rider_id), { type: 'trip_status', tripId: id, status: 'requested', note: 'Your driver could not come. We are finding you another driver.' });
+      await dispatchTrip(ctx, id);
+      return { id, status: 'requested', refound: true };
+    }
+  }
+  if (actor === 'rider' && (t0.status === 'arrived' || (t0.status === 'accepted' && now - new Date(t0.accepted_at).getTime() > rules.freeS * 1000))) {
+    feeCents = rules.feeCents; feeKind = 'late_cancellation_fee';
+  }
   await move(ctx, user, id, 'cancelled', async (c, t) => {
     await c.query('UPDATE trips SET cancelled_by = $2, cancel_reason = $3 WHERE id = $1', [id, user.id, reason ?? null]);
     if (t.status === 'in_progress') await audit(c, user, 'trip.force_cancelled', 'trip', id, { reason });
-    return { reason };
+    return { reason, feeCents };
   });
-  return getTrip(ctx, user, id);
+  let fee: { cents: number; kind: string; status: string } | null = null;
+  if (feeCents && t0.driver_id) {
+    try {
+      const r = await chargeRiderForDriver(ctx, t0.rider_id, t0.driver_id, feeCents, `${feeKind}:${id}`, `${t0.ref}-cancel`, feeKind, t0.platform_fee_bps);
+      fee = { cents: feeCents, kind: feeKind, status: r.status };
+    } catch (e) {
+      fee = { cents: feeCents, kind: feeKind, status: 'failed' };
+      await audit(ctx.db, 'system', 'cancel_fee.failed', 'trip', id, { reason: (e as Error).message });
+    }
+    await ctx.db.query('UPDATE trips SET cancel_fee_cents = $2 WHERE id = $1', [id, fee.status === 'succeeded' ? feeCents : 0]);
+  }
+  return { ...(await getTrip(ctx, user, id)), cancellationFee: fee };
 }
 
 export async function rate(ctx: Ctx, user: AuthUser, id: string, stars: number, tags: string[], comment?: string) {

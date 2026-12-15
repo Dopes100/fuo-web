@@ -200,7 +200,7 @@ describe('a split fare, chat, quick replies and a masked call on one ride', () =
     const pi = (await t.db.query(`SELECT amount_cents FROM payment_intents WHERE trip_id = $1 AND user_id = $2`, [trip.id, ids.amahle])).rows[0];
     expect(Number(pi.amount_cents) + Number(share)).toBe(quote.totalCents);      // two exact halves of the total
     expect(Math.abs(Number(pi.amount_cents) - Number(share))).toBeLessThanOrEqual(1);
-    expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(Math.floor((fare * 8200 + 5000) / 10000));
+    expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(Math.floor((fare * 8000 + 5000) / 10000));
     expect(await owed(t.db, `split_receivable:${trip.id}`)).toBe(-Number(share));   // FUO is owed the friend's share
     const mine = await t.call('GET', '/v1/me/splits', tok.kagiso);
     expect(Number(mine.body.requests[0].share_cents)).toBe(Number(share));

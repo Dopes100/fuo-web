@@ -89,6 +89,9 @@ export interface Trip {
   /** Rider only: the public tracking page shared with the receiver/sender or passenger. */
   trackUrl?: string;
   /** Deliveries: photos, the sender's check, the drop-off code (rider receiving only) and the late-delivery watch. */
+  /** Cancellation: the fee charged (cents) and, while a driver is on the way or waiting, the fee rules with their deadlines. */
+  cancelFeeCents?: number; discountCents?: number; promoCode?: string | null; acceptedAt?: string | null; arrivedAt?: string | null;
+  cancelPolicy?: { feeCents: number; freeUntil: string | null; noShowAfter: string | null } | null;
   parcelCheck?: {
     pickupPhoto: { at: string; url: string } | null; dropoffPhoto: { at: string; url: string | null } | null;
     handover: { ok: boolean; by: 'rider' | 'sender'; at: string } | null; deliveryCode?: string; codeLocked: boolean;
