@@ -90,7 +90,9 @@ export interface Trip {
   trackUrl?: string;
   /** Deliveries: photos, the sender's check, the drop-off code (rider receiving only) and the late-delivery watch. */
   /** Cancellation: the fee charged (cents) and, while a driver is on the way or waiting, the fee rules with their deadlines. */
-  cancelFeeCents?: number; discountCents?: number; promoCode?: string | null; acceptedAt?: string | null; arrivedAt?: string | null;
+  cancelFeeCents?: number; cancelReason?: string | null;
+  /** Rider-driver chat: open during the trip, 24 h after it, and while a lost item is being returned. */
+  chatOpen?: boolean; discountCents?: number; promoCode?: string | null; acceptedAt?: string | null; arrivedAt?: string | null;
   cancelPolicy?: { feeCents: number; freeUntil: string | null; noShowAfter: string | null } | null;
   parcelCheck?: {
     pickupPhoto: { at: string; url: string } | null; dropoffPhoto: { at: string; url: string | null } | null;

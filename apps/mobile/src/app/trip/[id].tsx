@@ -2,7 +2,7 @@
 import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, Trip } from '../../api';
@@ -29,6 +29,13 @@ const HEAD: Record<string, [string, string]> = {
   no_driver: ['No driver available', 'No verified driver could take this trip. Please try again or choose another ride.'],
 };
 
+/** Compass bearing (degrees) from a to b, to point the 3D map the way the car is driving. */
+function bearing(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
+  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
@@ -41,6 +48,8 @@ export default function TripScreen() {
   const [err, setErr] = useState('');
   const [snap, setSnap] = useState<Snap>('half');
   const [follow, setFollow] = useState(true);            // keep the car in view until the rider moves the map
+  const [tilt, setTilt] = useState(true);                // 3D: tilted, heading-up, buildings on, following the car
+  const heading = useRef(0);
   const map = useRef<MapView>(null);
   const moving = useRef(false);
 
@@ -49,15 +58,17 @@ export default function TripScreen() {
   useEffect(() => subscribe((ev) => {
     if (ev.tripId !== id) return;
     if (['trip_status', 'payment', 'parcel_photo'].includes(ev.type)) load();
-    if (ev.type === 'driver_location') { setCar({ lat: ev.lat, lng: ev.lng }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
+    if (ev.type === 'driver_location') {
+      setCar((prev) => { if (typeof ev.heading === 'number') heading.current = ev.heading; else if (prev) heading.current = bearing(prev, ev); return { lat: ev.lat, lng: ev.lng }; }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
   }), [id, load]);
   useEffect(() => {
     const at = car ?? t?.pickup;
     if (!follow || !at) return;
     moving.current = true;
-    map.current?.animateToRegion({ latitude: at.lat, longitude: at.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 500);
+    if (car && tilt && map.current?.animateCamera) map.current.animateCamera({ center: { latitude: at.lat, longitude: at.lng }, pitch: 55, heading: heading.current, zoom: 16.5 }, { duration: 800 });
+    else map.current?.animateToRegion({ latitude: at.lat, longitude: at.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 500);
     setTimeout(() => { moving.current = false; }, 700);
-  }, [car, t?.pickup?.lat, follow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [car, t?.pickup?.lat, follow, tilt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (t?.status === 'completed' && !receipt) api('GET', `/v1/me/receipts/${id}`).then(setReceipt).catch(() => {}); }, [t?.status, id, receipt]);
 
   if (!t) return <Screen><T v="h2">Loading trip…</T>{err ? <Alert tone="sos" title={err} /> : null}</Screen>;
@@ -120,7 +131,7 @@ export default function TripScreen() {
             <T v="xs">{`Photos of your car: ${(t as any).dmc.photos?.length ?? 0} (before pickup and after drop-off)`}</T>
           </Card>
         ) : null}
-        {t.driver && (live || t.status === 'completed') ? <TripChat tripId={t.id} live={live} /> : null}
+        {t.driver && (live || t.status === 'completed') ? <TripChat tripId={t.id} live={live || !!t.chatOpen} /> : null}
         {live || searching ? <SosNote /> : null}
         {searching || t.status === 'accepted' || t.status === 'arrived' ? (
           <RiderCancel t={t} onDone={load} onError={setErr} />
@@ -159,9 +170,12 @@ export default function TripScreen() {
             <T v="xs">Tap a star: 1 is poor, 5 is excellent.</T>
           </Card>
         ) : null}
-        {t.status === 'completed' ? <Button title="Left something behind? Get help" kind="ghost" onPress={() => router.push('/help/new?category=lost')} /> : null}
+        {t.status === 'completed' ? <Button title="Left something behind? Get help" kind="ghost" onPress={() => router.push(`/help/new?category=lost&tripId=${t.id}`)} /> : null}
+        {t.status === 'completed' && t.chatOpen ? <T v="xs">You can message your driver here for 24 hours after the trip. Your numbers stay hidden.</T> : null}
+        {['completed', 'cancelled'].includes(t.status) ? <Button title="Get help with this trip" kind="ghost" onPress={() => router.push(`/help/new?tripId=${t.id}`)} /> : null}
+        {t.status === 'cancelled' && t.cancelReason ? <T v="sm">{`Cancelled: ${({ no_show: 'the driver waited 5 minutes at pickup (no-show)', mistake: 'requested by mistake', too_long: 'driver taking too long', driver_asked: 'driver asked you to cancel', plans_changed: 'plans changed', wrong_pickup: 'wrong pickup', other_ride: 'found another ride', safety: 'you felt unsafe', other: 'other' } as Record<string, string>)[t.cancelReason] ?? t.cancelReason}`}</T> : null}
         {t.status === 'cancelled' && t.cancelFeeCents ? <Alert tone="warn" title={`Cancellation fee ${R(t.cancelFeeCents)}`}><T v="xs">Charged to your payment method and paid to your driver for their time. Think it was unfair? Get help below.</T></Alert> : null}
-        {t.status === 'cancelled' && t.cancelFeeCents ? <Button title="Dispute this fee" kind="ghost" onPress={() => router.push('/help/new?category=fare')} /> : null}
+        {t.status === 'cancelled' && t.cancelFeeCents ? <Button title="Dispute this fee" kind="ghost" onPress={() => router.push(`/help/new?category=fare&tripId=${t.id}`)} /> : null}
         {['completed', 'cancelled', 'no_driver'].includes(t.status) ? <Button title="Done" onPress={() => router.replace('/ride')} /> : null}
         {err ? <Alert tone="sos" title={err} /> : null}
     </>
@@ -173,7 +187,7 @@ export default function TripScreen() {
   return (
     <MapSheet snap={snap} onSnap={setSnap} peek={live || searching ? 290 : 200} header={header}
       map={
-        <MapView ref={map} style={{ flex: 1 }} zoomEnabled scrollEnabled rotateEnabled={false} pitchEnabled={false}
+        <MapView ref={map} style={{ flex: 1 }} zoomEnabled scrollEnabled rotateEnabled={tilt} pitchEnabled={tilt} showsBuildings
           initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
           onPanDrag={() => { if (!moving.current) setFollow(false); }}>
           <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" description={t.pickup.address} pinColor={c.ink} />
@@ -181,13 +195,18 @@ export default function TripScreen() {
           {car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined} pinColor={c.ok} /> : null}
         </MapView>
       }
-      overlay={!follow ? (
+      overlay={<>{!follow ? (
         <MapButton label={car ? 'Follow the car again' : 'Back to the pickup'} onPress={() => setFollow(true)} style={{ position: 'absolute', right: 16, top: 48 }}>
           <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.ink }} />
           </View>
         </MapButton>
-      ) : null}>
+      ) : null}
+      {car ? (
+        <MapButton label={tilt ? 'Flat map' : '3D map'} onPress={() => setTilt(!tilt)} style={{ position: 'absolute', right: 16, top: follow ? 48 : 104 }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 12, color: c.ink }}>{tilt ? '2D' : '3D'}</Text>
+        </MapButton>
+      ) : null}</>}>
       {body}
     </MapSheet>
   );

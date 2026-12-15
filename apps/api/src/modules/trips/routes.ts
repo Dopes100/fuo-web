@@ -100,8 +100,10 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
   });
   route(app, ctx, { method: 'GET', url: '/v1/trips/:id', tags, summary: 'Trip details (PIN shown to the rider only)', params: IdParam },
     ({ user, params }) => trips.getTrip(ctx, user, params.id));
-  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/cancel', tags, summary: 'Cancel', params: IdParam, body: z.object({ reason: z.string().max(200).optional() }) },
-    ({ user, params, body }) => trips.cancel(ctx, user, params.id, body.reason));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/cancel', tags, summary: 'Cancel', params: IdParam, body: z.object({ reason: z.string().max(200).optional(),
+      /** Rider: why (picked from the list in the app). driver_asked and safety never cost a fee and open a help desk ticket. */
+      reasonCode: z.enum(trips.RIDER_CANCEL_REASONS).optional() }) },
+    ({ user, params, body }) => trips.cancel(ctx, user, params.id, body.reason, body.reasonCode));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/destination', tags, summary: 'Rider: change the drop-off during the trip (fare priced again, driver told)', params: IdParam, body: Stop },
     ({ user, params, body }) => changeDestination(ctx, user, params.id, body));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/arrived', tags, roles: ['driver'], summary: 'Driver: I am at the pickup', params: IdParam },

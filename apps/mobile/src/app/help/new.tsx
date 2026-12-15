@@ -12,15 +12,15 @@ const DRIVER: [string, string][] = [['found', 'Rider left an item'], ['dispute',
 
 export default function NewTicket() {
   const { mode } = useSession();
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; tripId?: string }>();
   const cats = mode === 'driver' ? DRIVER : RIDER;
   const [category, setCategory] = useState(params.category ?? '');
   const [trips, setTrips] = useState<any[]>([]);
-  const [tripId, setTripId] = useState<string | null>(null);
+  const [tripId, setTripId] = useState<string | null>(params.tripId ?? null);
   const [item, setItem] = useState(''); const [message, setMessage] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  useEffect(() => { api<any[]>('GET', '/v1/trips').then((l) => setTrips(l.filter((x) => x.status === 'completed').slice(0, 6))).catch(() => {}); }, []);
+  useEffect(() => { api<any[]>('GET', '/v1/trips').then((l) => setTrips(l.filter((x) => x.status === 'completed' || x.status === 'cancelled').slice(0, 8))).catch(() => {}); }, []);
   const needsTrip = ['lost', 'found', 'fare', 'dispute', 'damage', 'driver', 'rider'].includes(category);
 
   const send = async () => {
@@ -42,7 +42,7 @@ export default function NewTicket() {
           {trips.length === 0 ? <T v="sm">No finished trips yet.</T> : null}
           {trips.map((x) => (
             <Card key={x.id} selected={tripId === x.id} onPress={() => setTripId(x.id)}>
-              <Row style={{ justifyContent: 'space-between' }}><T v="h3" numberOfLines={1} style={{ flex: 1 }}>{x.dropoff_address ?? x.ref}</T><T v="sm">{R(x.fare_cents)}</T></Row>
+              <Row style={{ justifyContent: 'space-between' }}><T v="h3" numberOfLines={1} style={{ flex: 1 }}>{x.dropoff_address ?? x.ref}</T><T v="sm">{x.status === 'cancelled' ? 'Cancelled' : R(Number(x.total_cents))}</T></Row>
               <T v="xs">{`${x.ref} · ${new Date(x.requested_at).toLocaleDateString()}`}</T>
             </Card>
           ))}

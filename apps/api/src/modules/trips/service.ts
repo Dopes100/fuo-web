@@ -16,6 +16,7 @@ import { assertTransition, checkPin, TripStatus, Actor } from './stateMachine.js
 import { routeRisk, recordDemand, zoneAt } from '../hotspots/service.js';
 import { dispatchTrip } from '../dispatch/service.js';
 import { applyToTrip } from '../payments/promos.js';
+import { createTicket } from '../support/service.js';
 import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance } from '../payments/service.js';
 import { getSetting } from '../../lib/settings.js';
 import { raiseIncident } from '../safety/service.js';
@@ -210,7 +211,7 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     // Drivers see only the destination area until the PIN is verified (prototype: "Destination area (approx.)").
     dropoff: who === 'driver' && !t.pin_verified_at ? { area: t.dropoff_address.split(',').slice(-1)[0].trim() } : { lat: t.dlat, lng: t.dlng, address: t.dropoff_address },
     stops: who === 'driver' && !t.pin_verified_at ? stops.length - 2 : stops,
-    distanceM: t.distance_m, fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, tipCents: t.tip_cents, platformFeeBps: t.platform_fee_bps, cancelFeeCents: t.cancel_fee_cents ?? 0, discountCents: t.discount_cents ?? 0, promoCode: t.promo_code ?? null, acceptedAt: t.accepted_at, arrivedAt: t.arrived_at,
+    distanceM: t.distance_m, fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, tipCents: t.tip_cents, platformFeeBps: t.platform_fee_bps, cancelFeeCents: t.cancel_fee_cents ?? 0, cancelReason: t.cancel_reason ?? null, chatOpen: await chatOpen(ctx, t.id), discountCents: t.discount_cents ?? 0, promoCode: t.promo_code ?? null, acceptedAt: t.accepted_at, arrivedAt: t.arrived_at,
     cancelPolicy: ['accepted', 'arrived'].includes(t.status) ? await (async () => { const r = await cancelRules(ctx.db); return { feeCents: r.feeCents, freeUntil: t.status === 'arrived' ? null : new Date(new Date(t.accepted_at).getTime() + r.freeS * 1000).toISOString(), noShowAfter: t.arrived_at ? new Date(new Date(t.arrived_at).getTime() + r.noShowS * 1000).toISOString() : null }; })() : null,
     scheduledFor: t.scheduled_for,
     flight: t.flight,
@@ -328,7 +329,20 @@ export async function cancelRules(q: any) {
     noShowS: Number(await getSetting(q, 'no_show_wait_s', 300)),
   };
 }
-export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: string) {
+/**
+ * Why a rider cancels (picked from a list in the app). Two reasons never cost a fee:
+ *  - driver_asked: drivers must not ask riders to cancel (often to take the trip off the app for cash). FUO's help desk
+ *    gets a ticket so the driver can be checked. Used more than twice in 30 days, the normal fee rules apply again.
+ *  - safety: a safety ticket goes straight to the top of the help desk queue.
+ */
+export const RIDER_CANCEL_REASONS = ['mistake', 'too_long', 'driver_asked', 'plans_changed', 'wrong_pickup', 'other_ride', 'safety', 'other'] as const;
+export type RiderCancelReason = typeof RIDER_CANCEL_REASONS[number];
+const CANCEL_LABEL: Record<RiderCancelReason, string> = {
+  mistake: 'Requested by mistake', too_long: 'Driver is taking too long', driver_asked: 'Driver asked me to cancel', plans_changed: 'My plans changed',
+  wrong_pickup: 'Wrong pickup location', other_ride: 'Found another ride', safety: 'I felt unsafe', other: 'Other',
+};
+
+export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: string, reasonCode?: RiderCancelReason) {
   const t0 = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [id]);
   if (!t0) throw notFound('Trip');
   const actor = actorFor(user, t0);
@@ -355,9 +369,16 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
       return { id, status: 'requested', refound: true };
     }
   }
+  let feeNote: string | null = null;
   if (actor === 'rider' && (t0.status === 'arrived' || (t0.status === 'accepted' && now - new Date(t0.accepted_at).getTime() > rules.freeS * 1000))) {
     feeCents = rules.feeCents; feeKind = 'late_cancellation_fee';
+    if (reasonCode === 'safety') { feeCents = 0; feeNote = 'No fee: you told us you felt unsafe.'; }
+    if (reasonCode === 'driver_asked') {
+      const n = Number((await one(ctx.db, `SELECT count(*) n FROM trips WHERE rider_id = $1 AND cancel_reason = 'driver_asked' AND requested_at > $2::timestamptz - interval '30 days'`, [user.id, ctx.now()]))!.n);
+      if (n < 2) { feeCents = 0; feeNote = 'No fee: drivers must not ask riders to cancel. Our team will look into it.'; }
+    }
   }
+  if (actor === 'rider' && reasonCode) reason = reasonCode;
   await move(ctx, user, id, 'cancelled', async (c, t) => {
     await c.query('UPDATE trips SET cancelled_by = $2, cancel_reason = $3 WHERE id = $1', [id, user.id, reason ?? null]);
     if (t.status === 'in_progress') await audit(c, user, 'trip.force_cancelled', 'trip', id, { reason });
@@ -374,7 +395,12 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
     }
     await ctx.db.query('UPDATE trips SET cancel_fee_cents = $2 WHERE id = $1', [id, fee.status === 'succeeded' ? feeCents : 0]);
   }
-  return { ...(await getTrip(ctx, user, id)), cancellationFee: fee };
+  if (actor === 'rider' && t0.driver_id && (reasonCode === 'driver_asked' || reasonCode === 'safety')) {
+    const label = CANCEL_LABEL[reasonCode];
+    await createTicket(ctx, user, { asRole: 'rider', category: reasonCode === 'safety' ? 'safety' : 'driver', tripId: id,
+      message: `Cancelled trip ${t0.ref}: ${label}.` }).catch((e) => audit(ctx.db, 'system', 'cancel_ticket.failed', 'trip', id, { reason: (e as Error).message }));
+  }
+  return { ...(await getTrip(ctx, user, id)), cancellationFee: fee, cancelReason: reasonCode ? CANCEL_LABEL[reasonCode] : reason ?? null, feeNote };
 }
 
 export async function rate(ctx: Ctx, user: AuthUser, id: string, stars: number, tags: string[], comment?: string) {
@@ -391,12 +417,24 @@ export async function rate(ctx: Ctx, user: AuthUser, id: string, stars: number, 
   return { ok: true };
 }
 
+/**
+ * Rider-driver chat stays open for 24 hours after the trip (forgot something, a question about the trip),
+ * and for as long as a lost-item case is open. After that, Help reaches the driver through FUO.
+ */
+export async function chatOpen(ctx: Ctx, id: string, status?: string) {
+  const t = await one(ctx.db, `SELECT t.status, t.completed_at, EXISTS (SELECT 1 FROM lost_items l WHERE l.trip_id = t.id AND l.status NOT IN ('returned','closed','not_found')) AS lost_open
+    FROM trips t WHERE t.id = $1`, [id]);
+  if (!t) return false;
+  if (['accepted', 'arrived', 'in_progress'].includes(t.status)) return true;
+  return t.status === 'completed' && (t.lost_open || ctx.now().getTime() - new Date(t.completed_at).getTime() < 24 * 3600_000);
+}
+
 /** Rider-driver chat. Typed or dictated (voice-to-text on the phone); translated for the reader when AI is on. */
 export async function sendMessage(ctx: Ctx, user: AuthUser, id: string, body: string, opts: { viaVoice?: boolean } = {}) {
   const t = await one(ctx.db, 'SELECT rider_id, driver_id, status FROM trips WHERE id = $1', [id]);
   if (!t) throw notFound('Trip');
   if (![t.rider_id, t.driver_id].includes(user.id)) throw forbidden();
-  if (!['accepted', 'arrived', 'in_progress'].includes(t.status)) throw badRequest('chat_closed', 'Chat is open only during the trip');
+  if (!(await chatOpen(ctx, id, t.status))) throw badRequest('chat_closed', 'Chat is open during the trip and for 24 hours after it (longer while a lost item is being returned). After that, use Help.');
   const other = user.id === t.rider_id ? t.driver_id : t.rider_id;
   const reader = await one(ctx.db, 'SELECT locale FROM users WHERE id = $1', [other]);
   const tr = await ctx.ai.translate(body, reader?.locale ?? 'en');

@@ -87,14 +87,14 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `POST` | `/v1/trips` | Book a trip from a quote (now, scheduled, for someone else, company, split) |
 | `GET` | `/v1/trips` | My trips (rider or driver) |
 | `GET` | `/v1/trips/{id}` | Trip details (PIN shown to the rider only) |
-| `POST` | `/v1/trips/{id}/cancel` | Cancel. Rider: free for 2 min after a driver accepts, then R30 (also once the driver is waiting). Driver: reason `no_show` after 5 min at pickup charges the rider the same fee; any other reason hands the trip back and it is matched again. The driver gets the fee less the platform fee. |
+| `POST` | `/v1/trips/{id}/cancel` | Cancel. Rider: free for 2 min after a driver accepts, then R30 (also once the driver is waiting). Driver: reason `no_show` after 5 min at pickup charges the rider the same fee; any other reason hands the trip back and it is matched again. The driver gets the fee less the platform fee. Riders send `reasonCode`: `mistake`, `too_long`, `driver_asked`, `plans_changed`, `wrong_pickup`, `other_ride`, `safety` or `other`. No fee for `safety`, or for `driver_asked` up to 2 times in 30 days; both open a help-desk case. The response adds `cancelReason` and `feeNote`. |
 | `POST` | `/v1/trips/{id}/destination` | Rider: change the drop-off during the trip (fare priced again, driver told) |
 | `POST` | `/v1/trips/{id}/arrived` | Driver: I am at the pickup *(driver)* |
 | `POST` | `/v1/trips/{id}/start` | Driver: enter the rider's PIN to start *(driver)* |
 | `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)* |
 | `POST` | `/v1/trips/{id}/rating` | Rate the other person |
 | `POST` | `/v1/trips/{id}/tip` | Tip the driver (100% goes to the driver) |
-| `POST` | `/v1/trips/{id}/messages` | In-trip chat (masked). Translated for the reader when AI is on. |
+| `POST` | `/v1/trips/{id}/messages` | Trip chat (masked). Open during the trip, for 24 hours after it, and while a lost-item case is open (`chatOpen` on the trip says which). Otherwise `400 chat_closed`. Translated for the reader when AI is on. |
 | `GET` | `/v1/trips/{id}/messages` | Chat history for this trip |
 | `GET` | `/v1/trips/{id}/quick-replies` | One-tap replies for the rider or driver |
 | `POST` | `/v1/trips/{id}/call` | Call the other person through a FUO number (numbers stay hidden) |

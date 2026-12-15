@@ -15,7 +15,7 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **226 / 226 pass** against PostgreSQL 16 + PostGIS and Redis 7 (12 test files, including cancellation fees, promo codes and referrals, change destination and heading home) |
+| Automated tests (`npm test`) | **233 / 233 pass** against PostgreSQL 16 + PostGIS and Redis 7 (13 test files, including cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
 | Every API endpoint has a test | Yes. The endpoints in [API.md](API.md), including the 6 added on 15 December (promos, referral, change destination, heading home), are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
 | Database | All 20 migrations apply to an empty database. Demo data loads, and loads again safely. |
@@ -24,8 +24,8 @@ Labels used here:
 | Load test | `apps/api/scripts/load-test.mjs`, one 4-core machine, 15 s per endpoint, **0 errors**: `/health` 8,377 req/s (p99 12 ms); place search 2,249 req/s (p99 35 ms); one price 1,505 req/s (p99 50 ms); all 12 prices at once 177 req/s (p99 161 ms). This is a single-machine check, not a production capacity test. |
 | Mobile app type-check | Clean |
 | Mobile app web bundle | Builds (`expo export -p web`) |
-| Mobile app in the browser (15 Dec) | Latest runs against the live API: booking flow 42/42, VIP 20/20, escort 15/15, parcel security 17/17, promo + invite + cancel 7/7, all with 0 page errors. Earlier: 11 scripted runs against the live API, all pass, **0 console errors**: rider booking with stops, schedule, someone else and split; trip chat; help desk and lost item; saved places; split requests; alerts; ID verification; privacy (consents, export); driver setup with document photo; driver network; driver trip with chat. Screenshots in `docs/screenshots/`. |
-| Demo prototype (15 Dec) | 16 scripted browser runs, **246 checks, 0 failures, 0 page errors**: booking, maps and live car tracking, VIP, escort, parcels, cancellation fees, promo codes, change destination, heading home and the 3D driver map. |
+| Mobile app in the browser (15 Dec) | Latest runs against the live API: booking flow 42/42, VIP 20/20, escort 15/15, parcel security 17/17, promo + invite + cancel 7/7, help tab + cancel reasons + chat after the trip 15/15, all with 0 page errors. Earlier: 11 scripted runs against the live API, all pass, **0 console errors**: rider booking with stops, schedule, someone else and split; trip chat; help desk and lost item; saved places; split requests; alerts; ID verification; privacy (consents, export); driver setup with document photo; driver network; driver trip with chat. Screenshots in `docs/screenshots/`. |
+| Demo prototype (15 Dec) | 17 scripted browser runs, **267 checks, 0 failures, 0 page errors**: booking, maps and live car tracking, VIP, escort, parcels, cancellation fees and reasons, promo codes, change destination, heading home, the 3D driver and rider maps, help with quick answers, and messaging the driver after a trip. |
 | Staff web console | Two scripted browser runs against the live API: **38 / 38** checks on the main suite and **6 / 6** on the later additions, **0 page errors**. Every staff role was signed in except support (no demo support login). The rider's SOS reached the control room live over the WebSocket in about 0.3 s. Screenshots in `docs/screenshots/console/`. |
 
 ## Backend (API + database)
@@ -88,6 +88,10 @@ Checked against what riders and drivers expect from the big ride-hailing apps. M
 | Change destination during a trip | ✅ | Priced again with the booking's rules and commission; driver notified (address only after the PIN). Not for deliveries, VIP or day hire. |
 | Driver "Heading home" filter (twice a day) | ✅ | Only trips that end closer to home than they start. |
 | Driver navigation: tilted 3D map, heading-up, turn banner | Demo ✅ · App ⚪ | Demo tested. App: 3D follow camera with buildings plus one-tap **Waze** / **Google Maps** hand-off; type-checked but not yet run on a phone (the web preview has no map). Real turn-by-turn voice comes from Waze or Google Maps. |
+| Cancel with a reason ("Requested by mistake", "Driver asked me to cancel", "I felt unsafe", ...) | ✅ | Server, app and demo. The rider must pick a reason; the screen shows the fee before confirming. **No fee** for "I felt unsafe", or "Driver asked me to cancel" (up to 2 times in 30 days, so it can't be abused). Those two also open a help-desk case about the driver automatically. |
+| Help tab (rider and driver) with quick answers | ✅ | App: new **Help** tab next to Safety. Recent trips with one tap to Message, Lost item, Fare question; "Talk to FUO Support" (real person, in-app conversation); 10 rider and 7 driver quick answers. Demo: Help button on the home screen with the same. Before this the help desk existed but was only reachable from Account. |
+| Message the driver after the trip (lost items) | ✅ | The trip chat stays open **24 hours after the trip**, and for as long as a lost-item case is open. Numbers stay hidden. After that the rider uses Help and FUO contacts the driver. Server tested; app and demo tested in the browser. |
+| Rider 3D map with live car | Demo ✅ · App ⚪ | Demo tested: tilted map that follows the car, "Thabo is 3 min away" banner, 2D/3D switch. App: 3D follow camera on the car with a 2D/3D button; type-checked, not yet run on a phone. |
 | Surge pricing | Not built (decision) | FUO sells fixed prices. Add only if the team decides to. |
 | Rider offers their own price (bidding) | Not built (decision) | Conflicts with fixed prices; a team decision. |
 | Per-minute waiting charge at pickup | Not built | The no-show fee covers the long-wait case. |

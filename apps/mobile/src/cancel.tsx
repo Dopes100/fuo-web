@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { api, Trip } from './api';
-import { T, Button, Alert, Row } from './ui';
+import { T, Button, Alert, Row, Chip } from './ui';
 import { R } from './money';
 
 export type CancelPolicy = { feeCents: number; freeUntil: string | null; noShowAfter: string | null };
@@ -19,27 +19,44 @@ function useNow(on: boolean) {
 }
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-/** The rider's cancel button: says up front whether cancelling now costs anything, and asks once more if it does. */
+/** Why the rider is cancelling (the server accepts exactly these codes). The last two never cost a fee. */
+export const CANCEL_REASONS: [string, string][] = [
+  ['mistake', 'Requested by mistake'], ['too_long', 'Driver is taking too long'], ['wrong_pickup', 'Wrong pickup location'],
+  ['plans_changed', 'My plans changed'], ['other_ride', 'Found another ride'], ['other', 'Other'],
+  ['driver_asked', 'Driver asked me to cancel'], ['safety', 'I felt unsafe'],
+];
+const NO_FEE = ['driver_asked', 'safety'];
+
+/** The rider's cancel button: pick a reason, see whether it costs anything, then confirm. */
 export function RiderCancel({ t, onDone, onError }: { t: Trip; onDone: () => void; onError: (m: string) => void }) {
   const p = t.cancelPolicy;
   const now = useNow(!!p);
-  const [confirm, setConfirm] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const freeLeft = p?.freeUntil && t.status === 'accepted' ? Date.parse(p.freeUntil) - now : 0;
-  const fee = p && (t.status === 'arrived' || (t.status === 'accepted' && freeLeft <= 0)) ? p.feeCents : 0;
+  const due = p && (t.status === 'arrived' || (t.status === 'accepted' && freeLeft <= 0)) ? p.feeCents : 0;
+  const fee = why && NO_FEE.includes(why) ? 0 : due;
   const go = () => {
-    if (fee && !confirm) { setConfirm(true); return; }
     setBusy(true);
-    api('POST', `/v1/trips/${t.id}/cancel`, { reason: 'Rider cancelled' }).then(onDone).catch((e) => onError(e?.message ?? 'Could not cancel')).finally(() => setBusy(false));
+    api('POST', `/v1/trips/${t.id}/cancel`, { reasonCode: why ?? 'other' }).then(onDone).catch((e) => onError(e?.message ?? 'Could not cancel')).finally(() => setBusy(false));
   };
-  return (
+  if (!open) return (
     <>
       {p && freeLeft > 0 ? <T v="xs">{`Free to cancel for ${mmss(freeLeft)}. After that a ${R(p.feeCents)} fee goes to your driver for their time.`}</T> : null}
-      {fee && !confirm ? <T v="xs">{`Cancelling now costs ${R(fee)}: your driver is ${t.status === 'arrived' ? 'waiting at pickup' : 'already on the way'}.`}</T> : null}
-      {confirm ? <Alert tone="warn" title={`Cancel and pay ${R(fee)}?`}>
-        <Row><Button title="Keep my ride" kind="ghost" style={{ flex: 1 }} onPress={() => setConfirm(false)} /><Button title={`Cancel · ${R(fee)}`} kind="sos" style={{ flex: 1 }} busy={busy} onPress={go} /></Row>
-      </Alert> : <Button title={fee ? `Cancel trip · ${R(fee)}` : 'Cancel trip'} kind="ghost" busy={busy} onPress={go} />}
+      {due ? <T v="xs">{`Cancelling now costs ${R(due)}: your driver is ${t.status === 'arrived' ? 'waiting at pickup' : 'already on the way'}.`}</T> : null}
+      <Button title="Cancel trip" kind="ghost" onPress={() => setOpen(true)} />
     </>
+  );
+  return (
+    <Alert tone="warn" title="Why are you cancelling?">
+      <Row style={{ flexWrap: 'wrap' }}>{CANCEL_REASONS.map(([k, l]) => <Chip key={k} label={l} on={why === k} onPress={() => setWhy(k)} />)}</Row>
+      {why === 'driver_asked' ? <T v="xs">No fee. Drivers must not ask riders to cancel; our team will check this driver.</T> : null}
+      {why === 'safety' ? <T v="xs">No fee. Our safety team will contact you. In danger right now? Hold SOS.</T> : null}
+      {why && !NO_FEE.includes(why) ? <T v="xs">{fee ? `This costs ${R(fee)}: ${R(Math.round(fee * (1 - t.platformFeeBps / 10000)))} goes to your driver for their time.` : 'No fee.'}</T> : null}
+      <Row><Button title="Keep my ride" kind="ghost" style={{ flex: 1 }} onPress={() => { setOpen(false); setWhy(null); }} />
+        <Button title={fee ? `Cancel · ${R(fee)}` : 'Cancel trip'} kind="sos" style={{ flex: 1 }} busy={busy} disabled={!why} onPress={go} /></Row>
+    </Alert>
   );
 }
 

@@ -5,7 +5,7 @@ import { useSession } from './session';
 import { font, useTheme } from './theme';
 import { useT } from './i18n';
 
-/** Bottom tabs, like the prototype (Ride · Safety · Account / Drive · Safety · Account). */
+/** Bottom tabs: Ride · Help · Safety · Account (drivers: Drive · Help · Safety · Account). Help is always one tap away. */
 export function NavBar() {
   const { c } = useTheme();
   const { mode } = useSession();
@@ -13,8 +13,8 @@ export function NavBar() {
   const inset = useSafeAreaInsets();
   const tr = useT();
   const tabs = mode === 'driver'
-    ? [{ k: '/driver', l: tr('tab.drive') }, { k: '/safety', l: tr('tab.safety') }, { k: '/account', l: tr('tab.account') }]
-    : [{ k: '/ride', l: tr('tab.ride') }, { k: '/safety', l: tr('tab.safety') }, { k: '/account', l: tr('tab.account') }];
+    ? [{ k: '/driver', l: tr('tab.drive') }, { k: '/help', l: tr('help.title') }, { k: '/safety', l: tr('tab.safety') }, { k: '/account', l: tr('tab.account') }]
+    : [{ k: '/ride', l: tr('tab.ride') }, { k: '/help', l: tr('help.title') }, { k: '/safety', l: tr('tab.safety') }, { k: '/account', l: tr('tab.account') }];
   return (
     <View style={{ flexDirection: 'row', backgroundColor: c.pan, borderTopWidth: 1, borderTopColor: c.line, paddingBottom: Math.max(inset.bottom, 8), paddingTop: 8 }}>
       {tabs.map((t) => {
