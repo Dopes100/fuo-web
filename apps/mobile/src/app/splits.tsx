@@ -29,6 +29,7 @@ export default function Splits() {
         </Card>
       ))}
       <T v="h3">Trips you split</T>
+      {d && !d.sent.length ? <T v="sm">None yet. Tap "Split the fare" when you book.</T> : null}
       {d?.sent.map((s) => (
         <Card key={s.id}><Row style={{ justifyContent: 'space-between' }}><T v="sm">{`${s.ref} · ${s.payer_phone}`}</T><T v="sm">{`${R(Number(s.share_cents))} · ${ST[s.status]}`}</T></Row></Card>
       ))}

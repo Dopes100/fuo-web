@@ -15,6 +15,8 @@ const PREFS: [string, string][] = [['womenRidersOnly', 'Women riders only (women
 const KEY: Record<string, string> = { womenRidersOnly: 'women_riders_only', avoidRedZonesAtNight: 'avoid_red_zones_at_night', offersChildSeat: 'offers_child_seat',
   acceptsPets: 'accepts_pets', wheelchairAccessible: 'wheelchair_accessible', drivesManual: 'drives_manual' };
 
+const CLASS_NAME: Record<string, string> = { saver: 'Saver', economy: 'Economy', premium: 'Premium', business: 'Business', exec: 'Executive Shuttle', shuttle: 'Shuttle', electric: 'Electric', dmc: 'Drive My Car', escort: 'VIP Escort' };
+
 export default function DriverSetup() {
   const { c } = useTheme();
   const [me, setMe] = useState<any>(null);
@@ -42,12 +44,12 @@ export default function DriverSetup() {
       <T v="h3">Vehicle</T>
       {me?.readiness?.vehicle ? <Card><T v="h3">{`${me.readiness.vehicle.colour ?? ''} ${me.readiness.vehicle.make_model ?? ''}`}</T><T v="sm">{me.readiness.vehicle.plate}</T></Card> : null}
       <Card>
-        <Row style={{ flexWrap: 'wrap' }}>{['saver', 'economy', 'premium', 'business', 'exec', 'shuttle', 'electric', 'dmc', 'escort'].map((k) => <Chip key={k} label={k} on={v.rideClass === k} onPress={() => setV({ ...v, rideClass: k })} />)}</Row>
+        <Row style={{ flexWrap: 'wrap' }}>{['saver', 'economy', 'premium', 'business', 'exec', 'shuttle', 'electric', 'dmc', 'escort'].map((k) => <Chip key={k} label={CLASS_NAME[k] ?? k} on={v.rideClass === k} onPress={() => setV({ ...v, rideClass: k })} />)}</Row>
         {v.rideClass === 'escort' ? <T v="xs">VIP Escort: use a vehicle your security company loaded into its fleet (same plate).</T> : null}
         <Input placeholder="Make and model, e.g. Toyota Corolla" value={v.makeModel} onChangeText={(x) => setV({ ...v, makeModel: x })} />
         <Row><View style={{ flex: 1 }}><Input placeholder="Colour" value={v.colour} onChangeText={(x) => setV({ ...v, colour: x })} /></View>
           <View style={{ flex: 1 }}><Input placeholder="Plate" autoCapitalize="characters" value={v.plate} onChangeText={(x) => setV({ ...v, plate: x })} /></View></Row>
-        <Input placeholder="Seats" keyboardType="number-pad" value={v.seats} onChangeText={(x) => setV({ ...v, seats: x })} />
+        <Input label="Passenger seats" placeholder="Seats" keyboardType="number-pad" value={v.seats} onChangeText={(x) => setV({ ...v, seats: x })} />
         <Button title="Save vehicle" disabled={!v.makeModel || !v.colour || v.plate.length < 4} onPress={() => api('PUT', '/v1/driver/vehicle', { ...v, seats: Number(v.seats) || 4 }).then(ok('Vehicle saved')).catch(fail)} />
       </Card>
 
@@ -82,7 +84,7 @@ export default function DriverSetup() {
         <Input placeholder="Bank, e.g. Capitec" value={b.bankName} onChangeText={(x) => setB({ ...b, bankName: x })} />
         <Row><View style={{ flex: 1 }}><Input placeholder="Branch code" keyboardType="number-pad" maxLength={6} value={b.branchCode} onChangeText={(x) => setB({ ...b, branchCode: x })} /></View>
           <View style={{ flex: 1 }}><Input placeholder="Account number" keyboardType="number-pad" value={b.accountNumber} onChangeText={(x) => setB({ ...b, accountNumber: x })} /></View></Row>
-        <Row>{['cheque', 'savings', 'transmission'].map((k) => <Chip key={k} label={k} on={b.accountType === k} onPress={() => setB({ ...b, accountType: k })} />)}</Row>
+        <Row>{['cheque', 'savings', 'transmission'].map((k) => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} on={b.accountType === k} onPress={() => setB({ ...b, accountType: k })} />)}</Row>
         <Button title={bank ? 'Change payout account' : 'Save payout account'} disabled={!b.accountHolder || b.branchCode.length !== 6 || b.accountNumber.length < 6}
           onPress={() => api('PUT', '/v1/driver/bank-account', b).then(() => { setB({ ...b, accountNumber: '' }); return ok('Saved. We sent you an SMS to confirm the change.')(); }).catch(fail)} />
         <T v="xs">Stored encrypted. You get an SMS every time it changes.</T>

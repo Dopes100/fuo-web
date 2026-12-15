@@ -45,6 +45,7 @@ export default function Safety() {
           {zone.zone === 'green' ? 'No recent reports where you are.' : 'Stay alert. Keep doors locked and phones out of sight.'}</Alert> : null}
 
         <T v="h3">Nearest safe places</T>
+        {!places.length ? <T v="sm">Turn on location to see police stations and 24-hour places near you.</T> : null}
         {places.map((p) => (
           <Card key={p.id} onPress={() => Linking.openURL(`https://maps.google.com/?q=${p.lat},${p.lng}`)}>
             <Row style={{ justifyContent: 'space-between' }}><T v="h3">{p.name}</T><T v="sm">{`${(p.distance_m / 1000).toFixed(1)} km`}</T></Row>

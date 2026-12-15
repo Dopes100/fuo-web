@@ -42,7 +42,7 @@ export default function SecurityCompany() {
           <Input placeholder="Company name" value={f.name} onChangeText={(x) => setF({ ...f, name: x })} />
           <Input placeholder="Company registration (CIPC) number" value={f.regNo} onChangeText={(x) => setF({ ...f, regNo: x })} />
           <Input placeholder="PSIRA registration number" autoCapitalize="characters" value={f.psiraNo} onChangeText={(x) => setF({ ...f, psiraNo: x })} />
-          <Input placeholder="PSIRA licence valid until (YYYY-MM-DD)" value={f.psiraExpiresOn} onChangeText={(x) => setF({ ...f, psiraExpiresOn: x })} />
+          <Input label="PSIRA licence valid until" placeholder="YYYY-MM-DD" value={f.psiraExpiresOn} onChangeText={(x) => setF({ ...f, psiraExpiresOn: x })} />
           <Row><View style={{ flex: 1 }}><Input placeholder="Phone" keyboardType="phone-pad" value={f.phone} onChangeText={(x) => setF({ ...f, phone: x })} /></View>
             <View style={{ flex: 1 }}><Input placeholder="Email" keyboardType="email-address" autoCapitalize="none" value={f.email} onChangeText={(x) => setF({ ...f, email: x })} /></View></Row>
           <Button kind="ghost" title={lic ? 'PSIRA certificate attached ✓' : 'Attach PSIRA certificate'} onPress={certificate} />
@@ -55,7 +55,7 @@ export default function SecurityCompany() {
             <T v="h3">{co.name}</T>
             <T v="xs">{`PSIRA ${co.psiraNo} · valid until ${String(co.psiraExpiresOn).slice(0, 10)}`}</T>
             <Alert tone={co.status === 'approved' ? 'ok' : co.status === 'pending' ? 'info' : 'sos'} title={STATUS[co.status] ?? co.status}>{co.note ?? undefined}</Alert>
-            <Input placeholder="Renewed licence valid until (YYYY-MM-DD)" value={f.psiraExpiresOn} onChangeText={(x) => setF({ ...f, psiraExpiresOn: x })} />
+            <Input label="Renewed licence valid until" placeholder="YYYY-MM-DD" value={f.psiraExpiresOn} onChangeText={(x) => setF({ ...f, psiraExpiresOn: x })} />
             <Row>
               <Button style={{ flex: 1 }} kind="ghost" title={lic ? 'Attached ✓' : 'New certificate'} onPress={certificate} />
               <Button style={{ flex: 1 }} kind="ghost" title="Renew licence" disabled={!isDay(f.psiraExpiresOn) || !lic}

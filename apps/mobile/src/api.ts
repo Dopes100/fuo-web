@@ -13,7 +13,7 @@ export class ApiError extends Error {
 }
 
 // Phones: tokens in the iOS Keychain / Android Keystore. Browser preview only: localStorage.
-const store = Platform.OS === 'web'
+export const store = Platform.OS === 'web'
   ? { get: async (k: string) => globalThis.localStorage?.getItem(k) ?? null, set: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v), del: async (k: string) => globalThis.localStorage?.removeItem(k) }
   : { get: (k: string) => SecureStore.getItemAsync(k), set: (k: string, v: string) => SecureStore.setItemAsync(k, v), del: (k: string) => SecureStore.deleteItemAsync(k) };
 

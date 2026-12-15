@@ -33,8 +33,8 @@ export default function Home() {
   const first = me?.full_name?.split(' ')[0];
   const tile = { flex: 1, height: 96, borderRadius: radius.lg, overflow: 'hidden' as const, backgroundColor: c.pan2 };
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <ImageBackground source={homeImages.hero} resizeMode="cover" style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: '#000', overflow: 'hidden' }}>
+      <ImageBackground source={homeImages.hero} resizeMode="cover" style={{ flex: 1, overflow: 'hidden' }} imageStyle={{ width: '100%', height: '100%' }}>
         <View style={{ flex: 1, paddingTop: inset.top + space(3), paddingHorizontal: space(5) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ color: '#fff', fontFamily: font.medium, fontSize: 30, letterSpacing: 1 }} accessibilityRole="header">FUO.</Text>

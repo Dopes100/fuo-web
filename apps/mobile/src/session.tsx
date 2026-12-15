@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, clearTokens, loadTokens, saveTokens, setSignedOutHandler } from './api';
+import { api, clearTokens, loadTokens, saveTokens, setSignedOutHandler, store } from './api';
 import { connect, disconnect } from './realtime';
 import { registerForPush } from './push';
 import { cacheContacts } from './sos';
@@ -18,10 +18,12 @@ export const useSession = () => useContext(Ctx);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [mode, setMode] = useState<'rider' | 'driver'>('rider');
+  const [mode, setModeState] = useState<'rider' | 'driver'>('rider');
+  // Remember riding/driving across app restarts, so a driver reopening the app lands on the driver screen.
+  const setMode = useCallback((m: 'rider' | 'driver') => { setModeState(m); store.set('fuo.mode', m).catch(() => {}); }, []);
 
   const reload = useCallback(async () => {
-    try { setMe(await api<Me>('GET', '/v1/me')); connect(); registerForPush().catch(() => {}); api('GET', '/v1/me/contacts').then(cacheContacts).catch(() => {}); } catch { setMe(null); }
+    try { const u = await api<Me>('GET', '/v1/me'); const saved = await store.get('fuo.mode').catch(() => null); setModeState(saved === 'driver' && u.roles?.includes('driver') ? 'driver' : 'rider'); setMe(u); connect(); registerForPush().catch(() => {}); api('GET', '/v1/me/contacts').then(cacheContacts).catch(() => {}); } catch { setMe(null); }
   }, []);
   const signOut = useCallback(async () => {
     await api('POST', '/v1/auth/logout').catch(() => {});

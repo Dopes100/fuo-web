@@ -43,6 +43,7 @@ export default function Account() {
         <Card>
           <Row style={{ justifyContent: 'space-between' }}><T v="h3">FUO Wallet</T><T v="h2">{pay ? R(pay.walletCents) : '…'}</T></Row>
           <Button title="Top up R200" kind="ghost" onPress={topUp} disabled={!pay?.methods?.length} />
+          {pay && !pay.methods?.length ? <T v="xs">Add a card below to top up.</T> : null}
         </Card>
         <ReferralCard />
         <T v="h3">Cards</T>
