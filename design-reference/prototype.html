@@ -198,8 +198,7 @@ input[type=file]{padding:9px;font-size:calc(12.5px*var(--fs))}
 .av{width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,var(--brand2),var(--brand));color:#fff;display:grid;place-items:center;font-weight:480;font-size:calc(15px*var(--fs));flex:none;position:relative}
 .av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}.av .vb{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;border:2.5px solid var(--pan)}
 .av .vb svg{width:11px;height:11px;stroke-width:3.4}
-.plate{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#111;border:2px solid #111;border-radius:6px;padding:2px 8px 2px 4px;font-weight:480;font-size:calc(12.5px*var(--fs));letter-spacing:.06em;white-space:nowrap}
-.plate i{font-style:normal;background:#0b5d2f;color:#fff;font-size:calc(9px*var(--fs));padding:2px 3px;border-radius:2px;letter-spacing:0}
+.plate{display:inline-block;color:var(--ink);font-weight:680;font-size:calc(13.5px*var(--fs));letter-spacing:.09em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pinb{display:flex;gap:7px}
 .pinb span{width:42px;height:52px;border-radius:12px;background:var(--pan);display:grid;place-items:center;font-weight:480;font-size:calc(22.5px*var(--fs))}
 .where{display:grid;grid-template-columns:22px minmax(0,1fr);gap:0 10px;background:var(--pan2);border-radius:16px;padding:4px 12px}
@@ -214,14 +213,10 @@ input[type=file]{padding:9px;font-size:calc(12.5px*var(--fs))}
 .cimg{width:96px;height:52px;object-fit:contain;display:block}.cimg.hero{width:168px;height:91px}
 .vcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;margin-top:14px}.vcar{display:block;margin:12px 0 8px}.vcar b{display:block;font-size:calc(15px*var(--fs));letter-spacing:-.02em}.cimg.lg{width:100%;height:auto;aspect-ratio:480/260;max-width:300px;margin:0 auto}
 .vlph{position:relative;width:124px;border-radius:12px;overflow:hidden}.vlph img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain}
-.dcard{margin-top:14px;border:1px solid var(--line);border-radius:18px;padding:12px 14px;background:var(--pan)}
-.dtop{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center}
-.dcar{position:relative;padding-bottom:6px}.dcar::after{content:'';position:absolute;left:12%;right:12%;bottom:3px;height:10px;border-radius:50%;background:radial-gradient(closest-side,#0006,#0000);z-index:0}
-.dcar img{position:relative;z-index:1;display:block;width:100%;aspect-ratio:16/10;object-fit:contain}.dcar .cimg{position:relative;z-index:1;width:100%;height:auto;margin:0}
-.dinfo{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:3px;min-width:0}.dinfo b{font-size:calc(14px*var(--fs));letter-spacing:-.01em}
-.dinfo .plate{font-size:calc(16px*var(--fs));padding:3px 10px 3px 5px;margin-bottom:3px}.dpv{opacity:.85}
-.dwho{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.dwho .av{width:44px;height:44px;flex:none}.dwho>div:not(.av){flex:1;min-width:0}
-.dchk{display:inline-flex;align-items:center;gap:4px;font-size:calc(11.5px*var(--fs));color:var(--ok);font-weight:500;white-space:nowrap}.dchk svg{width:13px;height:13px}.vlph .plate{position:absolute;right:4px;bottom:4px;transform:scale(.72);transform-origin:100% 100%}
+.dcard{margin-top:14px;border:1px solid var(--line);border-radius:18px;padding:14px 12px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:10px;align-items:center}
+.dwho{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}.dwho .av{width:52px;height:52px;margin-bottom:6px}.dnm{font-size:calc(15px*var(--fs));font-weight:560;letter-spacing:-.01em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dveh{margin-top:2px}
+.dcar{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}.dcar img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain}.dcar .cimg{width:100%;height:auto;margin:0}.dcar .plate{font-size:calc(16px*var(--fs));margin-top:2px}
+.vlph .plate{display:block;text-align:center;margin-top:2px}
 .vlx{margin:2px 0 8px;padding:10px;border-radius:16px;background:var(--pan);box-shadow:var(--sh)}.vlx img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px}.vlx p{margin:8px 2px 0}
 .vcols{display:flex;flex-wrap:wrap;gap:6px}.vcols button{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:var(--pan);font-size:calc(12.5px*var(--fs));color:inherit}.vcols button[aria-checked=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .vsw{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid rgba(127,127,127,.45);flex:none}
@@ -1135,10 +1130,12 @@ const vlName=e=>`${vcap(e.colour)} ${e.make} ${e.model}`;
 const vlPv=e=>e&&e.pf?'<span class="vlpvw">Colour preview</span>':'';
 /* Trip card once a driver accepts: the car (cut-out photo of that make, model and colour, or the class picture),
    its number plate, then the driver's own photo, name and rating. */
+/* Who is coming: one bordered card, the driver on the far left and their car (cut-out, no background) on the far right, the plate as plain text under the car. */
 function dCard(t,d,du){const e=vlFor(d.car,d.color);
- return `<div class="dcard"><div class="dtop"><div class="dcar">${e?`<img src="${esc(e.src)}" alt="${esc(`Your car: ${d.color} ${d.car}, plate ${d.plate}${e.pf?'. Colour preview':''}`)}" decoding="async">`:pic(carImg(d.car,d.color,d.cls),'hero')}</div>
- <div class="dinfo">${t.dmc?'<span class="xs mut" style="font-weight:520">Support car</span>':''}${plate(d.plate)}<b>${esc(d.color)} ${esc(d.car)}</b><span class="sm mut">${CN[d.cls]}${PAX[d.cls]?` · ${capOf(d)+1} seats`:''}</span>${e&&e.pf?'<span class="xs mut dpv">Colour preview</span>':''}${t.pax>1?`<span class="xs pfit">${ic('user')}Booked for ${t.pax}</span>`:''}</div></div>
- <div class="dwho">${av(du.name,true,du.photo)}<div style="min-width:0"><b>${esc(du.name)}</b><div class="row sm" style="gap:3px"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px;fill:var(--acc);stroke:none"><path d="${IP.star}"/></svg><b>${du.rating.toFixed(2)}</b><span class="mut">· ${D(t.did).trips+120} trips</span></div></div><span class="dchk">${ic('check')}Approved by FUO</span></div></div>`}
+ return `<div class="dcard"><div class="dwho">${av(du.name,true,du.photo)}<b class="dnm">${esc(du.name)}</b>
+ <div class="row sm" style="gap:3px"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;fill:var(--acc);stroke:none"><path d="${IP.star}"/></svg><b>${du.rating.toFixed(2)}</b><span class="mut">· ${D(t.did).trips+120} trips</span></div>
+ <span class="sm mut dveh">${esc(d.color)} ${esc(d.car)}</span><span class="xs mut">${CN[d.cls]}</span>${t.dmc?'<span class="xs mut">Support car</span>':''}${t.pax>1?`<span class="xs pfit">${ic('user')}Booked for ${t.pax}</span>`:''}<span class="sr">Approved by FUO</span></div>
+ <div class="dcar">${e?`<img src="${esc(e.src)}" alt="${esc(`Your car: ${d.color} ${d.car}${e.pf?'. Colour preview':''}`)}" decoding="async">`:pic(carImg(d.car,d.color,d.cls),'hero')}${plate(d.plate)}${e&&e.pf?'<span class="xs mut dpv">Colour preview</span>':''}</div></div>`}
 function vlHero(d,np){const e=vlFor(d.car,d.color);return e?`<div class="vlph"><img src="${esc(e.src)}" alt="${esc(`Your car: ${d.color} ${d.car}, plate ${d.plate}${e.pf?'. Colour preview':''}`)}" decoding="async">${vlPv(e)}${np?'':plate(d.plate)}</div>`:pic(carImg(d.car,d.color,d.cls),'hero')}
 /* Booking: the example car for the chosen class. */
 function vlClass(k){const e=vlCls(k);return e?`<div class="vlx"><img src="${esc(e.src)}" alt="${esc(`Example car for ${CN[k]}: ${vlName(e)}`)}" decoding="async">${vlPv(e)}<p class="xs mut">${esc(CN[k])}: cars like this ${esc(vlName(e))}. You'll see your driver's own car, colour and number plate as soon as they accept.</p></div>`:''}
@@ -1612,7 +1609,7 @@ const stTag=s=>({active:tag('ok','Active'),pending:tag('warn','Pending'),suspend
 const incTag=s=>({New:tag('bad','New'),Dispatched:tag('warn','Dispatched'),'On scene':tag('blue','On scene'),Resolved:tag('ok','Resolved')}[s]);
 const myInc=()=>S.trip&&S.trip.inc&&S.incidents.find(i=>i.id===S.trip.inc);
 const openIncs=()=>S.incidents.filter(i=>i.status!=='Resolved');
-const plate=p=>`<span class="plate"><i>ZA</i>${esc(p)}</span>`;
+const plate=p=>`<span class="plate" aria-label="${esc(`Number plate ${p}`)}">${esc(p)}</span>`;
 const av=(n,v,ph)=>`<div class="av">${ph?`<img src="${esc(ph)}" alt="${esc(`Photo of ${n}`)}">`:esc(ini(n))}${v?`<span class="vb">${ic('check')}</span>`:''}</div>`;
 const greet=()=>{if(S.lang&&S.lang!=='en')return T('Hello');const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 function stars(cur){return `<div class="stars" role="group" aria-label="Rating">${[1,2,3,4,5].map(n=>`<button data-a="star" data-v="${n}" class="${n<=cur?'on':''}" aria-label="${n} stars"><svg viewBox="0 0 24 24"><path d="${IP.star}"/></svg></button>`).join('')}</div>`}
