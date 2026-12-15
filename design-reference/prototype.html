@@ -491,13 +491,15 @@ tr:last-child td{border-bottom:0}
 .wqo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}.wqo{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 2px}.wqo button{display:flex;align-items:center;gap:4px;min-width:0;height:42px;padding:0 5px 0 4px;border-radius:12px;border:1px solid transparent;background:var(--pan2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.wqo button[aria-pressed=true]{border-color:var(--acc)}.wqi{width:24px;height:24px;object-fit:contain;flex:none}.wqo b{font-size:calc(11px*var(--fs));font-weight:500;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .nowo{text-align:center;padding:8px 4px 4px}.nowo h3{font-size:calc(17px*var(--fs));margin-top:10px}.nowo p{margin-top:6px}.nowoi{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#e2564a22;color:#e2564a}.nowoi svg{width:24px;height:24px}
 .svot{display:block;font-size:calc(11px*var(--fs));font-weight:500;color:var(--acc,#b9a46a);margin-top:1px}.svoh{display:flex;align-items:center;gap:6px}.svoh svg{width:13px;height:13px}
-.rtop{position:absolute;left:12px;right:12px;top:50px;z-index:4;display:flex;align-items:center;gap:8px;pointer-events:none}.rtop>*{pointer-events:auto}
-.rtb{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#1d1b16;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 16px -6px #0008,0 1px 3px #0003}.rtb svg{width:18px;height:18px}
-.rtl{min-width:0;max-width:calc(100% - 48px);display:flex;flex-direction:column;align-items:center;padding:6px 16px 7px;border-radius:22px;background:#fff;color:#1d1b16;box-shadow:0 6px 16px -6px #0008,0 1px 3px #0003}
-.rtr{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
-.rtf span{font-size:calc(11px*var(--fs));color:#5d584b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rtt b{font-size:calc(13.5px*var(--fs));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rtt em{font-style:normal;font-size:calc(10px*var(--fs));color:#7a7465;flex:none}
-.rtd{flex:none;width:7px;height:7px;border-radius:50%;background:#8a8266}
+.rtop{position:absolute;left:12px;right:12px;top:50px;z-index:4;display:flex;align-items:center;gap:7px;pointer-events:none}.rtop>*{pointer-events:auto}
+.rtb{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:#f3eadb;color:#4a3d28;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px -5px #0007,0 1px 2px #0002}.rtb svg{width:16px;height:16px}
+.rtl{min-width:0;max-width:calc(100% - 41px);display:flex;flex-direction:column;align-items:center;padding:4px 13px 5px;border-radius:18px;background:#efe2cb;color:#3d3222;border:1px solid #d9c3a0;box-shadow:0 4px 12px -5px #0007,0 0 0 0 #e6cfa600;animation:rtw 2.6s ease-in-out infinite}
+@keyframes rtw{0%,100%{background:#efe2cb;box-shadow:0 4px 12px -5px #0007,0 0 0 0 #e6cfa600}50%{background:#f7eedf;box-shadow:0 4px 12px -5px #0007,0 0 0 5px #e6cfa655}}
+@media (prefers-reduced-motion:reduce){.rtl,.rtd.live{animation:none}}
+.rtr{display:flex;align-items:center;gap:5px;max-width:100%;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;line-height:1.3}
+.rtf span{font-size:calc(10px*var(--fs));color:#7a6548;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtt b{font-size:calc(12px*var(--fs));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rtt em{font-style:normal;font-size:calc(9.5px*var(--fs));color:#8a7556;flex:none}
+.rtd{flex:none;width:6px;height:6px;border-radius:50%;background:#a88b5c}
 .rtd.live{background:#2f7cf6;box-shadow:0 0 0 2px #2f7cf633;animation:livep 2s infinite}@keyframes livep{70%{box-shadow:0 0 0 6px #2f7cf600}}
 .hmx{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;background:#1b1712;color:#fff}
 .hmbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
@@ -2486,7 +2488,7 @@ const A={
  pk:v=>{const f=v||'to';const id=f==='from'?ui.from:f==='to'?ui.to:(ui.stops||[])[+f.slice(1)];const q=P(id)||P(ui.from);ui.pk=f;ui.wto=null;W.q='';W.res=[];if(W.on)micStop();const w=34,h=w*fmH()/fmW();ui.mv=[q.p[0]-w/2,q.p[1]-h*.31,w,h];ui.mvk='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')},
  pkx:()=>{ui.pk=null;ui.mv=null},
  pkset:()=>{const v=ui.mv&&ui.mvk==='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')?ui.mv:null;if(!v){ui.pk=null;return}const c=snap([v[0]+v[2]/2,v[1]+v[3]*.31]).map(x=>Math.round(x*10)/10);const nm=pinName(c);S.pins=S.pins||[];let e=S.pins.find(p=>dist(p.p,c)<.3);if(!e){e={id:'pin'+(++S.seq),n:nm.n,a:nm.a,k:'pin pinned map '+nm.n.toLowerCase(),x:1,p:c};S.pins.push(e);if(S.pins.length>12){const o=S.pins.shift();const i=PL.findIndex(p=>p.id===o.id);if(i>=0&&![ui.from,ui.to,...(ui.stops||[])].includes(o.id))PL.splice(i,1)}PL.push(e)}const f=ui.pk;ui.pk=null;ui.mv=null;ui.wto=f;A.wpick(e.id);if(ui.wto){ui.wto=null}else toast(`${f==='from'?'Pickup':f==='to'?'Destination':'Stop'} set: ${e.n}`)},
- ptab:v=>{ui.ptab=v},dtab:v=>{ui.dtab=v},atab:v=>{ui.atab=v},
+ ptab:v=>{if(v==='ride'&&ui.ptab==='ride'){if(ui.wto)A.wtox();ui.spx=false;ui.sh=null;ui.pk=null}ui.ptab=v},dtab:v=>{ui.dtab=v},atab:v=>{ui.atab=v},
  request,accept,decline,
  alt:()=>{ui.alt=!ui.alt},cls:v=>{ui.cls=v;ui.pick=null},
  pax:v=>{const k=ui.cls;if(!PAX[k])return;ui.pax=ui.pax||{};ui.pax[k]=Math.max(1,Math.min(PAX[k].max,+v));if(ui.pick){const d=D(ui.pick);if(!d||capOf(d)<ui.pax[k])ui.pick=null}},
@@ -2656,7 +2658,7 @@ const A={
  sel:v=>{ui.sel=v},
  disp:v=>dispatch(ui.sel,v),
  resolve:()=>resolve(ui.sel),
- note:()=>{const n=val('inc-note');const i=S.incidents.find(x=>x.id===ui.sel);if(!n||!i)return;i.log.push({t:Date.now(),m:'Note: '+n});audit('control.room',`Note on ${i.id}`)},
+ note:()=>{const n=val('inc-note');const i=S.incidents.find(x=>x.id===ui.sel);if(!i){toast('Choose an incident first');return}if(!n){toast('Type a note first');return}i.log.push({t:Date.now(),m:'Note: '+n});audit('control.room',`Note on ${i.id}`)},
  sus:v=>{U(v).status='suspended';audit('admin.nomsa',`Suspended ${U(v).name}`);const d=D(v);if(d)d.online=false},
  unsus:v=>{U(v).status='active';audit('admin.nomsa',`Reactivated ${U(v).name}`)},
  approve:v=>{const u=U(v),d=D(v);u.status='active';for(const k in d.docs)d.docs[k]='ok';d.online=true;feed(`Admin approved driver ${u.name}. They can now go online`,'k');audit('admin.nomsa',`Approved driver ${u.name}`)},
