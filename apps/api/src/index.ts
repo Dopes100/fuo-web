@@ -12,6 +12,7 @@ import { createPush, createWhatsApp, createCalls } from './providers/messaging.j
 import { createFlights, createKyc, createPayouts } from './providers/services.js';
 import { createAi } from './providers/ai.js';
 import { backgroundTick } from './jobs.js';
+import { routeWatchTick } from './modules/trips/routelock.js';
 import { buildApp } from './app.js';
 import type { Ctx } from './context.js';
 import { sweep } from './modules/dispatch/service.js';
@@ -57,13 +58,15 @@ async function main() {
   }, 2000);
   const notifyLoop = setInterval(() => deliverQueued(ctx).catch((e) => log.error(e, 'notifications failed')), 3000);
   // Every minute: flight updates, unpaid split fares, data retention (POPIA). Safe on several instances (advisory lock).
+  // Route lock deadlines (20 s answer, silent phones) must not wait for the 60 s jobs loop.
+  const routeLoop = setInterval(() => routeWatchTick(ctx).catch((e) => log.error(e, 'route watch failed')), 5000);
   const jobsLoop = setInterval(() => backgroundTick(ctx).catch((e) => log.error(e, 'background jobs failed')), 60000);
 
   await app.listen({ port: cfg.PORT, host: cfg.HOST });
   log.info(`FUO API on http://localhost:${cfg.PORT}  ·  docs at /docs  ·  payments=${ctx.gateway.name} sms=${ctx.sms.name} routing=${ctx.router.name} storage=${ctx.storage.name} push=${ctx.push.name} calls=${ctx.calls.name} flights=${ctx.flights.name} kyc=${ctx.kyc.name} payouts=${ctx.payouts.name} ai=${ctx.ai.name}`);
 
   const stop = async () => {
-    clearInterval(dispatchLoop); clearInterval(notifyLoop); clearInterval(jobsLoop);
+    clearInterval(dispatchLoop); clearInterval(notifyLoop); clearInterval(jobsLoop); clearInterval(routeLoop);
     await app.close(); await db.end(); redis.disconnect(); process.exit(0);
   };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);

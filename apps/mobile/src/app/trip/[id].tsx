@@ -3,7 +3,7 @@ import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, Trip } from '../../api';
 import { subscribe } from '../../realtime';
@@ -16,6 +16,7 @@ import { MapSheet, MapButton, Snap } from '../../mapsheet';
 import { TripContactCard, ParcelCheckCard } from '../../parcel';
 import { VipTripCard } from '../../vip';
 import { say, useReadAloud } from '../../speech';
+import { RouteCheck, RouteLockCard, useRiderPing } from '../../routelock';
 
 /** Plates and PINs read one character at a time: "HX 42 KL GP" -> "H X 4 2 K L G P". */
 const spell = (s: string) => s.replace(/\s+/g, '').split('').join(' ');
@@ -82,9 +83,11 @@ export default function TripScreen() {
     if (line) say(line);
   }, [t, readAloud]);
   useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
+  // Route lock: this phone reports in every 10 s; a change in the watch (e.g. "Is everything OK?") reloads the trip.
+  useRiderPing(t, () => load());
   useEffect(() => subscribe((ev) => {
     if (ev.tripId !== id) return;
-    if (['trip_status', 'payment', 'parcel_photo'].includes(ev.type)) load();
+    if (['trip_status', 'payment', 'parcel_photo', 'route_check', 'route_sos', 'route_changed', 'destination_changed'].includes(ev.type)) load();
     if (ev.type === 'driver_location') {
       setCar((prev) => { if (typeof ev.heading === 'number') heading.current = ev.heading; else if (prev) heading.current = bearing(prev, ev); return { lat: ev.lat, lng: ev.lng }; }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
   }), [id, load]);
@@ -116,7 +119,9 @@ export default function TripScreen() {
   );
   const body = (
     <>
+      <RouteCheck t={t} onDone={load} />
       {t.vip ? <VipTripCard trip={t} onChange={load} /> : null}
+      <RouteLockCard t={t} onChange={load} />
         {zone && zone.zone !== 'green' && t.status === 'in_progress' ? (
           <Alert tone={zone.zone === 'red' ? 'sos' : 'warn'} title={zone.zone === 'red' ? `High-risk zone: ${zone.label}` : `Approaching ${zone.label}`}>Doors locked, phones out of sight. FUO is watching this trip.</Alert>
         ) : null}
@@ -218,6 +223,7 @@ export default function TripScreen() {
         <MapView ref={map} style={{ flex: 1 }} zoomEnabled scrollEnabled rotateEnabled={tilt} pitchEnabled={tilt} showsBuildings
           initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
           onPanDrag={() => { if (!moving.current) setFollow(false); }}>
+          {t.routeLock?.line?.length ? <Polyline coordinates={t.routeLock.line.map(([a, b]) => ({ latitude: a, longitude: b }))} strokeColor={c.acc} strokeWidth={4} /> : null}
           <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" description={t.pickup.address} pinColor={c.ink} />
           {t.dropoff.lat != null ? <Marker coordinate={{ latitude: t.dropoff.lat!, longitude: t.dropoff.lng! }} title="Destination" description={t.dropoff.address} pinColor={c.acc} /> : null}
           {car && tilt ? (

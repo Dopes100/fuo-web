@@ -12,6 +12,7 @@ import { pointWkt } from '../../lib/geo.js';
 import { priceRules, getSetting } from '../../lib/settings.js';
 import { quote as priceQuote } from '../pricing/rules.js';
 import { audit } from '../../lib/audit.js';
+import { relock } from './routelock.js';
 
 export async function changeDestination(ctx: Ctx, user: AuthUser, id: string, to: { lat: number; lng: number; address: string }) {
   const r = await tx(ctx.db, async (c) => {
@@ -38,6 +39,8 @@ export async function changeDestination(ctx: Ctx, user: AuthUser, id: string, to
     const data = { from: t.dropoff_address, to: to.address, oldFareCents: t.fare_cents, newFareCents: q.fareCents };
     await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,'destination_changed',$2,$3)`, [id, user.id, data]);
     await audit(c, user, 'trip.destination_changed', 'trip', id, data);
+    // A new drop-off needs a new road: the rider's choice (fastest / medium / slowest) is kept, the watch starts again.
+    if (t.route_choice) await relock(c, ctx, { ...t, dropoff: to }, t.route_choice);
     return { driverId: t.driver_id as string, data, pinVerified: t.status === 'in_progress' };
   });
   // Before the PIN the driver only sees the area, as with every booking.

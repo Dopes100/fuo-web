@@ -132,6 +132,17 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `POST` | `/v1/safety/reports` | Report a danger (smash-and-grab, hijacking, ...) for analyst review |
 | `POST` | `/v1/trips/{id}/recordings` | Attach an audio/video recording to the trip (kept 30 days, longer if there is an incident) |
 | `GET` | `/v1/trips/{id}/recordings` | Recordings for a trip (my own; staff see all) |
+| `POST` | `/v1/routes/options` | **Route lock:** up to three roads for a trip (`{stops}`), sorted `fastest`, `medium`, `slowest`, each with `distanceM`, `durationS` and its `line` (`[[lat,lng],...]`). `approximate: true` when no routing provider is set |
+| `GET` | `/v1/trips/{id}/routes` | The roads from where the car is now through the remaining stops (rider or driver) |
+| `POST` | `/v1/trips/{id}/route` | Rider only: "On the way: change route" (`{choice}`). The new road is locked, the watch starts again and the driver is told (`route_changed` event + push) |
+| `POST` | `/v1/trips/{id}/route-check` | Rider answers "Is everything OK?": `{pin}` (the trip PIN; the PIN backwards looks the same but raises a silent duress alarm) or `{help: true}` (SOS). Wrong PIN: 400 `pin_wrong`, try again until the 20 s run out |
+| `POST` | `/v1/trips/{id}/ping` | Rider's phone, every 10 s during the trip: still here, with its GPS (`{lat,lng}`). Returns the watch `state` |
+
+**Route lock rules** (server, `modules/trips/routelock.ts`). `POST /v1/trips` takes `routeChoice` (`fastest` by default; not for day hire) and locks that road. The fare does not change with the road. During the trip every position from **both** phones is compared with the road, and the worse of the two recent readings counts:
+- within 200 m: fine. More than 200 m for 30 s: a silent `route_deviation` incident for the control room, and the rider gets `route_check` (realtime + push) with `expiresAt`, 20 s to answer. The driver is never told.
+- no answer in 20 s, Help, more than 1 km off the road, the rider's phone silent for 30 s while off the road, or **both** phones silent for 60 s during the trip: an **SOS** raised as the rider (`sos` incident, nearest armed response, trusted contacts by SMS), and `route_sos` to the rider only.
+- After "I'm OK" no new question for 3 minutes. A server loop checks the deadlines every 5 s, so they pass even when no phone is sending anything.
+`GET /v1/trips/{id}` carries `routeLock`: `{choice, label, line, options, durationS, distanceM, approximate}`, plus `watch: {state, expiresAt, offM}` for the rider, or `warning` for the driver.
 
 ## Control room
 

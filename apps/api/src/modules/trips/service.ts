@@ -2,6 +2,7 @@
  * Trips: quote -> request -> (dispatch) -> accept -> arrive -> PIN -> in progress -> complete -> charge.
  */
 import { newTrackToken, trackUrl, type ParcelContact } from './share.js';
+import { routeLockView } from './routelock.js';
 import { riderNeedsView } from './access.js';
 import { langName } from '../../providers/ai.js';
 import { newDeliveryCode, startWatch, parcelView, MAX_CODE_TRIES } from './parcelguard.js';
@@ -233,6 +234,8 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     // The language each side reads chat in. Shown so both know messages are translated.
     languages: { rider: langName(t.rider_lang), driver: t.driver_id ? langName(t.driver_lang) : null },
     vip: t.options?.vip ? { ...t.options.vip, ...(t.escort?.vip ?? {}), company: t.escort?.vip?.companyId ? await one(ctx.db, 'SELECT name, psira_no AS "psiraNo" FROM security_companies WHERE id = $1', [t.escort.vip.companyId]) : null } : null,
+    // Route lock: the road the rider chose. The rider also sees the watch (e.g. "Is everything OK?" open); the driver only a warning.
+    routeLock: ['admin', 'security'].includes(who) ? routeLockView(t, true) : routeLockView(t, who === 'rider'),
     // Only the rider sees the PIN.
     pin: who === 'rider' && ['accepted', 'arrived'].includes(t.status) ? t.pin : undefined,
     timestamps: { requested: t.requested_at, accepted: t.accepted_at, arrived: t.arrived_at, started: t.started_at, completed: t.completed_at, cancelled: t.cancelled_at },

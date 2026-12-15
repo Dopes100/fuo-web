@@ -1,3 +1,4 @@
+import { CHOICES, lockAtBooking } from './routelock.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { changeDestination } from './destination.js';
@@ -70,8 +71,16 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       promoCode: z.string().trim().min(4).max(24).optional(),
       parcel: z.object({ role: z.enum(['sending', 'receiving']), name: z.string().trim().min(1).max(80), phone: Phone,
         share: z.array(z.enum(['sms', 'whatsapp'])).min(1).max(2).default(['sms', 'whatsapp']) }).nullish(),
+      /** Route lock: the road the rider chose (POST /v1/routes/options). Leaving it raises the alarm. Fare is unchanged. */
+      routeChoice: z.enum(CHOICES).default('fastest'),
     }) },
-  ({ user, body }) => trips.requestTrip(ctx, user, body));
+  async ({ user, body }) => {
+    const r: any = await trips.requestTrip(ctx, user, body);
+    // Day hire has no fixed road: the rider tells the driver where to go.
+    const hire = r?.id && (await one(ctx.db, `SELECT options->'hire' AS h FROM trips WHERE id = $1`, [r.id]))?.h;
+    if (r?.id && !hire) await lockAtBooking(ctx, r.id, body.routeChoice).catch((e) => ctx.log.error(e, 'route lock failed'));
+    return r?.id && !hire ? { ...r, routeChoice: body.routeChoice } : r;
+  });
   route(app, ctx, { method: 'GET', url: '/v1/trips', tags, summary: 'My trips (rider or driver)' }, ({ user }) => trips.myTrips(ctx, user));
   route(app, ctx, { method: 'GET', url: '/v1/track/:token', auth: 'public', tags, summary: 'Live tracking for the parcel receiver/sender or the person a ride is for (from the shared link)',
     params: z.object({ token: z.string().min(10).max(40) }) }, ({ params }) => track(ctx, params.token));

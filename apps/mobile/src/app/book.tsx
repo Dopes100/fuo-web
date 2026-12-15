@@ -14,6 +14,8 @@ import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, Quote, Stop } from '../api';
+import type { RouteChoice } from '../api';
+import { RoutePicker } from '../routelock';
 import { useSession } from '../session';
 import { font, homeImages, listCarImages, PARCEL, radius, space, useTheme } from '../theme';
 import { T, Input, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
@@ -105,6 +107,7 @@ export default function Book() {
   const [opt, setOpt] = useState({ womenOnly: service === 'women', childSeats: 0, pet: service === 'pets', assist: service === 'assist', waitUntilInside: true });
   const [noWomen, setNoWomen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [routeChoice, setRouteChoice] = useState<RouteChoice>('fastest');   // route lock
   const [err, setErr] = useState('');
   const [heard, setHeard] = useState('');
   const [bookErr, setBookErr] = useState<{ code: string; msg: string } | null>(null);   // shown right above the button
@@ -281,6 +284,7 @@ export default function Book() {
         ...(sel === 'escort' && vipMode ? { vipMode } : {}),
         flight: atAirport && fl ? { number: fl, date: new Date().toISOString().slice(0, 10) } : null,
         parcel: isParcel ? pc : null,
+        routeChoice,
         ...(promo ? { promoCode: promo } : {}),
       });
       router.replace(`/trip/${t.id}`);
@@ -440,6 +444,7 @@ export default function Book() {
           </Row>
         </Card>
       ) : null}
+      {pickup && dest && !(chosen as any)?.hire ? <RoutePicker stops={[pickup, ...stops, dest]} value={routeChoice} onChange={setRouteChoice} /> : null}
       {forWho ? (
         <Card>
           <T v="xs">Who is riding? They get the driver details and PIN by SMS.</T>

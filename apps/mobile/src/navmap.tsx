@@ -19,6 +19,8 @@ export function NavMap({ trip }: { trip: Trip }) {
   const [fix, setFix] = useState<Fix | null>(null);
   const [tilt, setTilt] = useState(true);
   const toPickup = trip.status !== 'in_progress';
+  // Route lock: on the trip the driver follows the road the rider chose, not the one a navigation app picks.
+  const locked = !toPickup && trip.routeLock?.line?.length ? trip.routeLock.line : null;
   const target = toPickup ? trip.pickup : trip.dropoff.lat != null ? { lat: trip.dropoff.lat!, lng: trip.dropoff.lng!, address: trip.dropoff.address ?? '' } : null;
 
   useEffect(() => {
@@ -37,6 +39,12 @@ export function NavMap({ trip }: { trip: Trip }) {
   const open = (app: 'waze' | 'google') => {
     if (!target) return;
     const { lat, lng } = target;
+    if (locked && app === 'google') {
+      // Up to 3 points along the chosen road as waypoints, so Google Maps keeps to it.
+      const via = [0.25, 0.5, 0.75].map((f) => locked[Math.floor(f * (locked.length - 1))]).map(([a, b]) => `${a},${b}`).join('|');
+      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&waypoints=${encodeURIComponent(via)}&travelmode=driving`).catch(() => {});
+      return;
+    }
     const url = app === 'waze' ? `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`
       : Platform.OS === 'ios' ? `comgooglemaps://?daddr=${lat},${lng}&directionsmode=driving` : `google.navigation:q=${lat},${lng}`;
     Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`));
@@ -48,7 +56,8 @@ export function NavMap({ trip }: { trip: Trip }) {
         <MapView ref={map} style={{ flex: 1 }} showsUserLocation={!(tilt && fix)} showsBuildings showsTraffic pitchEnabled rotateEnabled showsCompass={false}
           initialCamera={{ center: { latitude: trip.pickup.lat, longitude: trip.pickup.lng }, pitch: 60, heading: 0, zoom: 16, altitude: 600 }}>
           {target ? <Marker coordinate={{ latitude: target.lat, longitude: target.lng }} title={toPickup ? 'Pickup' : 'Drop-off'} description={target.address} pinColor={toPickup ? c.ink : c.acc} /> : null}
-          {fix && target ? <Polyline coordinates={[{ latitude: fix.lat, longitude: fix.lng }, { latitude: target.lat, longitude: target.lng }]} strokeColor={c.acc} strokeWidth={4} lineDashPattern={[6, 6]} /> : null}
+          {locked ? <Polyline coordinates={locked.map(([a, b]) => ({ latitude: a, longitude: b }))} strokeColor={c.acc} strokeWidth={5} /> : null}
+          {fix && target && !locked ? <Polyline coordinates={[{ latitude: fix.lat, longitude: fix.lng }, { latitude: target.lat, longitude: target.lng }]} strokeColor={c.acc} strokeWidth={4} lineDashPattern={[6, 6]} /> : null}
           {fix && tilt ? <Marker coordinate={{ latitude: fix.lat, longitude: fix.lng }} anchor={{ x: 0.5, y: 0.62 }} flat={false} tracksViewChanges={false}><Image source={carRear} style={{ width: 56, height: 49 }} resizeMode="contain" /></Marker> : null}
         </MapView>
         <View style={{ position: 'absolute', left: 10, top: 10, right: 10, backgroundColor: '#111a2bee', borderRadius: radius.md, padding: 10 }}>
@@ -61,6 +70,7 @@ export function NavMap({ trip }: { trip: Trip }) {
         <Button title="Google Maps" kind="ghost" style={{ flex: 1.7, paddingHorizontal: 8 }} disabled={!target} onPress={() => open('google')} />
         <Button title={tilt ? '2D' : '3D'} kind="ghost" style={{ flex: 0.8, paddingHorizontal: 8 }} onPress={() => setTilt(!tilt)} />
       </Row>
+      {locked ? <T v="xs">Google Maps gets the rider's route. Waze picks its own road: if you use it, keep to the line on this map.</T> : null}
     </View>
   );
 }

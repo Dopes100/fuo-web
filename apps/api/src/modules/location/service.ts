@@ -10,6 +10,7 @@ import { ch } from '../../context.js';
 import { one, many } from '../../db/pool.js';
 import { pointWkt, LatLng } from '../../lib/geo.js';
 import { zoneAt } from '../hotspots/service.js';
+import { position as routeWatch } from '../trips/routelock.js';
 
 export const GEO_KEY = 'drivers:geo';
 const stateKey = (id: string) => `driver:${id}:state`;
@@ -52,6 +53,7 @@ export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
   const ev = { type: 'driver_location', tripId: trip.id, lat: f.lat, lng: f.lng, heading: f.heading ?? null, zone: zone?.zone, zoneLabel: zone?.label };
   await ctx.publish(ch.user(trip.rider_id), ev);
   await ctx.publish(ch.user(driverId), ev);
+  if (trip.status === 'in_progress') await routeWatch(ctx, trip.id, f, 'driver').catch((e) => ctx.log.error(e, 'route watch failed'));
   return { trip: trip.id, zone };
 }
 

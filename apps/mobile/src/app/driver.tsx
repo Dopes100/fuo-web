@@ -2,6 +2,7 @@
 import { HeadingHome } from '../promo';
 import { RiderNeedsCard } from '../needs';
 import { NavMap } from '../navmap';
+import { DriverRouteNote } from '../routelock';
 import { DriverCancel } from '../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Switch } from 'react-native';
@@ -50,7 +51,7 @@ export default function Driver() {
     } catch (e) { setErr(errMsg(e)); }
   }, [loadTrip]);
   useEffect(() => { load(); const i = setInterval(() => api('GET', '/v1/driver/offer').then(setOffer).catch(() => {}), 4000); return () => clearInterval(i); }, [load]);
-  useEffect(() => subscribe((ev) => { if (ev.type === 'offer') api('GET', '/v1/driver/offer').then(setOffer); if (['trip_status', 'tip', 'still_ok', 'parcel_checked'].includes(ev.type)) load(); }), [load]);
+  useEffect(() => subscribe((ev) => { if (ev.type === 'offer') api('GET', '/v1/driver/offer').then(setOffer); if (['trip_status', 'tip', 'still_ok', 'parcel_checked', 'route_changed', 'destination_changed'].includes(ev.type)) load(); }), [load]);
   useEffect(() => {
     if (!offer) return;
     const tick = () => setLeft(Math.max(0, Math.round((new Date(offer.expires_at).getTime() - Date.now()) / 1000)));
@@ -119,6 +120,7 @@ export default function Driver() {
             <T v="h3">{trip.status === 'in_progress' ? (trip.dropoff.address ?? '') : trip.pickup.address}</T>
             {trip.status !== 'in_progress' ? <T v="sm">{`Destination area: ${trip.dropoff.area ?? '…'} (full address after the PIN)`}</T> : null}
             {['accepted', 'arrived', 'in_progress'].includes(trip.status) ? <RiderNeedsCard needs={trip.riderNeeds} languages={trip.languages} /> : null}
+            <DriverRouteNote t={trip} />
             {['accepted', 'arrived', 'in_progress'].includes(trip.status) ? <NavMap trip={trip} /> : null}
             <TripContactCard t={trip} as="driver" />
             <DriverParcelCard t={trip} code={dcode} setCode={setDcode}

@@ -78,7 +78,18 @@ export interface Quote {
 export type TripStatus = 'pending_provider' | 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
 /** What the rider told FUO the driver should know (blind, guide dog, deaf), with what to do. */
 export interface RiderNeeds { blind?: boolean; guideDog?: boolean; hearing?: boolean; tips: string[] }
+/** Route lock: a road the rider can choose; the car must keep to the chosen one. */
+export type RouteChoice = 'fastest' | 'medium' | 'slowest';
+export interface RouteOption { choice: RouteChoice; label: string; distanceM: number; durationS: number; line?: [number, number][]; provider: string; approximate: boolean }
+export interface RouteLock {
+  choice: RouteChoice; label: string; line: [number, number][]; options: RouteOption[]; durationS: number | null; distanceM: number | null; approximate: boolean;
+  /** Rider only: the server's watch. "checking" = "Is everything OK?" is open until expiresAt. */
+  watch?: { state: 'ok' | 'off' | 'checking' | 'confirmed' | 'sos'; expiresAt: string | null; offM: number | null };
+  /** Driver only. */
+  warning?: string;
+}
 export interface Trip {
+  routeLock?: RouteLock | null;
   riderNeeds?: RiderNeeds | null; languages?: { rider: string; driver: string | null };
   id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;
   pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;

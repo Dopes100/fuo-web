@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng } from '../../http/route.js';
 import * as x from './extras.js';
+import * as rl from './routelock.js';
 
 export function tripExtraRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Trips'];
@@ -17,6 +18,23 @@ export function tripExtraRoutes(app: FastifyInstance, ctx: Ctx) {
   ({ user, params, body }) => x.addRecording(ctx, user, params.id, body));
   route(app, ctx, { method: 'GET', url: '/v1/trips/:id/recordings', tags: ['Safety'], summary: 'Recordings for a trip (my own; staff see all)', params: IdParam },
     ({ user, params }) => x.listRecordings(ctx, user, params.id));
+
+  // Route lock: the rider picks the road; leaving it raises the alarm (see routelock.ts).
+  const Choice = z.enum(rl.CHOICES);
+  route(app, ctx, { method: 'POST', url: '/v1/routes/options', tags: ['Safety'], summary: 'Route lock: fastest, medium and slowest roads for a trip, to choose one before booking',
+    body: z.object({ stops: z.array(LatLng).min(2).max(6) }) },
+  ({ body }) => rl.routeOptions(ctx, body.stops).then((options) => ({ options })));
+  route(app, ctx, { method: 'GET', url: '/v1/trips/:id/routes', tags: ['Safety'], summary: 'Route lock: the roads from where the car is now', params: IdParam },
+    ({ user, params }) => rl.tripRouteOptions(ctx, user, params.id));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/route', tags: ['Safety'], summary: 'Rider: On the way, change route (the driver is told)', params: IdParam,
+    body: z.object({ choice: Choice }) },
+  ({ user, params, body }) => rl.changeRoute(ctx, user, params.id, body.choice));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/route-check', tags: ['Safety'], summary: 'Rider: answer "Is everything OK?" with the PIN, or ask for help', params: IdParam,
+    body: z.object({ pin: z.string().regex(/^\d{4}$/).optional(), help: z.boolean().optional() }).refine((b) => b.pin || b.help, 'Enter your PIN or press Help') },
+  ({ user, params, body }) => rl.answerCheck(ctx, user, params.id, body));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/ping', tags: ['Safety'], summary: "Rider's phone: still here, with its GPS (every 10 s during the trip)", params: IdParam,
+    body: LatLng, rateLimit: { max: 30, timeWindow: '1 minute' } },
+  ({ user, params, body }) => rl.riderPing(ctx, user, params.id, body));
 
   route(app, ctx, { method: 'GET', url: '/v1/flights/:number', tags: ['Airport'], summary: 'Flight status and suggested pickup time',
     params: z.object({ number: z.string().trim().regex(/^[A-Za-z0-9]{2}\s?\d{1,4}$/) }), query: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }) },
