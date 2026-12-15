@@ -8,7 +8,7 @@
  *   airport trips rounded to R5 ("Fixed")              -> rules.airportRoundCents
  *   FUO Pass x0.9                                      -> rules.passDiscountBps
  *   final round to R0.50                               -> roundTo(..., 50)
- *   VIP Escort: max(R2,000, km × R45 × escort vehicles) -> escortFare(); no extras, no airport rounding, no Pass discount
+ *   VIP Escort: R2,000 base + km × R45 × escort vehicles -> escortFare(); no extras, no airport rounding, no Pass discount
  */
 import { roundTo, splitFare, bpsOf, Cents } from '../../lib/money.js';
 
@@ -25,7 +25,7 @@ export interface PriceRules {
   waitingFeeCents: number;     // 1000, 100% to the driver
   roundCents: number;          // 50
   maxPax: Record<string, number>;   // business 6, exec 5, shuttle 13
-  escortMinimumCents: number;       // 200000: FUO VIP Escort minimum fare per booking
+  escortBaseCents: number;          // 200000: FUO VIP Escort base fare per booking, always paid
   hire: {
     execHourlyCents: number;        // 45000
     shuttleSmallHourlyCents: number;// 32000 (up to 8 people)
@@ -45,7 +45,7 @@ export const DEFAULT_RULES: PriceRules = {
   childSeatCents: 3000, petCents: 2500, airportRoundCents: 500, passDiscountBps: 1000,
   waitingFeeCents: 1000, roundCents: 50,
   maxPax: { business: 6, exec: 5, shuttle: 13 },
-  escortMinimumCents: 200000,
+  escortBaseCents: 200000,
   hire: {
     execHourlyCents: 45000, shuttleSmallHourlyCents: 32000, shuttleLargeHourlyCents: 38000, shuttleSmallMaxPax: 8,
     overnightCents: 85000, discount3DaysBps: 500, discount7DaysBps: 1000, includedKmPerDay: 150,
@@ -100,9 +100,9 @@ export const ESCORT_MAX_VEHICLES = 3;
 export function clampEscortVehicles(n: number | undefined): number {
   return Math.min(ESCORT_MAX_VEHICLES, Math.max(1, Math.floor(n || 1)));
 }
-/** FUO VIP Escort (prototype priceOf for 'escort'): per_km_cents (R45) × km × escort vehicles, rounded to R0.50, at least R2,000. */
+/** FUO VIP Escort (prototype priceOf for 'escort'): R2,000 base per booking + per_km_cents (R45) × km × escort vehicles, rounded to R0.50. */
 export function escortFare(c: RideClass, distanceM: number, vehicles: number, rules = DEFAULT_RULES): Cents {
-  return Math.max(rules.escortMinimumCents, roundTo((c.base_cents + (distanceM / 1000) * c.per_km_cents) * clampEscortVehicles(vehicles), rules.roundCents));
+  return rules.escortBaseCents + roundTo((c.base_cents + (distanceM / 1000) * c.per_km_cents) * clampEscortVehicles(vehicles), rules.roundCents);
 }
 
 /** Multi-day hire (prototype hireQ). Executive Shuttle and Shuttle only. */
@@ -138,8 +138,7 @@ export function quote(i: QuoteInput, rules = DEFAULT_RULES): QuoteResult {
     if (i.hire) throw new Error(`${i.cls.name} cannot be hired by the day`);
     const n = clampEscortVehicles(i.options.escortVehicles);
     fare = escortFare(i.cls, i.distanceM, n, rules);
-    const atMin = fare === rules.escortMinimumCents && escortFare({ ...i.cls }, i.distanceM, n, { ...rules, escortMinimumCents: 0 }) < fare;
-    lines.push({ code: 'escort', label: `${i.cls.name} · ${(i.distanceM / 1000).toFixed(1)} km × R${i.cls.per_km_cents / 100} × ${n} escort vehicle${n > 1 ? 's' : ''}${atMin ? ` · minimum fare R${rules.escortMinimumCents / 100}` : ''}`, cents: fare });
+    lines.push({ code: 'escort', label: `${i.cls.name} · R${rules.escortBaseCents / 100} base + ${(i.distanceM / 1000).toFixed(1)} km × R${i.cls.per_km_cents / 100} × ${n} escort vehicle${n > 1 ? 's' : ''}`, cents: fare });
   } else if (i.hire) {
     hire = hireQuote(i.cls.key, pax, i.hire, rules);
     fare = hire.totalCents;

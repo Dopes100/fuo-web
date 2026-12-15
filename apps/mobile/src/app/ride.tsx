@@ -67,7 +67,7 @@ export default function Ride() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [flight, setFlight] = useState('');
   const [dmc, setDmc] = useState({ car: '', registration: '', gearbox: 'automatic' as 'automatic' | 'manual' });
-  const [escort, setEscort] = useState({ car: '', registration: '', vehicles: 1 });   // FUO VIP Escort: R45/km per escort vehicle
+  const [escort, setEscort] = useState({ car: '', registration: '', vehicles: 1 });   // FUO VIP Escort: R2,000 base + R45/km per escort vehicle
   const [q, setQ] = useState('');
   const nearRef = useRef<{ lat: number; lng: number } | null>(null);   // search results nearest to this point first
   const [results, setResults] = useState<Found[]>([]);
@@ -406,7 +406,7 @@ export default function Ride() {
                   {sel === 'escort' ? (
                     <Card>
                       <T v="h3">FUO VIP Escort</T>
-                      <T v="xs">You travel in your own car. A FUO escort vehicle follows close behind, from pickup to your door. R45/km for each escort vehicle.</T>
+                      <T v="xs">You travel in your own car. A FUO escort vehicle follows close behind, from pickup to your door. R2,000 base per booking plus R45/km for each escort vehicle.</T>
                       <Row>{[1, 2, 3].map((n) => <Chip key={n} label={`${n} escort${n > 1 ? 's' : ''}`} on={escort.vehicles === n} onPress={() => setEscort({ ...escort, vehicles: n })} />)}</Row>
                       <Input placeholder="Car we are escorting (make and model)" value={escort.car} onChangeText={(x) => setEscort({ ...escort, car: x })} />
                       <Input placeholder="Registration" autoCapitalize="characters" value={escort.registration} onChangeText={(x) => setEscort({ ...escort, registration: x })} />

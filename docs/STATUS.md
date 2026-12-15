@@ -43,7 +43,7 @@ Labels used here:
 | Driver matching, offers, women-only rides | ✅ | |
 | Nearest drivers first, widening circles | ✅ | Offers go one driver at a time, nearest first. The search widens 1.5 → 3 → 5 → 8 → 12 km only when no closer suitable driver is free or all said no. 15 s per driver. Tested with drivers at 1, 4 and 10 km. Circles set in `.env` (`DISPATCH_RINGS_M`). |
 | **Drive My Car**: support partner, insurance and manual-gearbox checks in matching; admin sets partner and insurance | ✅ | The insurance reference is only stored; checking it with an insurer is 🔴 |
-| **FUO VIP Escort**: R45/km for each escort vehicle (1-3), **minimum fare R2,000 per booking**, no base fare and no extras; escorted car and registration required; offered only to escort-class drivers (migration 012, 2 tests) | ✅ | 🟡 With 2 or 3 escort vehicles the price is right, but only **one** escort driver is dispatched: sending a convoy of 2-3 drivers to one trip is not built. 🔴 Escort-officer licensing checks (e.g. PSIRA) are not built. 🔴 Not tested on a real phone. |
+| **FUO VIP Escort**: **R2,000 base per booking, always paid, plus R45/km for each escort vehicle (1-3)** (e.g. 6 km with 1 escort = R2,270), no extras; escorted car and registration required; offered only to escort-class drivers (migration 012, 2 tests) | ✅ | 🟡 With 2 or 3 escort vehicles the price is right, but only **one** escort driver is dispatched: sending a convoy of 2-3 drivers to one trip is not built. 🔴 Escort-officer licensing checks (e.g. PSIRA) are not built. 🔴 Not tested on a real phone. |
 | PIN, silent duress, destination hidden before PIN | ✅ | |
 | Live GPS, WebSocket events | ✅ | |
 | **Trip chat** (typed or voice-typed) and quick replies | ✅ | |
@@ -101,6 +101,8 @@ Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service,
 ## Mobile app (`apps/mobile`)
 
 Prototype home screen: a **Special services** section (Drive My Car, Executive Shuttle, VIP Escort, FUO Women, FUO Assist, FUO Pets) and the Inter font bundled with the page. 🔴 The mobile app does not have the Special services section yet: those services are booked from its class list and options.
+
+Prototype navigation (✅ built and browser-tested, simulated data): the home screen has **no map**. It shows Welcome to FUO, a greeting, "Your safety is our priority" with four safety points, a **Where are you going?** bar that stays pinned at the top while scrolling, the pickup with a Change link, recent places, the Holiday & Getaway Coming soon card and Special services. Tapping the bar opens destination search. Choosing a destination opens the map with the car list, which now also has a Special services strip (Drive My Car, Executive Shuttle, VIP Escort select the class; FUO Women, Assist and Pets switch on and off) and uses the service pictures (e.g. the black van with chauffeur) for Executive Shuttle, Drive My Car and VIP Escort. 🔴 The mobile app does not have this home screen or the strip yet.
 
 Built and checked in the browser: sign-in, booking (every class, stops, schedule, for someone else, split, company, flight number, Drive My Car details, typed or voice destination), live trip (chat, call, flight card, SOS, lost item), receipt, tip, rating, driver home (online switch, offers, PIN, chat, Drive My Car photos), driver setup (vehicle, document photos, preferences, bank), driver network, safety and trusted contacts, saved places, split requests, alerts, help desk, ID verification, privacy (language, consents, export, delete account), light and dark mode.
 

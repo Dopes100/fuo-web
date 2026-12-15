@@ -14,7 +14,7 @@ const C = (k: string) => classes.find((c) => c.key === k)!;
 const P_paxMul = (k: string, n: number) => (k === 'business' ? (n > 4 ? 1.25 : 1) : k === 'shuttle' ? (n <= 8 ? 0.82 : 1) : 1);
 const P_fareOf = (km: number, c: any, n: number) => Math.round((c.base + km * c.rate) * P_paxMul(c.k, n) * 2) / 2;
 const P_priceOf = (km: number, c: any, n: number, o: any, air: boolean, pass: boolean) => {
-  if (c.k === 'escort') return Math.max(2000, Math.round((c.base + km * c.rate) * Math.min(3, Math.max(1, o.esc || 1)) * 2) / 2);   // VIP Escort: per km × escort vehicles, min R2,000
+  if (c.k === 'escort') return 2000 + Math.round((c.base + km * c.rate) * Math.min(3, Math.max(1, o.esc || 1)) * 2) / 2;   // VIP Escort: R2,000 base + per km × escort vehicles
   const pk = c.g.startsWith('Deliver');
   let f = P_fareOf(km, c, n) + (pk ? 0 : (o.child || 0) * 30 + (o.pet ? 25 : 0));
   if (air && !pk) f = Math.round(f / 5) * 5;
@@ -69,21 +69,20 @@ describe('pricing matches the prototype', () => {
     expect(air.fixed).toBe(true);
   });
 
-  it('FUO VIP Escort: R45/km for each escort vehicle, minimum R2,000, nothing else added', () => {
+  it('FUO VIP Escort: R2,000 base + R45/km for each escort vehicle, nothing else added', () => {
     const q = (km: number, n: number, extra: Partial<Parameters<typeof quote>[0]> = {}) =>
       quote({ cls: C('escort'), distanceM: km * 1000, pax: 1, options: { escortVehicles: n }, isAirport: false, passActive: false, platformFeeBps: 1800, ...extra });
-    expect(q(50, 1).fareCents).toBe(225000);           // 50 km × R45
-    expect(q(50, 2).fareCents).toBe(450000);           // 2 escort vehicles
-    expect(q(50, 3).fareCents).toBe(675000);
-    expect(q(50, 9).fareCents).toBe(675000);           // at most 3
-    expect(q(10, 1).fareCents).toBe(200000);           // R450 is below the R2,000 minimum
-    expect(q(12.3, 2).fareCents).toBe(200000);         // R1,107 -> minimum, same as the prototype screen
-    expect(q(44.5, 1).fareCents).toBe(200250);         // just above the minimum
-    expect(q(50, 1).lines).toEqual([{ code: 'escort', label: 'FUO VIP Escort · 50.0 km × R45 × 1 escort vehicle', cents: 225000 }]);
-    expect(q(10, 1).lines[0].label).toBe('FUO VIP Escort · 10.0 km × R45 × 1 escort vehicle · minimum fare R2000');
+    expect(q(6, 1).fareCents).toBe(227000);            // R2,000 + 6 km × R45 (the client's example)
+    expect(q(0, 1).fareCents).toBe(200000);            // the base is always paid
+    expect(q(50, 1).fareCents).toBe(425000);           // R2,000 + 50 km × R45
+    expect(q(50, 2).fareCents).toBe(650000);           // 2 escort vehicles: R2,000 + 50 × R90
+    expect(q(50, 3).fareCents).toBe(875000);
+    expect(q(50, 9).fareCents).toBe(875000);           // at most 3
+    expect(q(12.3, 2).fareCents).toBe(310700);         // R2,000 + R1,107, same as the prototype screen
+    expect(q(50, 1).lines).toEqual([{ code: 'escort', label: 'FUO VIP Escort · R2000 base + 50.0 km × R45 × 1 escort vehicle', cents: 425000 }]);
     // No child seats, pet fee, airport rounding, Pass discount or waiting fee on escorts.
     const x = q(7.3, 1, { options: { escortVehicles: 1, childSeats: 2, pet: true, waitUntilInside: true }, isAirport: true, passActive: true });
-    expect(x.totalCents).toBe(200000);
+    expect(x.totalCents).toBe(232850);                 // R2,000 + 7.3 × R45 = R2,328.50, nothing added
     expect(x.fixed).toBe(false);
     expect(() => q(10, 1, { hire: { days: 2, hoursPerDay: 8, overnight: false } })).toThrow();
   });
