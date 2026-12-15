@@ -11,6 +11,7 @@ import { SosButton, SosNote } from '../../sos';
 import { TripChat } from '../../chat';
 import { R } from '../../money';
 import { MapSheet, MapButton, Snap } from '../../mapsheet';
+import { TripContactCard } from '../../parcel';
 
 const HEAD: Record<string, [string, string]> = {
   scheduled: ['Ride scheduled', 'We match your driver 15 minutes before pickup.'],
@@ -86,6 +87,8 @@ export default function TripScreen() {
             </Row>
           </Card>
         ) : null}
+
+        {t.status !== 'completed' ? <TripContactCard t={t} as="rider" /> : null}
 
         {t.pin ? (
           <Card style={{ alignItems: 'center' }}>

@@ -1,6 +1,7 @@
 /**
  * Trips: quote -> request -> (dispatch) -> accept -> arrive -> PIN -> in progress -> complete -> charge.
  */
+import { newTrackToken, trackUrl, type ParcelContact } from './share.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { ch } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
@@ -66,6 +67,8 @@ export interface TripRequest {
   escort?: { car: string; registration: string } | null;
   /** Airport pickups: we track the flight and move the pickup time if it is late. */
   flight?: { number: string; date: string } | null;
+  /** Deliveries: the other person (receiver when sending, sender when receiving). Required for parcel classes. */
+  parcel?: ParcelContact | null;
 }
 
 export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
@@ -84,6 +87,11 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     if (r.dmc && q.ride_class !== 'dmc') throw badRequest('dmc_details', 'Car details are only for Drive My Car');
     if (q.ride_class === 'escort' && !r.escort) throw badRequest('escort_details', 'Tell us the make and registration of the car we are escorting');
     if (r.escort && q.ride_class !== 'escort') throw badRequest('escort_details', 'Escorted car details are only for FUO VIP Escort');
+    const isDelivery = (await one(c, 'SELECT grp FROM ride_classes WHERE key = $1', [q.ride_class]))?.grp === 'delivery';
+    if (isDelivery && !r.parcel) throw badRequest('parcel_contact', 'Add the name and phone number of the person receiving (or sending) the parcel');
+    if (r.parcel && !isDelivery) throw badRequest('parcel_contact', 'Receiver and sender details are only for deliveries');
+    if (r.parcel && r.parcel.phone === (await one(c, 'SELECT phone FROM users WHERE id = $1', [user.id]))?.phone) throw badRequest('parcel_contact', 'Use the other person\'s phone number, not your own');
+    const trackToken = r.parcel || r.bookedFor ? newTrackToken() : null;
     const escort = r.escort ? { car: r.escort.car, registration: r.escort.registration.toUpperCase(), vehicles: clampEscortVehicles(q.options?.escortVehicles) } : null;
     if (r.splitWith?.length && r.orgId) throw badRequest('split_company', 'Company trips cannot be split');
     const b = q.breakdown;
@@ -110,11 +118,11 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     const scheduled = r.scheduledFor ? new Date(r.scheduledFor) : flightPickup && flightPickup.getTime() > ctx.now().getTime() + 15 * 60000 ? flightPickup : q.hire ? new Date(Math.ceil((ctx.now().getTime() + 30 * 60000) / 300000) * 300000) : null;
     if (scheduled && scheduled.getTime() < ctx.now().getTime() + 15 * 60000) throw badRequest('too_soon', 'Scheduled rides must be at least 15 minutes away');
     const t = await one(c, `INSERT INTO trips (rider_id, booked_for, quote_id, ride_class, pax, options, status, pickup, pickup_address, dropoff, dropoff_address,
-        distance_m, fare_cents, waiting_fee_cents, platform_fee_bps, payment_method_id, org_id, cost_centre_id, scheduled_for, dmc, flight, escort)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::geography,$9,$10::geography,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING *`,
+        distance_m, fare_cents, waiting_fee_cents, platform_fee_bps, payment_method_id, org_id, cost_centre_id, scheduled_for, dmc, flight, escort, parcel, track_token)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::geography,$9,$10::geography,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING *`,
       [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, scheduled ? 'scheduled' : 'requested',
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
-       pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort]);
+       pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort, r.parcel ?? null, trackToken]);
     for (const [i, s] of stops.entries()) await c.query('INSERT INTO trip_stops (trip_id, seq, location, address) VALUES ($1,$2,$3::geography,$4)', [t.id, i, pointWkt(s), s.address]);
     if (r.splitWith?.length) {
       // Estimated shares; the exact shares are worked out from the final amount when the trip is charged.
@@ -172,6 +180,9 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     scheduledFor: t.scheduled_for,
     flight: t.flight,
     escort: t.escort ?? null,
+    // Deliveries: the other person. The driver sees the name and number so they can call them; the rider sees the tracking link that was shared.
+    parcel: t.parcel ?? null,
+    trackUrl: who === 'rider' && t.track_token ? trackUrl(ctx, t.track_token) : undefined,
     // Drive My Car: who drives your car, and the partner who follows in the support car.
     dmc: t.dmc ? { ...t.dmc, supportPartner: t.support_partner ?? null,
       photos: await many(ctx.db, 'SELECT stage, upload_key, created_at FROM trip_photos WHERE trip_id = $1 ORDER BY created_at', [id]) } : null,

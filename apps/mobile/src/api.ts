@@ -81,5 +81,10 @@ export interface Trip {
   pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;
   driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string } | null;
   rider?: { name: string };
+  /** Deliveries: the receiver (rider sending) or sender (rider receiving). */
+  parcel?: { role: 'sending' | 'receiving'; name: string; phone: string; share: ('sms' | 'whatsapp')[] } | null;
+  bookedFor?: { name: string; phone: string } | null;
+  /** Rider only: the public tracking page shared with the receiver/sender or passenger. */
+  trackUrl?: string;
 }
 export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string }

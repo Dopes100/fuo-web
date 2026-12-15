@@ -22,6 +22,7 @@ import { R, mins } from '../money';
 import { useT } from '../i18n';
 import { SosPill } from '../sos';
 import { WomenOnlyNotice, isWoman } from '../women';
+import { ParcelSheet, ParcelContact, parcelReady } from '../parcel';
 
 const JHB = { lat: -26.1076, lng: 28.0567 };
 const VEHICLE_SERVICES = ['dmc', 'exec', 'escort'];
@@ -89,6 +90,8 @@ export default function Book() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [sel, setSel] = useState(VEHICLE_SERVICES.includes(service) ? service : 'saver');
   const [parcel, setParcel] = useState(false);
+  const [pc, setPc] = useState<ParcelContact | null>(null);   // the receiver (sending) or sender (receiving)
+  const [pcOpen, setPcOpen] = useState(false);
   const [more, setMore] = useState(false);
   const [showOpts, setShowOpts] = useState(false);
   const [opt, setOpt] = useState({ womenOnly: service === 'women', childSeats: 0, pet: service === 'pets', assist: service === 'assist', waitUntilInside: true });
@@ -213,8 +216,8 @@ export default function Book() {
   // ---------- quick options (prototype .wqo) ----------
   const planTrips = () => { setWhen(tomorrowMorning()); setShowOpts(true); };
   const courier = () => {
-    if (parcel) { setParcel(false); setSel(VEHICLE_SERVICES.includes(service) ? service : 'saver'); }
-    else { setParcel(true); setSel('parcel'); }
+    if (parcel) { setParcel(false); setPc(null); setSel(VEHICLE_SERVICES.includes(service) ? service : 'saver'); }
+    else setPcOpen(true);   // "Sending or receiving?" first
   };
   const forSomeone = () => { setForWho(forWho ? null : { name: '', phone: '' }); setShowOpts(true); };
   const toggleWomen = () => {
@@ -239,6 +242,8 @@ export default function Book() {
   const book = async () => {
     if (!chosen) return;
     if (opt.womenOnly && !isWoman(me)) { setNoWomen(true); return; }
+    const isParcel = PARCEL.includes(sel);
+    if (isParcel && !parcelReady(pc)) { setPcOpen(true); return; }
     setBusy(true); setErr(''); setBookErr(null);
     try {
       const scheduledFor = when ? new Date(Math.ceil((Date.now() + when * 60000) / 300000) * 300000).toISOString() : null;
@@ -248,6 +253,7 @@ export default function Book() {
         splitWith: split?.filter((x) => x.replace(/\D/g, '').length >= 9), dmc: sel === 'dmc' ? dmc : null,
         escort: sel === 'escort' ? { car: escort.car, registration: escort.registration } : null,
         flight: atAirport && fl ? { number: fl, date: new Date().toISOString().slice(0, 10) } : null,
+        parcel: isParcel ? pc : null,
       });
       router.replace(`/trip/${t.id}`);
     }
@@ -393,6 +399,18 @@ export default function Book() {
           </Row>
         </>
       ) : null}
+      {parcel && pc ? (
+        <Card>
+          <T v="ey">{pc.role === 'sending' ? 'Sending to' : 'Receiving from'}</T>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <T v="h3">{pc.name}</T>
+              <T v="xs">{`${pc.phone} · driver details and tracking link go by ${pc.share.length === 2 ? 'SMS and WhatsApp' : pc.share[0] === 'sms' ? 'SMS' : 'WhatsApp'} when a driver accepts`}</T>
+            </View>
+            <Chip label="Change" onPress={() => setPcOpen(true)} />
+          </Row>
+        </Card>
+      ) : null}
       {forWho ? (
         <Card>
           <T v="xs">Who is riding? They get the driver details and PIN by SMS.</T>
@@ -478,6 +496,8 @@ export default function Book() {
         </MapSheet>
       </View>
       <NavBar />
+      <ParcelSheet open={pcOpen} value={pc} onClose={() => setPcOpen(false)}
+        onSave={(x) => { setPc(x); setParcel(true); setSel('parcel'); setPcOpen(false); setBookErr(null); }} />
       <WomenOnlyNotice open={noWomen} onClose={() => { setNoWomen(false); if (service === 'women' && !pickup) router.back(); }} name={me?.full_name?.split(' ')[0]} />
     </View>
   );

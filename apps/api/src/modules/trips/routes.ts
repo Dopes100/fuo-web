@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
 import * as trips from './service.js';
+import { track, trackPage } from './share.js';
 import { tip } from '../payments/service.js';
 import { many } from '../../db/pool.js';
 
@@ -45,9 +46,18 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       dmc: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15), gearbox: z.enum(['automatic', 'manual']), why: z.enum(['Tired', 'Had a drink', 'Not well', 'Just relax']).optional() }).nullish(),
       flight: z.object({ number: z.string().trim().min(3).max(8), date: z.string().date() }).nullish(),
       escort: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15) }).nullish(),
+      parcel: z.object({ role: z.enum(['sending', 'receiving']), name: z.string().trim().min(1).max(80), phone: Phone,
+        share: z.array(z.enum(['sms', 'whatsapp'])).min(1).max(2).default(['sms', 'whatsapp']) }).nullish(),
     }) },
   ({ user, body }) => trips.requestTrip(ctx, user, body));
   route(app, ctx, { method: 'GET', url: '/v1/trips', tags, summary: 'My trips (rider or driver)' }, ({ user }) => trips.myTrips(ctx, user));
+  route(app, ctx, { method: 'GET', url: '/v1/track/:token', auth: 'public', tags, summary: 'Live tracking for the parcel receiver/sender or the person a ride is for (from the shared link)',
+    params: z.object({ token: z.string().min(10).max(40) }) }, ({ params }) => track(ctx, params.token));
+  // The link itself (PUBLIC_URL/t/<token>): a small page that any phone browser can open.
+  app.get<{ Params: { token: string } }>('/t/:token', async (req, reply) => {
+    if (!/^[\w-]{10,40}$/.test(req.params.token)) return reply.code(404).send('Not found');
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(trackPage(req.params.token));
+  });
   route(app, ctx, { method: 'GET', url: '/v1/trips/:id', tags, summary: 'Trip details (PIN shown to the rider only)', params: IdParam },
     ({ user, params }) => trips.getTrip(ctx, user, params.id));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/cancel', tags, summary: 'Cancel', params: IdParam, body: z.object({ reason: z.string().max(200).optional() }) },

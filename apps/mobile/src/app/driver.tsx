@@ -11,6 +11,7 @@ import { TripChat } from '../chat';
 import { pickAndUpload } from '../upload';
 import { router } from 'expo-router';
 import { NavBar } from '../nav';
+import { TripContactCard } from '../parcel';
 import { R, km } from '../money';
 
 const driverShare = (fare: number, bps: number) => Math.floor((fare * (10000 - bps) + 5000) / 10000);
@@ -111,6 +112,7 @@ export default function Driver() {
             <T v="ey">{`${trip.ref} · ${trip.rider?.name ?? 'Rider'}`}</T>
             <T v="h3">{trip.status === 'in_progress' ? (trip.dropoff.address ?? '') : trip.pickup.address}</T>
             {trip.status !== 'in_progress' ? <T v="sm">{`Destination area: ${trip.dropoff.area ?? '…'} (full address after the PIN)`}</T> : null}
+            <TripContactCard t={trip} as="driver" />
             {trip.status === 'accepted' ? <Button title="I have arrived" onPress={act(() => api('POST', `/v1/trips/${trip.id}/arrived`))} /> : null}
             {(trip as any).dmc && ['accepted', 'arrived', 'in_progress'].includes(trip.status) ? (
               <Card>

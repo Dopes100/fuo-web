@@ -15,6 +15,7 @@ import { assertTransition, newPin } from '../trips/stateMachine.js';
 import { nearby } from '../location/service.js';
 import { zoneAt, recordDemand } from '../hotspots/service.js';
 import { randomInt } from 'node:crypto';
+import { shareTrip } from '../trips/share.js';
 
 // Falls back to the launch list if the setting is missing, so a missing row can never let undocumented drivers through.
 const REQUIRED_DOCS = `coalesce((SELECT value FROM platform_settings WHERE key = 'required_driver_documents'), '["licence","pdp","vehicle_registration","bank_confirmation"]'::jsonb)`;
@@ -154,6 +155,8 @@ export async function respond(ctx: Ctx, driverId: string, offerId: string, accep
   if ('expired' in out) { await dispatchTrip(ctx, out.trip.id); throw badRequest('offer_expired', 'This offer expired'); }
   if ('declined' in out) { await dispatchTrip(ctx, out.trip.id); return { status: 'declined' }; }
   await ctx.publish(ch.user(out.trip.rider_id), { type: 'trip_status', tripId: out.trip.id, status: 'accepted', driverId });
+  // Parcel receiver/sender, or the person a ride is for: driver details, plate and the tracking link, automatically.
+  await shareTrip(ctx, out.trip.id).catch((e) => ctx.log.error({ err: e, tripId: out.trip.id }, 'share failed'));
   return { status: 'accepted', tripId: out.trip.id };
 }
 
