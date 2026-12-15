@@ -18,7 +18,8 @@ export type Colors = typeof light;
 
 export const radius = { sm: 12, md: 14, lg: 16, xl: 18, pill: 99 };
 export const space = (n: number) => n * 4;
-export const font = { regular: 'Inter_400Regular', medium: 'Inter_500Medium', semibold: 'Inter_600SemiBold', bold: 'Inter_700Bold', black: 'Inter_800ExtraBold' };
+// Lighter than before, to match the prototype's clean type: each name is one step lighter than its label.
+export const font = { regular: 'Inter_400Regular', medium: 'Inter_500Medium', semibold: 'Inter_500Medium', bold: 'Inter_600SemiBold', black: 'Inter_700Bold' };
 
 export function useTheme() {
   const scheme = useColorScheme();
@@ -31,3 +32,19 @@ export const carImages: Record<string, number> = {
   electric: require('../assets/cars/electric.webp'), dmc: require('../assets/cars/dmc.webp'), escort: require('../assets/cars/escort.webp'), parcel: require('../assets/cars/parcel.webp'),
   bike: require('../assets/cars/bike.webp'), bakkie: require('../assets/cars/bakkie.webp'), van: require('../assets/cars/van.webp'),
 };
+
+/** Booking list pictures: every vehicle at the same size and position in the same frame (prototype car/fuo/n/). */
+export const listCarImages: Record<string, number> = {
+  saver: require('../assets/cars/list/saver.webp'), economy: require('../assets/cars/list/economy.webp'), premium: require('../assets/cars/list/premium.webp'),
+  business: require('../assets/cars/list/business.webp'), shuttle: require('../assets/cars/list/shuttle.webp'), exec: require('../assets/cars/list/exec.webp'),
+  electric: require('../assets/cars/list/electric.webp'), dmc: require('../assets/cars/list/dmc.webp'), escort: require('../assets/cars/list/escort.webp'), parcel: require('../assets/cars/list/parcel.webp'),
+  bike: require('../assets/cars/list/bike.webp'), bakkie: require('../assets/cars/list/bakkie.webp'), van: require('../assets/cars/list/van.webp'),
+};
+export const homeImages = {
+  hero: require('../assets/hero_coast.webp'), getaway: require('../assets/home/gw_giraffe.webp'), services: require('../assets/home/svc_duo.webp'),
+  plan: require('../assets/home/opt_plan.webp'), courier: require('../assets/home/opt_courier.webp'), someone: require('../assets/home/opt_someone.webp'),
+  dmc: require('../assets/home/svc_dmc.webp'), exec: require('../assets/home/svc_exec.webp'), escort: require('../assets/home/svc_escort.webp'),
+  women: require('../assets/home/svc_women.webp'), assist: require('../assets/home/svc_assist.webp'), pets: require('../assets/home/svc_pets.webp'),
+};
+/** Parcel classes: the main button says "Choose …", not "Let's go with …". */
+export const PARCEL = ['parcel', 'bike', 'bakkie', 'van'];

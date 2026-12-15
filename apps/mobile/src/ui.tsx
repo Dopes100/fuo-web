@@ -17,13 +17,13 @@ export function Screen({ children, scroll = true, pad = true }: { children: Reac
 export function T({ children, v = 'body', style, color, numberOfLines }: { children: React.ReactNode; v?: 'h1' | 'h2' | 'h3' | 'body' | 'sm' | 'xs' | 'ey'; style?: any; color?: string; numberOfLines?: number }) {
   const { c } = useTheme();
   const s = {
-    h1: { fontFamily: font.black, fontSize: 30, letterSpacing: -0.8, lineHeight: 34 },
-    h2: { fontFamily: font.bold, fontSize: 22, letterSpacing: -0.4 },
-    h3: { fontFamily: font.semibold, fontSize: 17 },
-    body: { fontFamily: font.regular, fontSize: 16, lineHeight: 22 },
-    sm: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
-    xs: { fontFamily: font.medium, fontSize: 12 },
-    ey: { fontFamily: font.semibold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' as const },
+    h1: { fontFamily: font.black, fontSize: 27, letterSpacing: -0.5, lineHeight: 32 },
+    h2: { fontFamily: font.bold, fontSize: 20, letterSpacing: -0.2 },
+    h3: { fontFamily: font.semibold, fontSize: 15 },
+    body: { fontFamily: font.regular, fontSize: 14.5, lineHeight: 21 },
+    sm: { fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
+    xs: { fontFamily: font.regular, fontSize: 11.5 },
+    ey: { fontFamily: font.medium, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase' as const },
   }[v];
   return <Text numberOfLines={numberOfLines} style={[s, { color: color ?? (v === 'sm' || v === 'xs' || v === 'ey' ? c.mut : c.ink) }, style]}>{children}</Text>;
 }
@@ -36,8 +36,8 @@ export function Button({ title, onPress, kind = 'pri', busy, disabled, right, st
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || busy}
       style={({ pressed }) => [{ backgroundColor: bg, borderRadius: radius.pill, paddingVertical: 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center',
         justifyContent: right ? 'space-between' : 'center', opacity: disabled ? 0.45 : pressed ? 0.85 : 1, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.line }, style]}>
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontFamily: font.semibold, fontSize: 16 }}>{title}</Text>}
-      {right && !busy ? <Text style={{ color: fg, fontFamily: font.bold, fontSize: 16 }}>{right}</Text> : null}
+      {busy ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontFamily: font.semibold, fontSize: 15 }}>{title}</Text>}
+      {right && !busy ? <Text style={{ color: fg, fontFamily: font.bold, fontSize: 15 }}>{right}</Text> : null}
     </Pressable>
   );
 }
@@ -54,7 +54,7 @@ export function Input(p: TextInputProps & { label?: string }) {
     <View style={{ gap: 6 }}>
       {p.label ? <T v="ey">{p.label}</T> : null}
       <TextInput placeholderTextColor={c.mut} {...p}
-        style={[{ backgroundColor: c.pan, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: c.ink, fontFamily: font.medium }, p.style]} />
+        style={[{ backgroundColor: c.pan, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15.5, color: c.ink, fontFamily: font.regular }, p.style]} />
     </View>
   );
 }
@@ -78,7 +78,7 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
   const { c } = useTheme();
   return (
     <Pressable onPress={onPress} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? c.ink : c.line, backgroundColor: on ? c.ink : c.pan }}>
-      <Text style={{ color: on ? c.bg : c.ink, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: on ? c.bg : c.ink, fontFamily: font.regular, fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }

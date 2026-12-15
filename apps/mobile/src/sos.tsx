@@ -1,6 +1,6 @@
 /** Hold-to-send SOS (1.5 s hold so it is never sent by accident). The alert is saved on the server before it answers. */
 import { useRef, useState } from 'react';
-import { Animated, Linking, Pressable, Text, View } from 'react-native';
+import { Animated, Linking, Modal, Pressable, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import * as Crypto from 'expo-crypto';
@@ -66,3 +66,28 @@ export function SosButton({ tripId, compact }: { tripId?: string; compact?: bool
   );
 }
 export function SosNote() { return <T v="xs">Hold for 1.5 seconds. FUO's control room gets your live location and sends armed response.</T>; }
+
+/** Small red "SOS" button for the home and booking screens. Tapping opens the hold-to-send button, so a pocket tap never sends an alert. */
+export function SosPill({ tripId }: { tripId?: string }) {
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Emergency SOS"
+        style={({ pressed }) => ({ height: 32, paddingHorizontal: 13, borderRadius: radius.pill, backgroundColor: c.sos, justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+        <Text style={{ color: '#fff', fontFamily: font.semibold, fontSize: 12, letterSpacing: 0.8 }}>SOS</Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: '#0009', justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => {}} style={{ backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, gap: 12 }}>
+            <T v="h2">Emergency SOS</T>
+            <T v="sm">FUO's control room gets your live location and sends armed response. Your trusted contacts get an SMS.</T>
+            <SosButton tripId={tripId} />
+            <SosNote />
+            <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={{ alignSelf: 'center', padding: 10 }}><T v="sm" color={c.ink}>Close</T></Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
