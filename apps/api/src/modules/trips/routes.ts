@@ -65,6 +65,8 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'POST', url: '/v1/trips', tags, summary: 'Book a trip from a quote (now, scheduled, for someone else, company, split)',
     body: z.object({
       quoteId: z.string().uuid(), paymentMethodId: z.string().uuid().nullish(), useWallet: z.boolean().optional(),
+      /** Cash: only offered when an admin has enabled cash payments (cash_enabled setting). */
+      payCash: z.boolean().optional(),
       bookedFor: z.object({ name: z.string().min(1).max(80), phone: Phone }).nullish(),
       scheduledFor: z.string().datetime().nullish(), orgId: z.string().uuid().nullish(), costCentreId: z.string().uuid().nullish(),
       splitWith: z.array(Phone).max(4).optional(),

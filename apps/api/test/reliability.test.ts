@@ -141,34 +141,51 @@ describe('operational reliability', () => {
     void gpsDriver;
   });
 
-  it('payment fails: the trip shows not paid, a new booking waits, paying with another card settles it', async () => {
-    await fresh(); const id = (await book('payer')).body.id; const k = await accept();
+  it('a declined card is caught at booking: no driver is offered the trip, and the rider is asked for another method', async () => {
+    await fresh();
+    const r = await book('payer');
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('payment_not_authorised');
+    expect(r.body.error.message).toBe('We couldn’t authorise your payment. Please select another payment method or ensure sufficient funds are available.');
+    const trip = (await t.db.query(`SELECT id, status, cancel_reason, payment_status FROM trips WHERE rider_id = $1 ORDER BY requested_at DESC LIMIT 1`, [ids.payer])).rows[0];
+    expect([trip.status, trip.cancel_reason, trip.payment_status]).toEqual(['cancelled', 'payment_not_authorised', 'authorisation_failed']);
+    expect((await t.db.query('SELECT count(*)::int n FROM trip_offers WHERE trip_id = $1', [trip.id])).rows[0].n).toBe(0);
+    for (const k of ['thabo', 'sipho']) expect((await t.call('GET', '/v1/driver/offer', tok[k])).body?.id ?? null).toBeNull();
+  });
+
+  it('payment fails after the trip (hold expired, card then declined): the trip shows not paid, a new booking waits, another card settles it', async () => {
+    await t.call('POST', '/v1/me/payment-methods', tok.payer, { token: 'tok_visa_4242', brand: 'Visa', last4: '4242', expMonth: 8, expYear: 2029 });
+    const firstGood = (await t.call('GET', '/v1/me/payment-methods', tok.payer)).body.methods.find((m: any) => m.last4 === '4242');
+    await fresh(); const b = await book('payer'); expect(b.status).toBe(200); const id = b.body.id; const k = await accept();
     const pin = (await t.call('GET', `/v1/trips/${id}`, tok.payer)).body.pin;
     await t.call('POST', `/v1/trips/${id}/arrived`, tok[k]);
     expect((await t.call('POST', `/v1/trips/${id}/start`, tok[k], { pin })).body.status).toBe('in_progress');
+    // A very long trip: the bank's hold lapsed, and meanwhile the card was stopped.
+    await t.db.query(`UPDATE payment_holds SET expires_at = now() - interval '1 day' WHERE trip_id = $1`, [id]);
+    await t.db.query(`UPDATE payment_methods SET token = 'tok_fail' WHERE id = $1`, [firstGood.id]);
     const done = await t.call('POST', `/v1/trips/${id}/complete`, tok[k], {});
     expect(done.body.payment.status).toBe('failed');
+    expect(done.body.payment.paymentStatus).toBe('payment_failed');
     const v = (await t.call('GET', `/v1/trips/${id}`, tok.payer)).body;
-    expect(v.payment).toMatchObject({ status: 'failed', reason: 'Your card was declined' });
-    expect(v.payment.failedMethodId).toBeTruthy();   // the app marks the declined card
+    expect(v.payment).toMatchObject({ status: 'failed', reason: 'Your card was declined', paymentStatus: 'payment_failed' });
+    expect(v.payment.owedCents).toBeGreaterThan(0);
     const blocked = await book('payer');
     expect(blocked.body.error.code).toBe('unpaid_trip');
     expect(blocked.body.error.details.tripId).toBe(id);   // the app links straight to the trip to pay
     // same declined card again: still failed, nothing charged twice
-    const cards = (await t.call('GET', '/v1/me/payment-methods', tok.payer)).body.methods;
-    expect((await t.call('POST', `/v1/trips/${id}/pay`, tok.payer, { paymentMethodId: cards[0].id })).body.status).toBe('failed');
+    const retry = await t.call('POST', `/v1/trips/${id}/pay`, tok.payer, { paymentMethodId: firstGood.id });
+    expect(retry.status).toBe(400);
     // add a working card and pay with it
-    await t.call('POST', '/v1/me/payment-methods', tok.payer, { token: 'tok_visa_4242', brand: 'Visa', last4: '4242', expMonth: 8, expYear: 2029 });
-    const good = (await t.call('GET', '/v1/me/payment-methods', tok.payer)).body.methods.find((m: any) => m.last4 === '4242');
+    await t.call('POST', '/v1/me/payment-methods', tok.payer, { token: 'tok_mc_5454', brand: 'Mastercard', last4: '5454', expMonth: 8, expYear: 2029 });
+    const good = (await t.call('GET', '/v1/me/payment-methods', tok.payer)).body.methods.find((m: any) => m.last4 === '5454');
     const paid = await t.call('POST', `/v1/trips/${id}/pay`, tok.payer, { paymentMethodId: good.id });
-    expect(paid.body.status).toBe('succeeded');
-    expect((await t.call('GET', `/v1/trips/${id}`, tok.payer)).body.payment.status).toBe('succeeded');
+    expect([paid.body.status, paid.body.paymentStatus]).toEqual(['succeeded', 'payment_successful']);
+    expect((await t.call('GET', `/v1/trips/${id}`, tok.payer)).body.payment.paymentStatus).toBe('payment_successful');
     expect((await t.call('POST', `/v1/trips/${id}/pay`, tok.payer, { paymentMethodId: good.id })).body.alreadyPaid).toBe(true);
-    const n = await t.db.query(`SELECT count(*)::int n FROM payment_intents WHERE trip_id = $1 AND purpose = 'trip' AND status = 'succeeded'`, [id]);
+    const n = await t.db.query(`SELECT count(*)::int n FROM payment_intents WHERE trip_id = $1 AND status = 'succeeded'`, [id]);
     expect(n.rows[0].n).toBe(1);
-    expect((await t.db.query('SELECT count(*)::int n FROM invoices WHERE trip_id = $1', [id])).rows[0].n).toBe(1);
     const again = await book('payer');
-    expect(again.status).toBe(200);
+    expect([again.status, again.body?.error?.code ?? null]).toEqual([200, null]);
     await t.call('POST', `/v1/trips/${again.body.id}/cancel`, tok.payer, { reason: 'test over' });
   });
 });

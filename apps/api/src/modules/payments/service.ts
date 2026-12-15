@@ -15,6 +15,12 @@ import { post, owed, tripPaymentLines, FundingSource } from './ledger.js';
 import { audit } from '../../lib/audit.js';
 import { finaliseShares, sendRequests } from './splits.js';
 import { onTripPaid } from './promos.js';
+import { getSetting } from '../../lib/settings.js';
+import { notify } from '../../lib/notify.js';
+import { requireStepUp } from '../../lib/stepup.js';
+import { MSG, setStatus } from './holds.js';
+import { issueReceipt } from './receipts.js';
+import { availableCents, payoutBlock } from './earnings.js';
 
 export async function defaultMethod(q: Q, userId: string) {
   return one(q, `SELECT * FROM payment_methods WHERE user_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, created_at DESC LIMIT 1`, [userId]);
@@ -166,46 +172,95 @@ export async function topUp(ctx: Ctx, user: AuthUser, cents: number, idempotency
 }
 
 /** Refund part or all of a trip payment. The fare refund is shared by FUO and the driver in the same 20/80 proportion. */
-export async function refund(ctx: Ctx, admin: AuthUser, intentId: string, cents: number, reason: string) {
-  const pi = await one(ctx.db, 'SELECT p.*, t.driver_id, t.org_id, t.fare_cents, t.waiting_fee_cents, t.platform_fee_bps FROM payment_intents p JOIN trips t ON t.id = p.trip_id WHERE p.id = $1', [intentId]);
+/**
+ * Refund all or part of a payment. Steps: refund row 'pending' (committed) -> gateway refund with the
+ * refund's id as idempotency key -> finishRefund (ledger, statuses, refund receipt, notice to the rider).
+ * When the gateway answers 'pending' the trip shows refund_pending until the gateway webhook confirms it.
+ * Refunds above the refund_step_up_cents setting need a fresh step-up code (x-fuo-step-up header).
+ */
+export async function refund(ctx: Ctx, admin: AuthUser, intentId: string, cents: number, reason: string, stepUpToken?: string | string[]) {
+  const pi = await one(ctx.db, 'SELECT p.* FROM payment_intents p WHERE p.id = $1', [intentId]);
   if (!pi) throw notFound('Payment');
-  if (!['succeeded', 'partially_refunded'].includes(pi.status)) throw badRequest('not_refundable', 'Only successful payments can be refunded');
-  const already = Number((await one(ctx.db, `SELECT coalesce(sum(amount_cents),0) AS s FROM refunds WHERE payment_intent_id = $1 AND status = 'succeeded'`, [intentId]))!.s);
-  if (cents < 1 || already + cents > pi.amount_cents) throw badRequest('refund_too_large', `At most ${rands(pi.amount_cents - already)} can still be refunded`);
-  let gatewayOk = true;
-  if (!['wallet', 'corporate'].includes(pi.gateway)) gatewayOk = (await ctx.gateway.refund(pi.gateway_ref, cents)).status === 'succeeded';
+  if (!['succeeded', 'partially_refunded', 'refund_pending'].includes(pi.status)) throw badRequest('not_refundable', 'Only successful payments can be refunded');
+  const already = Number((await one(ctx.db, `SELECT coalesce(sum(amount_cents),0) AS s FROM refunds WHERE payment_intent_id = $1 AND status IN ('succeeded','pending')`, [intentId]))!.s);
+  if (cents < 1 || already + cents > Number(pi.amount_cents)) throw badRequest('refund_too_large', `At most ${rands(Number(pi.amount_cents) - already)} can still be refunded`);
+  const limit = Number(await getSetting(ctx.db, 'refund_step_up_cents', 100000));
+  const stepUp = cents > limit;
+  if (stepUp) await requireStepUp(ctx, admin, 'refund', stepUpToken);
+  const rf = await one(ctx.db, `INSERT INTO refunds (payment_intent_id, amount_cents, reason, status, created_by, step_up) VALUES ($1,$2,$3,'pending',$4,$5) RETURNING id`,
+    [intentId, cents, reason, admin.id, stepUp]);
+  await audit(ctx.db, admin, 'payment.refund_requested', 'payment_intent', intentId, { cents, reason, refundId: rf!.id, stepUp });
+  if (['wallet', 'corporate', 'cash'].includes(pi.gateway)) return finishRefund(ctx, rf!.id, null);
+  let r: { status: 'succeeded' | 'pending' | 'failed'; refundRef: string };
+  try {
+    r = await ctx.gateway.refund(pi.gateway_ref, cents, `refund:${rf!.id}`);
+  } catch (e) {
+    ctx.log.error({ err: (e as Error).message, refundId: rf!.id }, 'gateway refund call failed');
+    r = { status: 'pending', refundRef: '' };   // unknown outcome: keep it pending; the webhook or an admin settles it
+  }
+  if (r.status === 'succeeded') return finishRefund(ctx, rf!.id, r.refundRef);
+  if (r.status === 'failed') {
+    await ctx.db.query(`UPDATE refunds SET status = 'failed', gateway_ref = $2 WHERE id = $1`, [rf!.id, r.refundRef || null]);
+    return { status: 'failed', refundId: rf!.id };
+  }
+  await tx(ctx.db, async (c) => {
+    await c.query('UPDATE refunds SET gateway_ref = $2 WHERE id = $1', [rf!.id, r.refundRef || null]);
+    await c.query(`UPDATE payment_intents SET status = 'refund_pending' WHERE id = $1`, [intentId]);
+    if (pi.trip_id) await setStatus(c, pi.trip_id, 'refund_pending', 'admin', { refundId: rf!.id, cents }, pi.hold_id, cents);
+  });
+  return { status: 'refund_pending', refundId: rf!.id };
+}
+
+/** Book a refund the gateway confirmed (or one from the wallet / a corporate invoice / cash). Safe to call twice. */
+export async function finishRefund(ctx: Ctx, refundId: string, gatewayRef: string | null) {
   return tx(ctx.db, async (c) => {
-    const rf = await one(c, `INSERT INTO refunds (payment_intent_id, amount_cents, reason, status, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-      [intentId, cents, reason, gatewayOk ? 'succeeded' : 'failed', admin.id]);
-    if (!gatewayOk) return { status: 'failed', refundId: rf!.id };
-    const total = pi.amount_cents;
-    const platformPart = Math.round((cents * splitFare(pi.fare_cents, pi.platform_fee_bps).platformFee) / total);
-    const driverPart = cents - platformPart;
-    const src = pi.gateway === 'wallet' ? `rider_wallet:${pi.user_id}` : pi.gateway === 'corporate' ? `corporate_receivable:${pi.org_id}` : 'gateway_clearing';
-    const j = await post(c, { kind: 'refund', refType: 'refund', refId: rf!.id, memo: reason, lines: [
+    const rf = await one(c, 'SELECT * FROM refunds WHERE id = $1 FOR UPDATE', [refundId]);
+    if (!rf) throw notFound('Refund');
+    const pi = await one(c, `SELECT p.*, t.driver_id, t.org_id, t.fare_cents, t.platform_fee_bps FROM payment_intents p LEFT JOIN trips t ON t.id = p.trip_id WHERE p.id = $1`, [rf.payment_intent_id]);
+    if (rf.status === 'succeeded') return { status: 'succeeded', refundId, duplicate: true };
+    const cents = Number(rf.amount_cents), total = Number(pi.amount_cents);
+    const fare = Number(pi.fare_cents ?? 0);
+    const platformPart = pi.driver_id && fare > 0 && pi.purpose === 'trip' ? Math.min(cents, Math.round((cents * splitFare(fare, pi.platform_fee_bps).platformFee) / total)) : cents;
+    const driverPart = pi.driver_id ? cents - platformPart : 0;
+    const src = pi.gateway === 'wallet' || pi.gateway === 'cash' ? `rider_wallet:${pi.user_id}` : pi.gateway === 'corporate' ? `corporate_receivable:${pi.org_id}` : 'gateway_clearing';
+    const j = await post(c, { kind: 'refund', refType: 'refund', refId: refundId, memo: rf.reason, idempotencyKey: `refund:${refundId}`, lines: [
       { account: src, cents: -cents },
       { account: 'platform_revenue', cents: platformPart },
-      { account: `driver_payable:${pi.driver_id}`, cents: driverPart },
+      ...(driverPart ? [{ account: `driver_payable:${pi.driver_id}`, cents: driverPart }] : []),
     ] });
-    await c.query('UPDATE refunds SET journal_id = $2 WHERE id = $1', [rf!.id, j.journalId]);
-    await c.query('UPDATE payment_intents SET status = $2 WHERE id = $1', [intentId, already + cents === total ? 'refunded' : 'partially_refunded']);
-    await audit(c, admin, 'payment.refunded', 'payment_intent', intentId, { cents, reason, platformPart, driverPart });
-    return { status: 'succeeded', refundId: rf!.id, platformPartCents: platformPart, driverPartCents: driverPart };
+    await c.query(`UPDATE refunds SET status = 'succeeded', journal_id = $2, gateway_ref = coalesce($3, gateway_ref) WHERE id = $1`, [refundId, j.journalId, gatewayRef]);
+    const done = Number((await one(c, `SELECT coalesce(sum(amount_cents),0) AS s FROM refunds WHERE payment_intent_id = $1 AND status = 'succeeded'`, [pi.id]))!.s);
+    const pending = await one(c, `SELECT 1 FROM refunds WHERE payment_intent_id = $1 AND status = 'pending'`, [pi.id]);
+    const full = done >= total;
+    await c.query('UPDATE payment_intents SET status = $2 WHERE id = $1', [pi.id, pending ? 'refund_pending' : full ? 'refunded' : 'partially_refunded']);
+    if (pi.trip_id) {
+      await setStatus(c, pi.trip_id, pending ? 'refund_pending' : full ? 'fully_refunded' : 'partially_refunded', 'system', { refundId, cents }, pi.hold_id, cents);
+      const rc = await issueReceipt(c, pi.trip_id, 'refund', refundId);
+      const toCard = src === 'gateway_clearing';
+      await notify(c, pi.user_id, { title: 'Refund processed', template: 'payment.refunded', data: { tripId: pi.trip_id, refundId, receipt: rc?.number },
+        body: `We have refunded ${rands(cents)} ${toCard ? 'to your payment method' : pi.gateway === 'corporate' ? 'to your company account' : 'to your FUO Wallet'}. Your refund receipt is ready.${toCard ? ' ' + MSG.bankTimes : ''}` });
+    }
+    await audit(c, 'system', 'payment.refunded', 'payment_intent', pi.id, { cents, refundId, platformPart, driverPart });
+    return { status: 'succeeded', refundId, platformPartCents: platformPart, driverPartCents: driverPart };
   });
 }
 
 /** Weekly payout run: every driver owed at least the minimum gets a payout row (bank transfer is outstanding work). */
-export async function createPayouts(ctx: Ctx, admin: AuthUser, minCents = 10000) {
+export async function createPayouts(ctx: Ctx, admin: AuthUser, minCents = 10000, stepUpToken?: string | string[]) {
+  // Only AVAILABLE earnings are paid: past the clearing period and not already in a payout.
+  const drivers = await many(ctx.db, `SELECT DISTINCT a.owner_id FROM ledger_accounts a WHERE a.code LIKE 'driver_payable:%' AND a.owner_id IS NOT NULL`);
+  const due: { owner_id: string; cents: number }[] = [];
+  for (const d of drivers) {
+    if (await one(ctx.db, `SELECT 1 FROM payouts WHERE driver_id = $1 AND status IN ('pending','processing')`, [d.owner_id])) continue;
+    const a = await availableCents(ctx.db, d.owner_id);
+    if (a.available >= minCents) due.push({ owner_id: d.owner_id, cents: a.available });
+  }
+  const total = due.reduce((s, d) => s + d.cents, 0);
+  if (total > Number(await getSetting(ctx.db, 'payout_step_up_cents', 500000))) await requireStepUp(ctx, admin, 'payout', stepUpToken);
   return tx(ctx.db, async (c) => {
-    const rows = await many(c, `SELECT a.owner_id, -coalesce(sum(e.amount_cents),0) AS owed FROM ledger_accounts a
-      JOIN ledger_entries e ON e.account_id = a.id WHERE a.code LIKE 'driver_payable:%' GROUP BY a.owner_id
-      HAVING -coalesce(sum(e.amount_cents),0) >= $1`, [minCents]);
     const out = [];
-    for (const r of rows) {
-      if (await one(c, `SELECT 1 FROM payouts WHERE driver_id = $1 AND status IN ('pending','processing')`, [r.owner_id])) continue;
-      out.push(await one(c, `INSERT INTO payouts (driver_id, amount_cents, period_end) VALUES ($1,$2,now()) RETURNING *`, [r.owner_id, r.owed]));
-    }
-    await audit(c, admin, 'payouts.created', 'payouts', undefined, { count: out.length });
+    for (const r of due) out.push(await one(c, `INSERT INTO payouts (driver_id, amount_cents, period_end) VALUES ($1,$2,now()) RETURNING *`, [r.owner_id, r.cents]));
+    await audit(c, admin, 'payouts.created', 'payouts', undefined, { count: out.length, totalCents: total });
     return out;
   });
 }
@@ -215,6 +270,8 @@ export async function markPayoutPaid(ctx: Ctx, admin: AuthUser, payoutId: string
     const p = await one(c, 'SELECT * FROM payouts WHERE id = $1 FOR UPDATE', [payoutId]);
     if (!p) throw notFound('Payout');
     if (p.status === 'paid') return p;
+    const block = await payoutBlock(c, p.driver_id);
+    if (block) throw badRequest(block, block === 'bank_not_verified' ? 'Verify the driver’s bank account before paying out' : block === 'no_bank_details' ? 'The driver has no bank details' : 'The driver is not approved');
     const j = await post(c, { kind: 'payout', refType: 'payout', refId: p.id, idempotencyKey: `payout:${p.id}`, lines: [
       { account: `driver_payable:${p.driver_id}`, cents: p.amount_cents }, { account: 'bank', cents: -p.amount_cents },
     ] });

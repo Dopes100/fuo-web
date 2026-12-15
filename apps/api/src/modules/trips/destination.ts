@@ -5,6 +5,7 @@
  * Not for deliveries (the receiver and drop-off code are tied to the address), VIP Escort (the security company must approve)
  * or day hire (priced by time).
  */
+import { fareChanged } from '../payments/holds.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
@@ -46,5 +47,7 @@ export async function changeDestination(ctx: Ctx, user: AuthUser, id: string, to
   // Before the PIN the driver only sees the area, as with every booking.
   await ctx.publish(`user:${r.driverId}`, { type: 'destination_changed', tripId: id, fareCents: r.data.newFareCents, ...(r.pinVerified ? { address: r.data.to } : {}) });
   await ctx.publish(`user:${user.id}`, { type: 'destination_changed', tripId: id, fareCents: r.data.newFareCents });
-  return { id, dropoff: r.data.to, oldFareCents: r.data.oldFareCents, fareCents: r.data.newFareCents };
+  // A higher fare than the hold: tell the rider now and raise the hold where the gateway allows it.
+  const rise = await fareChanged(ctx, id);
+  return { id, dropoff: r.data.to, oldFareCents: r.data.oldFareCents, fareCents: r.data.newFareCents, ...(rise ? { fareIncrease: rise } : {}) };
 }

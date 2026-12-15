@@ -1,4 +1,5 @@
 /** Driver mode (prototype "Drive" tab): go-online checklist, offers with countdown, pickup → PIN → drop-off, earnings. */
+import { EarningsStages } from '../payments';
 import { HeadingHome } from '../promo';
 import { RiderNeedsCard } from '../needs';
 import { NavMap } from '../navmap';
@@ -168,6 +169,7 @@ export default function Driver() {
             <Row style={{ justifyContent: 'space-between' }}><T v="sm">Owed to you</T><T v="h2">{R(earn.owedCents)}</T></Row>
             <T v="sm">{`Today: ${earn.today.trips} ${earn.today.trips === 1 ? "trip" : "trips"} · ${R(Number(earn.today.fares))} in fares · ${R(Number(earn.today.extras))} tips and waiting fees`}</T>
             <T v="xs">You keep 80% of every fare plus 100% of tips and waiting fees. Card fees are paid by FUO.</T>
+            <EarningsStages e={earn} />
           </Card>
         ) : null}
         {err ? <Alert tone="sos" title={err} /> : null}

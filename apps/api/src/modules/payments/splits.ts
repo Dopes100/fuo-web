@@ -30,6 +30,19 @@ export async function finaliseShares(c: any, trip: any, amount: number): Promise
   return shares[0];
 }
 
+/** At booking: invite each person to accept and authorise their own share (nobody is charged without doing so). */
+export async function inviteSplits(ctx: Ctx, tripId: string) {
+  const t = await one(ctx.db, 'SELECT t.ref, u.full_name FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.id = $1', [tripId]);
+  const rows = await many(ctx.db, `SELECT s.*, u.id AS uid FROM fare_splits s LEFT JOIN users u ON u.phone = s.payer_phone AND u.deleted_at IS NULL
+    WHERE s.trip_id = $1 AND s.status = 'pending' AND s.invited_at IS NULL`, [tripId]);
+  for (const r of rows) {
+    const msg = `${(t!.full_name || 'A friend').split(' ')[0]} wants to split FUO trip ${t!.ref} with you. Your share is about ${rands(Number(r.share_cents))}. Accept and authorise it in the FUO app before the trip ends, or ${(t!.full_name || 'they').split(' ')[0]} pays it. Nothing is charged unless you accept.`;
+    if (r.uid) await notify(ctx.db, r.uid, { template: 'split_invite', title: 'Split fare invitation', body: msg, data: { splitId: r.id }, sms: 'always' });
+    else await smsTo(ctx.db, r.payer_phone, 'split_invite', `FUO: ${msg} Get the app: fuo.africa`);
+    await ctx.db.query('UPDATE fare_splits SET invited_at = now() WHERE id = $1', [r.id]);
+  }
+}
+
 /** After the trip is charged: tell everyone who owes a share. */
 export async function sendRequests(ctx: Ctx, tripId: string) {
   const t = await one(ctx.db, 'SELECT t.ref, u.full_name FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.id = $1', [tripId]);
@@ -99,6 +112,23 @@ export async function payShare(ctx: Ctx, user: AuthUser, id: string) {
 }
 
 export async function declineShare(ctx: Ctx, user: AuthUser, id: string) {
+  // Trips with a payment hold: a share can be declined (or an accepted one withdrawn) until the trip ends.
+  // The booker's own hold already covers the whole fare, so nothing is charged now; any hold on the friend's card is released.
+  const pre = await one(ctx.db, `SELECT s.*, t.rider_id, t.status AS trip_status, t.hold_cents FROM fare_splits s JOIN trips t ON t.id = s.trip_id WHERE s.id = $1`, [id]);
+  if (!pre) throw notFound('Split');
+  if (pre.payer_phone !== (await phoneOf(ctx, user.id))) throw forbidden();
+  if (pre.hold_cents && !pre.requested_at) {
+    if (!['pending', 'accepted'].includes(pre.status) || ['completed', 'cancelled', 'no_driver'].includes(pre.trip_status)) throw conflict('split_closed', 'This share is already settled');
+    const h = await one(ctx.db, `SELECT * FROM payment_holds WHERE split_id = $1 AND status IN ('authorised','requires_action','awaiting_authorisation')`, [id]);
+    if (h) {
+      if (h.gateway_ref) await ctx.gateway.release(h.gateway_ref, `release:${h.id}`);
+      await ctx.db.query(`UPDATE payment_holds SET status = 'authorisation_released', released_cents = amount_cents WHERE id = $1`, [h.id]);
+      await ctx.db.query('INSERT INTO payment_events (trip_id, hold_id, status, cents, source, data) VALUES ($1,$2,$3,$4,$5,$6)', [pre.trip_id, h.id, 'authorisation_released', h.amount_cents, 'system', { split: id, declined: true }]);
+    }
+    await ctx.db.query(`UPDATE fare_splits SET status = 'declined', payer_id = $2, responded_at = now() WHERE id = $1`, [id, user.id]);
+    await notify(ctx.db, pre.rider_id, { template: 'split_declined', title: 'Split fare', body: `A friend declined their ${rands(Number(pre.share_cents))} share. It stays on your payment method; you are charged only the final fare.`, sms: 'never' });
+    return { status: 'declined', ...(h ? { note: 'The hold on your card has been released. ' + 'Your bank may take additional time to update your available balance.' } : {}) };
+  }
   const s = await loadMine(ctx, user, id);
   await ctx.db.query(`UPDATE fare_splits SET status = 'declined', payer_id = $2, responded_at = now() WHERE id = $1`, [id, user.id]);
   await chargeBooker(ctx, { ...s, status: 'declined' });

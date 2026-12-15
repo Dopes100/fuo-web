@@ -15,10 +15,10 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **283 / 283 pass** against PostgreSQL 16 + PostGIS and Redis 7 (17 test files, including the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
+| Automated tests (`npm test`) | **301 / 301 pass** against PostgreSQL 16 + PostGIS and Redis 7 (18 test files, including the 17 payment tests (hold, capture lower / equal / higher, 3-D Secure, declines, refunds, receipts, webhooks, disputes, cash, admin finance, reconciliation, fraud flags), the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
 | Every API endpoint has a test | Yes. The endpoints in [API.md](API.md), including the 6 added on 15 December (promos, referral, change destination, heading home), are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
-| Database | All 25 migrations apply to an empty database. Demo data loads, and loads again safely. |
+| Database | All 26 migrations apply to an empty database. Demo data loads, and loads again safely. |
 | API type-check and build | Clean |
 | Docker | **Verified.** The API image builds; in the container the migrations and demo data ran, `/health` was green, and a smoke test passed (sign-in, file upload, place search, voice match, 12 prices, `/docs`). This found and fixed one real bug (the container crashed looking for a development-only log formatter). Note: where this was made, the build needed the sandbox's proxy certificate added; on a normal machine `docker compose up --build` needs nothing extra. |
 | Booking load test (15 Dec) | `apps/api/scripts/booking-load-test.ts`: 6,000 bookings at 100 a second with 1,000 drivers online, p95 86 ms; 3,000 at the same instant, all booked; **0 errors, no double offers or double trips**. Found and fixed 4 real problems. See *Operational reliability* below. |
@@ -163,6 +163,38 @@ Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service,
 | 3D vehicle: white double cab bakkie with canopy | ✅ | `assets/vehicles/getaway-bakkie-canopy/` (glTF model, renders, source). A procedural model: clean but simpler than the photo-real renders of the other classes. A 3D artist should refine it before app-store screenshots |
 | Destination photography | 🔴 | The prototype uses drawn illustrations. Licensed photos are needed |
 
+## Payments: hold, capture and settlement (added 15 December 2026)
+
+What a rider sees: before booking, *"A temporary hold of R… will be placed on your selected payment method. You will only be charged the applicable final fare upon completion of your trip."* A driver is only searched for once the bank approves the hold. At the end: *"Thank you for riding with FUO. Your payment of R… was successful. Your receipt is ready."*
+
+| Area | Status | Notes |
+|---|---|---|
+| Hold before dispatch, capture at the end, release of the rest (final lower, equal or higher) | ✅ / 🟡 | Tested with the mock gateway. Higher final fare: raise the hold, else a separate charge with its own receipt, else an owed balance the rider pays later. |
+| 3-D Secure (bank check page) | ✅ / 🟡 | The app opens the bank page, then the server asks the gateway how it ended. Holds still waiting after 10 minutes are swept and the trip cancelled. |
+| Declines | ✅ | Clear message, *Choose another card*; after repeated declines in 15 minutes (or 4 different cards failing) payments pause and the account is flagged. A failed booking never leaves a trip waiting for a driver. |
+| Cancellation | ✅ | Free cancellation releases the hold; a cancellation fee is captured from it. |
+| Capture failures | ✅ | Retried by the background job with the same idempotency key, so money is never taken twice. |
+| Gateway webhooks | ✅ / 🟡 | Signature checked; each event applied once; a failing handler lets the gateway resend. Handles authorised, failed, captured, capture failed, released, refunded, disputes and chargebacks. |
+| Refunds (partial and full) | ✅ | Ledger entries, receipts and the notice that banks usually show it within 3 to 10 working days. A step-up code is needed above `refund_step_up_cents`. |
+| Receipts | ✅ | In the app, PDF (signed 5-minute link to open on the phone), email. Trip, additional payment, cancellation and refund receipts. |
+| Email delivery | 🟡 | `EMAIL_PROVIDER=outbox` stores emails; the Postmark sender is written but **not tested** with a real account. |
+| Split fares | ✅ | Friends must accept before the trip; a hold goes on their own card. Declining means the booker pays; a friend is never charged without accepting. |
+| Saved cards | ✅ | Only gateway tokens are stored. Anything that looks like a card number is refused. No CVV, PIN or bank password is ever stored. Make default, remove (not while in use), expired cards refused, 5 new cards a day. |
+| Cash | ✅ | Off by default; when on, FUO's 20% is taken from the driver's balance. |
+| Driver earnings stages | ✅ | Pending → confirmed (clearing, 48 h by default) → available → processing → completed, plus adjustments with reasons. Shown in the app. |
+| Payouts | ✅ / 🟡 | Only available money, only to verified bank accounts of approved drivers. Step-up above `payout_step_up_cents`. Paystack payouts not run against a real account. |
+| Admin finance (API) | ✅ | Overview, search and filters, CSV export (safe against spreadsheet formulas), daily / weekly / monthly reports, reconciliation against the gateway statement, suspicious-activity flags, block and unblock, disputes. |
+| Step-up codes for sensitive staff actions | ✅ | Refunds and payouts above the limits, commission change, bank-account verification, cash setting, closing disputes. Code by SMS; each token is used once. |
+| Sandbox and live kept apart | ✅ | The server refuses to start with mixed settings; live needs `PAYMENTS_LIVE_APPROVED=yes`. **Live is not approved and not switched on.** |
+| Peach Payments and Adyen adapters | ⚪ | Written to their published APIs; **not run** against real sandbox accounts (needs FUO's merchant accounts). |
+| Apple Pay and Google Pay | 🔴 | Accepted as token types by the API, but the app needs the gateway's mobile SDK to produce them. |
+| Card entry in the app | 🔴 | The gateway's secure card form (its SDK or hosted page) must be added once the gateway is chosen. Until then the app uses test tokens in sandbox. |
+| Authenticator-app codes for staff | 🔴 | Step-up uses SMS today. |
+| Payments screens in the staff web console | 🔴 | The API is done and tested; the console pages are not built yet. |
+| Saving the PDF to the phone | 🔴 | The PDF opens in the phone's browser (which can save it); a native save is not built. |
+
+The demo prototype shows the hold notice, the *verified with the bank* message and the payment-success message. In the demo these are **simulated**: no money moves and no bank is contacted.
+
 ## Mobile app (`apps/mobile`)
 
 Prototype home screen: a **Special services** section (Drive My Car, Executive Shuttle, VIP Escort, FUO Women, FUO Assist, FUO Pets) and the Inter font bundled with the page. ✅ The mobile app now has the Special services page too (apps/mobile/src/app/services.tsx).
@@ -218,7 +250,7 @@ Not done here: a map view (the console links to a map instead); payout bank file
 
 ## Needs FUO (cannot be finished in code)
 
-- **Provider accounts and keys:** payment gateway (Peach or Paystack, plus its card SDK in the app), SMS (Clickatell or Twilio), road distance (OSRM server or Google), ID checks (Smile ID), masked calls (Twilio), WhatsApp (Meta, with approved templates), flights (AeroDataBox), bank payouts (Paystack), push (Expo EAS project). Each adapter is written; each needs a sandbox test with the real account. In production the server refuses to start with the test-mode payment, SMS or ID-check provider, and warns about the others.
+- **Provider accounts and keys:** payment gateway merchant account (Peach or Adyen, both can hold card funds; plus its secure card form and Apple Pay / Google Pay SDK in the app). Live payments stay off until FUO approves the integration, security test, reconciliation and regulatory review, SMS (Clickatell or Twilio), road distance (OSRM server or Google), ID checks (Smile ID), masked calls (Twilio), WhatsApp (Meta, with approved templates), flights (AeroDataBox), bank payouts (Paystack), push (Expo EAS project). Each adapter is written; each needs a sandbox test with the real account. In production the server refuses to start with the test-mode payment, SMS or ID-check provider, and warns about the others.
 - **App store accounts** (Apple and Google) and app signing.
 - **Translator:** an Anthropic API key (`AI_PROVIDER=anthropic`) to switch real translation on; and, if Shona voice input is wanted on phones that don't offer it, a choice of cloud speech-to-text provider.
 - **Route lock:** a routing provider (OSRM server or Google Routes key) for real road choices; a decision on in-car GPS trackers (hardware and installer); the armed-response partner's agreement on how route-lock alarms are handled; a pilot to tune the thresholds and false-alarm rate.
@@ -236,7 +268,7 @@ Not done here: a map view (the console links to a map instead); payout bank file
 ## Before launch: checklist
 
 - [ ] Production `.env` (the server refuses development values, see SETUP.md)
-- [ ] Payment gateway contract + sandbox test + live test with a real card; card capture SDK in the app
+- [ ] Payment gateway contract + sandbox test (hold, capture, release, 3-D Secure, refund, webhooks) + reconciliation against a real statement + live test with a real card; card form SDK in the app; then `PAYMENTS_LIVE_APPROVED=yes`
 - [ ] SMS provider account + test
 - [ ] Routing provider + price check on 50 real routes
 - [ ] KYC provider sandbox test

@@ -8,3 +8,4 @@ apps/mobile/dist/
 .DS_Store
 apps/api/var/
 coverage/
+dump.rdb

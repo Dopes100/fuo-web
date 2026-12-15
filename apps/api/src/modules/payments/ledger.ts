@@ -24,6 +24,8 @@ const SYSTEM: Record<string, [AccountKind, string]> = {
   platform_revenue: ['revenue', 'FUO platform fee (commission)'],
   gateway_fees: ['expense', 'Card gateway fees'],
   promotions: ['expense', 'Promotions and vouchers'],
+  chargebacks: ['expense', 'Chargebacks lost'],
+  driver_adjustments: ['expense', 'Manual driver adjustments (bonuses, corrections)'],
 };
 
 export async function account(q: Q, code: string): Promise<string> {
@@ -38,6 +40,8 @@ export async function account(q: Q, code: string): Promise<string> {
     else if (prefix === 'corporate_receivable') { kind = 'asset'; name = 'Corporate receivable'; }
     else if (prefix === 'split_receivable') { kind = 'asset'; name = 'Split fare shares still owed'; }
     else if (prefix === 'getaway_held') { kind = 'liability'; name = 'Getaway payments held until the holiday is delivered'; }
+    else if (prefix === 'wallet_hold') { kind = 'liability'; name = 'Wallet money held for a trip in progress'; }
+    else if (prefix === 'rider_receivable') { kind = 'asset'; name = 'Trip money a rider still owes'; }
     else throw new Error(`Unknown ledger account ${code}`);
   }
   const r = await q.query(
@@ -91,13 +95,16 @@ export function tripPaymentLines(p: { fareCents: number; waitingFeeCents: number
   /** Split fares: the part other riders still owe, booked to split_receivable:<tripId>. */
   split?: { tripId: string; othersCents: number };
   /** Promo code: FUO pays this part of the fare (Dr promotions); the driver's share is still on the full fare. */
-  discountCents?: number }): Posting[] {
+  discountCents?: number;
+  /** Part of the fare the rider could not pay yet (booked to rider_receivable:<rider>, settled by "Pay now"). */
+  owed?: { riderId: string; cents: number } }): Posting[] {
   const s = splitFare(p.fareCents, p.platformFeeBps, p.waitingFeeCents);
   const total = p.fareCents + p.waitingFeeCents;
   const src = p.source.kind === 'card' ? 'gateway_clearing' : p.source.kind === 'wallet' ? `rider_wallet:${p.source.riderId}` : `corporate_receivable:${p.source.orgId}`;
-  const others = p.split?.othersCents ?? 0, disc = p.discountCents ?? 0;
+  const others = p.split?.othersCents ?? 0, disc = p.discountCents ?? 0, owe = p.owed?.cents ?? 0;
   const lines: Posting[] = [
-    { account: src, cents: total - others - disc },
+    { account: src, cents: total - others - disc - owe },
+    ...(owe ? [{ account: `rider_receivable:${p.owed!.riderId}`, cents: owe }] : []),
     ...(disc ? [{ account: 'promotions', cents: disc }] : []),
     ...(others ? [{ account: `split_receivable:${p.split!.tripId}`, cents: others }] : []),
     { account: `driver_payable:${p.driverId}`, cents: -s.driverTotal },

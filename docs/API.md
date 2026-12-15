@@ -323,6 +323,47 @@ Holiday travel with a private driver. Shuttle categories only. All money in cent
 | `POST /v1/admin/getaway/bookings/:id/replace-driver` | admin, support | Replace the driver |
 | `PUT /v1/admin/vehicles/:id/getaway` | admin | Approve a vehicle for a Getaway category after inspection |
 
+## Payments: hold, capture, receipts (added 15 December 2026)
+
+How it works: when a rider requests a card ride, FUO asks the gateway to **hold** (pre-authorise) the estimated fare. Only when the bank approves is a driver searched for. When the trip ends FUO **captures** the final fare and **releases** the rest. If the final fare is higher (tolls, waiting, extra stops), FUO tries to raise the hold; if the bank says no, it charges the difference separately; if that fails it is recorded as an owed balance. The app's word is never taken: the server asks the gateway, and gateway webhooks are checked by signature. Card numbers never reach FUO (the gateway's secure form gives FUO a token).
+
+Some actions need a **step-up code** (SMS to the staff member's phone): get one with `POST /v1/admin/step-up` `{action}`, confirm it with `POST /v1/admin/step-up/verify` `{challengeId, code}`, then send the returned token in the `x-fuo-step-up` header. Actions: `refund`, `payout`, `commission`, `bank_account`, `cash`, `dispute`. Each token works once, for one action, for 10 minutes.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/v1/me/payment-methods` | rider | Cards, wallet balance, whether cash is allowed, sandbox or live |
+| POST | `/v1/me/payment-methods` | rider | Add a card token from the gateway's form (card numbers refused; expired cards refused; 5 new cards a day) |
+| POST | `/v1/me/payment-methods/:id/default` | rider | Make a card the default |
+| DELETE | `/v1/me/payment-methods/:id` | rider | Remove a card (refused while a hold or balance is open on it) |
+| POST | `/v1/payments/holds/:id/complete-action` | rider | After 3-D Secure: FUO asks the gateway how it ended |
+| GET | `/v1/trips/:id/payment` | rider, staff | Hold, capture, release, refunds and status history |
+| POST | `/v1/trips/:id/pay-balance` | rider | Pay an owed balance with another card or the wallet |
+| POST | `/v1/driver/trips/:id/tolls` | driver | Add a toll paid on the trip (R1 to R500 each, R2,000 a trip); the rider is told |
+| POST | `/v1/splits/:id/accept` | friend | Accept a split share before the trip (a hold on your own card) |
+| POST | `/v1/splits/:id/decline` | friend | Decline; the booker pays, you are never charged |
+| GET | `/v1/trips/:id/receipts` | rider | Trip, extra payment, cancellation fee and refund receipts |
+| GET | `/v1/receipts/:number` | rider | One receipt with every detail |
+| GET | `/v1/receipts/:number/pdf` | rider | PDF |
+| POST | `/v1/receipts/:number/link` | rider | A signed 5-minute link to the PDF (for the phone's browser) |
+| GET | `/v1/receipts/:number/file` | public, signed | The PDF behind that link |
+| POST | `/v1/receipts/:number/email` | rider | Email it to the profile's address |
+| POST | `/v1/payments/webhooks/:provider` | gateway | Gateway events (signature checked, each event applied once) |
+| POST | `/v1/admin/step-up`, `/v1/admin/step-up/verify` | staff | Step-up codes (see above) |
+| GET | `/v1/admin/payments/overview` | admin, finance | Collected, refunded, open holds, pending captures, commission, driver earnings, fees, disputes, flags |
+| GET | `/v1/admin/payments/transactions` (`.csv`) | admin, finance | Search by trip, gateway reference, customer or phone; filter by status, purpose, gateway, dates; CSV export (audited) |
+| GET | `/v1/admin/payments/reports?period=day|week|month` | admin, finance | Payment report |
+| POST | `/v1/admin/payments/reconciliation` | admin | Compare the gateway's settlement CSV with FUO's payments; lists each difference |
+| GET / POST | `/v1/admin/payments/flags`, `/flags/:id` | admin | Suspicious activity; clear, or block the account |
+| POST | `/v1/admin/payments/users/:id/unblock` | admin | Lift a block |
+| GET / POST | `/v1/admin/payments/disputes`, `/disputes/:id` | admin | Disputes and chargebacks; close as won or lost (step-up) |
+| POST | `/v1/admin/payments/:id/refund` | admin | Partial or full refund (step-up above `refund_step_up_cents`) |
+| POST | `/v1/admin/payouts/batches` | admin | Pay drivers' **available** earnings (step-up above `payout_step_up_cents`) |
+| POST | `/v1/admin/drivers/:id/bank-account/verify` | admin | Confirm a driver's bank account (step-up); payouts only go to verified accounts |
+| POST | `/v1/admin/drivers/:id/adjustments` | admin | Bonus or correction, with a reason the driver sees |
+| PUT | `/v1/admin/settings/platform-fee` | admin | Commission change now needs step-up `commission` |
+
+`GET /v1/driver/earnings` now also returns the stages **pending** (trip not finished), **confirmed** (paid, clearing for `earnings_clear_hours`, default 48), **available**, **processing**, **completed** and **adjustments**, plus `payoutReady` and the reason if not. `POST /v1/quotes` and `/v1/quotes/all` return `holdCents` and `holdNotice`. `GET /v1/trips/:id` returns `paymentStatus`, `holdCents` and, while the bank wants 3-D Secure, `paymentAction`.
+
 ## Also available
 
 | Path | What it is |

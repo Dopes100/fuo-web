@@ -106,7 +106,7 @@ describe('my account', () => {
     expect(list.methods.map((m: any) => [m.last4, m.is_default])).toEqual([['5454', true], ['4242', false]]);
     expect(JSON.stringify(list)).not.toContain('tok_');                       // gateway tokens never leave the server
     expect((await t.call('POST', '/v1/me/payment-methods', tok.kagiso, { token: 'tok_c', brand: 'Visa', last4: '42', expMonth: 13, expYear: 2029 })).status).toBe(400);
-    expect((await t.call('DELETE', `/v1/me/payment-methods/${b.body.id}`, tok.amahle)).status).toBe(204);   // not hers
+    expect((await t.call('DELETE', `/v1/me/payment-methods/${b.body.id}`, tok.amahle)).status).toBe(404);   // not hers
     expect((await t.call('GET', '/v1/me/payment-methods', tok.kagiso)).body.methods).toHaveLength(2);
     expect((await t.call('DELETE', `/v1/me/payment-methods/${b.body.id}`, tok.kagiso)).status).toBe(204);
     list = (await t.call('GET', '/v1/me/payment-methods', tok.kagiso)).body;

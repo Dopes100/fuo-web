@@ -1,4 +1,5 @@
 /** Live trip (prototype trip sheet): status, driver and plate, PIN, live map, SOS, then receipt, tip and rating. */
+import { BankCheckCard, TripMoneyCard } from '../../payments';
 import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -124,6 +125,7 @@ export default function TripScreen() {
   );
   const body = (
     <>
+      <BankCheckCard action={t.paymentAction} onDone={load} />
       <PayAgainCard t={t} onDone={load} />
       <LateDriverCard t={t} onDone={load} />
       <GpsNote t={t} />
@@ -179,16 +181,23 @@ export default function TripScreen() {
 
         {t.status === 'completed' && receipt ? (
           <Card>
-            <Row style={{ justifyContent: 'space-between' }}><T v="h3">Total paid</T><T v="h2">{R(receipt.data.totalCents)}</T></Row>
-            <T v="sm">{receipt.data.paidWith} · {receipt.number}</T>
+            <Row style={{ justifyContent: 'space-between' }}><T v="h3">Total paid</T><T v="h2">{R(receipt.data.amountPaidCents ?? receipt.data.totalCents)}</T></Row>
+            <T v="sm">{receipt.data.paidWith ?? receipt.data.paymentMethod} · {receipt.data.number ?? receipt.number}</T>
             <View style={{ height: 1, backgroundColor: c.line }} />
-            <Row style={{ justifyContent: 'space-between' }}><T v="sm">Fare</T><T v="sm">{R(receipt.data.fareCents)}</T></Row>
-            {receipt.data.waitingFeeCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Waited until you were inside</T><T v="sm">{R(receipt.data.waitingFeeCents)}</T></Row> : null}
-            {receipt.data.discountCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">{`Promo ${receipt.data.promoCode ?? ''} (paid by FUO)`}</T><T v="sm">{`−${R(receipt.data.discountCents)}`}</T></Row> : null}
+            {receipt.data.items ? receipt.data.items.map((i: any, k: number) => (
+              <Row key={k} style={{ justifyContent: 'space-between' }}><T v="sm">{i.label}</T><T v="sm">{i.cents < 0 ? `−${R(-i.cents)}` : R(i.cents)}</T></Row>
+            )) : (
+              <>
+                <Row style={{ justifyContent: 'space-between' }}><T v="sm">Fare</T><T v="sm">{R(receipt.data.fareCents)}</T></Row>
+                {receipt.data.waitingFeeCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Waited until you were inside</T><T v="sm">{R(receipt.data.waitingFeeCents)}</T></Row> : null}
+                {receipt.data.discountCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">{`Promo ${receipt.data.promoCode ?? ''} (paid by FUO)`}</T><T v="sm">{`−${R(receipt.data.discountCents)}`}</T></Row> : null}
+              </>
+            )}
             {receipt.data.tipCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Tip</T><T v="sm">{R(receipt.data.tipCents)}</T></Row> : null}
-            <T v="xs">{receipt.data.breakdown.note}</T>
+            {receipt.data.breakdown?.note ? <T v="xs">{receipt.data.breakdown.note}</T> : null}
           </Card>
         ) : null}
+        {['completed', 'cancelled'].includes(t.status) ? <TripMoneyCard tripId={t.id} status={t.paymentStatus} /> : null}
         {t.status === 'completed' && !tipped ? (
           <Card>
             <T v="h3">Add a tip? 100% goes to your driver.</T>

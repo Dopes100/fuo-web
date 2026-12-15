@@ -22,6 +22,9 @@ import { dispatchTrip } from '../dispatch/service.js';
 import { applyToTrip } from '../payments/promos.js';
 import { createTicket } from '../support/service.js';
 import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance } from '../payments/service.js';
+import { placeHold, failTripForPayment, releaseTrip, settleTrip, captureCancellationFee, settleCash, MSG, holdAmount } from '../payments/holds.js';
+import { inviteSplits } from '../payments/splits.js';
+import { notify } from '../../lib/notify.js';
 import { getSetting } from '../../lib/settings.js';
 import { raiseIncident } from '../safety/service.js';
 import { audit } from '../../lib/audit.js';
@@ -61,7 +64,14 @@ export async function createQuote(ctx: Ctx, user: AuthUser, r: QuoteRequest) {
     commission: q.commission,
     vip: q.vip ? { ...q.vip, durationS: route.durationS * (r.options?.vip?.bookingType === 'return' ? 2 : 1) } : null,
     safety: { pickupZone: pickupZone.zone, pickupZoneLabel: pickupZone.label, routeCrossesHotspots: risks.map((z) => z.label) },
+    ...(await holdPreview(ctx, q.fareCents, q.waitingFeeCents)),
   };
+}
+
+/** Shown before the rider confirms: the hold amount and FUO's exact wording (company-account trips need no hold). */
+async function holdPreview(ctx: Ctx, fareCents: number, waitingFeeCents: number) {
+  const cents = await holdAmount(ctx.db, { fare_cents: fareCents, waiting_fee_cents: waitingFeeCents, toll_cents: 0, discount_cents: 0 });
+  return { holdCents: cents, holdNotice: MSG.hold(cents) };
 }
 
 /** All classes at once for the booking screen (prototype: the class list with prices). */
@@ -73,7 +83,7 @@ export async function quoteAll(ctx: Ctx, user: AuthUser, r: Omit<QuoteRequest, '
 }
 
 export interface TripRequest {
-  quoteId: string; paymentMethodId?: string | null; useWallet?: boolean; bookedFor?: { name: string; phone: string } | null;
+  quoteId: string; paymentMethodId?: string | null; useWallet?: boolean; payCash?: boolean; bookedFor?: { name: string; phone: string } | null;
   scheduledFor?: string | null; orgId?: string | null; costCentreId?: string | null; splitWith?: string[];
   /** Drive My Car: the client's own car. Required for class 'dmc'. */
   dmc?: { car: string; registration: string; gearbox: 'automatic' | 'manual'; why?: string } | null;
@@ -137,12 +147,15 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     let pmId: string | null = null;
     if (r.orgId) {
       await checkPolicy(c, user.id, r.orgId, q.ride_class, q.total_cents, ctx.now());
+    } else if (r.payCash) {
+      if (String(await getSetting(c, 'cash_enabled', false)) !== 'true') throw badRequest('cash_off', 'Cash is not available. Pay by card or FUO Wallet.');
+      if (r.splitWith?.length || q.ride_class === 'escort') throw badRequest('cash_off', 'Cash cannot be used for split fares or VIP Escort');
     } else if (!r.useWallet) {
       const pm = r.paymentMethodId ? await one(c, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [r.paymentMethodId, user.id]) : await defaultMethod(c, user.id);
-      if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet. FUO is cashless.');
-      pmId = pm.kind === 'card' ? pm.id : null;
+      if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet.');
+      pmId = ['card', 'apple_pay', 'google_pay'].includes(pm.kind) ? pm.id : null;
     }
-    if (!pmId && !r.orgId && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
+    if (!pmId && !r.orgId && !r.payCash && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
 
     const stops = q.stops as Stop[];
     const pickup = stops[0], drop = stops[stops.length - 1];
@@ -163,6 +176,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, pendingProvider ? 'pending_provider' : scheduled ? 'scheduled' : 'requested',
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
        pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort, r.parcel ?? null, trackToken]);
+    if (r.payCash) await c.query('UPDATE trips SET pay_cash = true WHERE id = $1', [t.id]);
     if (r.promoCode) {
       if (r.orgId || r.splitWith?.length) throw badRequest('promo_not_here', 'Promo codes are for trips you pay for yourself (not company or split trips)');
       await applyToTrip(c, user.id, t.id, r.promoCode, b.fareCents, ctx.now());
@@ -182,8 +196,27 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,$2,$3,$4)`, [t.id, pendingProvider ? 'pending_provider' : scheduled ? 'scheduled' : 'requested', user.id, { quoteId: q.id }]);
     return t;
   });
-  if (trip.status === 'requested' && demandAt) await recordDemand(ctx, demandAt, ctx.now());
-  if (trip.status === 'requested') await dispatchTrip(ctx, trip.id);
+  if (r.splitWith?.length) await inviteSplits(ctx, trip.id);
+  if (trip.status === 'requested') {
+    // Card and wallet trips: the hold must be confirmed by the gateway before any driver is offered the trip.
+    let h;
+    try {
+      h = await placeHold(ctx, trip.id);
+    } catch (e) {
+      // Blocked account, too many declines, gateway down: never leave a trip waiting without a payment hold.
+      await failTripForPayment(ctx, trip.id, (e as any)?.code ?? 'hold_error').catch(() => {});
+      throw e;
+    }
+    if (h.state === 'failed') {
+      await failTripForPayment(ctx, trip.id, h.reason);
+      throw badRequest('payment_not_authorised', MSG.authFailed, { reason: h.reason ?? 'declined', quoteId: r.quoteId });
+    }
+    if (h.state === 'authorised') await notify(ctx.db, user.id, { template: 'payment_authorised', title: 'Payment verified', body: MSG.authorised, sms: 'never' });
+    if (demandAt) await recordDemand(ctx, demandAt, ctx.now());
+    if (h.state === 'authorised' || h.state === 'none') await dispatchTrip(ctx, trip.id);
+    const out = await getTrip(ctx, user, trip.id);
+    return h.state === 'requires_action' ? { ...out, paymentAction: { holdId: h.holdId, url: h.actionUrl, note: 'Your bank needs you to confirm this payment (3-D Secure).' } } : out;
+  }
   return getTrip(ctx, user, trip.id);
 }
 
@@ -254,6 +287,11 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     // Reliability: how late the driver is (rider can swap them once canSwap), and whether the trip was paid.
     late: who === 'rider' || who === 'admin' ? await lateness(ctx, t) : null,
     payment: t.status === 'completed' && who !== 'driver' ? await paymentView(ctx, t.id) : null,
+    // FUO payment status (hold -> capture -> paid / refunded) and, while the bank wants 3-D Secure, where to confirm it.
+    paymentStatus: who !== 'driver' ? t.payment_status ?? null : undefined,
+    holdCents: who !== 'driver' ? (t.hold_cents == null ? null : Number(t.hold_cents)) : undefined,
+    paymentAction: who === 'rider' && t.payment_status === 'awaiting_authorisation'
+      ? await one(ctx.db, `SELECT id AS "holdId", action_url AS url FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL AND status = 'requires_action' ORDER BY created_at DESC LIMIT 1`, [t.id]) : null,
     gpsPoor: t.driver_id && ['accepted', 'arrived', 'in_progress'].includes(t.status) ? !!(await ctx.redis.hget(`driver:${t.driver_id}:gpsbad`, 'told')) : false,
     timestamps: { requested: t.requested_at, accepted: t.accepted_at, arrived: t.arrived_at, started: t.started_at, completed: t.completed_at, cancelled: t.cancelled_at },
   };
@@ -336,7 +374,14 @@ export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boo
     if (e.codeWrong) await ctx.db.query('UPDATE trips SET delivery_attempts = delivery_attempts + 1 WHERE id = $1', [id]);
     throw e;
   });
-  const payment = await chargeTrip(ctx, id);
+  const done = await one(ctx.db, 'SELECT pay_cash FROM trips WHERE id = $1', [id]);
+  let payment: any = done.pay_cash ? await settleCash(ctx, id) : await settleTrip(ctx, id);
+  if (payment.status === 'no_hold') payment = await chargeTrip(ctx, id);   // company account, or a trip booked before holds
+  else {
+    // paymentStatus is the FUO payment status; status keeps the older succeeded / failed / pending wording for existing app screens.
+    const legacy: Record<string, string> = { payment_successful: 'succeeded', payment_failed: 'failed', capture_pending: 'pending' };
+    payment = { ...payment, paymentStatus: payment.status, status: legacy[payment.status] ?? payment.status };
+  }
   const trip = await getTrip(ctx, user, id);
   await ctx.publish(ch.user((await one(ctx.db, 'SELECT rider_id FROM trips WHERE id = $1', [id])).rider_id), { type: 'payment', tripId: id, status: payment.status });
   return { trip, payment };
@@ -415,7 +460,8 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
   let fee: { cents: number; kind: string; status: string } | null = null;
   if (feeCents && t0.driver_id) {
     try {
-      const r = await chargeRiderForDriver(ctx, t0.rider_id, t0.driver_id, feeCents, `${feeKind}:${id}`, `${t0.ref}-cancel`, feeKind, t0.platform_fee_bps);
+      // Capture only the fee from the hold and release the rest; trips without a hold are charged the old way.
+      const r = (await captureCancellationFee(ctx, id, feeCents, feeKind)) ?? await chargeRiderForDriver(ctx, t0.rider_id, t0.driver_id, feeCents, `${feeKind}:${id}`, `${t0.ref}-cancel`, feeKind, t0.platform_fee_bps);
       fee = { cents: feeCents, kind: feeKind, status: r.status };
     } catch (e) {
       fee = { cents: feeCents, kind: feeKind, status: 'failed' };
@@ -423,6 +469,7 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
     }
     await ctx.db.query('UPDATE trips SET cancel_fee_cents = $2 WHERE id = $1', [id, fee.status === 'succeeded' ? feeCents : 0]);
   }
+  if (!fee || fee.status !== 'succeeded') await releaseTrip(ctx, id, fee ? 'fee_not_collected' : 'cancelled_no_fee');
   if (actor === 'rider' && t0.driver_id && (reasonCode === 'driver_asked' || reasonCode === 'safety')) {
     const label = CANCEL_LABEL[reasonCode];
     await createTicket(ctx, user, { asRole: 'rider', category: reasonCode === 'safety' ? 'safety' : 'driver', tripId: id,

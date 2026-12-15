@@ -6,6 +6,7 @@
  * Opened from Home ("Let's go", the mic) or from Special services (?service=exec etc.), which shows only that service.
  * Quick options in step 1 and 2: Plan my trips, Courier my package, Trip for someone.
  */
+import { HoldNote } from '../payments';
 import { PromoField } from '../promo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View, Pressable, Text, useWindowDimensions } from 'react-native';
@@ -501,11 +502,13 @@ export default function Book() {
               <View style={{ backgroundColor: c.pan2, borderRadius: radius.md, borderLeftWidth: 3, borderLeftColor: c.sos, padding: 10, gap: 6 }}>
                 <T v="sm" color={c.ink}>{bookErr.msg}</T>
                 {bookErr.code === 'no_payment_method' ? <Chip label="Add a card" onPress={() => router.push('/account')} /> : null}
+                {bookErr.code === 'payment_not_authorised' ? <Chip label="Choose another card" onPress={() => router.push('/account')} /> : null}
                 {bookErr.code === 'verify_first' ? <Chip label="Verify my ID" onPress={() => router.push('/verify')} /> : null}
                 {bookErr.code === 'unpaid_trip' && bookErr.tripId ? <Chip label="Pay that trip" onPress={() => router.push(`/trip/${bookErr.tripId}`)} /> : null}
               </View>
             ) : null}
             <PayLine pm={pm} />
+            {!orgId && sel !== 'escort' ? <HoldNote notice={chosen.holdNotice} /> : null}
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}

@@ -1,4 +1,5 @@
 import { requireUpload } from '../uploads/service.js';
+import { driverEarnings } from '../payments/earnings.js';
 import { riderNeedsView } from '../trips/access.js';
 import { photoFor } from '../vehiclelib/service.js';
 import type { Ctx, AuthUser } from '../../context.js';
@@ -111,7 +112,7 @@ export async function earnings(ctx: Ctx, user: AuthUser) {
   const today = await one(ctx.db, `SELECT count(*)::int AS trips, coalesce(sum(fare_cents),0)::bigint AS fares, coalesce(sum(waiting_fee_cents + tip_cents),0)::bigint AS extras
     FROM trips WHERE driver_id = $1 AND status = 'completed' AND completed_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Johannesburg') AT TIME ZONE 'Africa/Johannesburg'`, [user.id]);
   const payouts = await many(ctx.db, 'SELECT id, amount_cents, status, created_at, paid_at FROM payouts WHERE driver_id = $1 ORDER BY created_at DESC LIMIT 10', [user.id]);
-  return { owedCents: await owed(ctx.db, `driver_payable:${user.id}`), today, payouts };
+  return { owedCents: await owed(ctx.db, `driver_payable:${user.id}`), today, ...(await driverEarnings(ctx, user)), recentPayouts: payouts };
 }
 
 export async function currentOffer(ctx: Ctx, user: AuthUser) {

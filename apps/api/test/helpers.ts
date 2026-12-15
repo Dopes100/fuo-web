@@ -49,8 +49,8 @@ export async function setup() {
   };
   const app = await buildApp(ctx);
 
-  async function call(method: string, url: string, token?: string | null, body?: unknown) {
-    const r = await app.inject({ method: method as any, url, headers: token ? { authorization: `Bearer ${token}` } : {}, payload: body as any });
+  async function call(method: string, url: string, token?: string | null, body?: unknown, extraHeaders: Record<string, string> = {}) {
+    const r = await app.inject({ method: method as any, url, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...extraHeaders }, payload: body as any });
     return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null };
   }
   async function otpLogin(phone: string, extra: Record<string, unknown> = {}) {
@@ -66,6 +66,14 @@ export async function setup() {
     return r.body as { accessToken: string; refreshToken: string };
   }
   const close = async () => { await app.close(); await redis.quit(); await db.end(); };
-  return { app, ctx, db, redis, clock, events, sms, push, calls, storage, call, otpLogin, staffLogin, close };
+  /** Admin step-up: ask for a code, verify it, return the header for the next sensitive call. */
+  async function stepUp(token: string, action: string) {
+    const a = await call('POST', '/v1/admin/step-up', token, { action });
+    if (a.status !== 200) throw new Error(`step-up ${a.status} ${JSON.stringify(a.body)}`);
+    const v = await call('POST', '/v1/admin/step-up/verify', token, { challengeId: a.body.challengeId, code: a.body.devCode });
+    if (v.status !== 200) throw new Error(`step-up verify ${v.status} ${JSON.stringify(v.body)}`);
+    return { 'x-fuo-step-up': v.body.stepUpToken as string };
+  }
+  return { app, ctx, db, redis, clock, events, sms, push, calls, storage, call, otpLogin, staffLogin, stepUp, close };
 }
 export type T = Awaited<ReturnType<typeof setup>>;

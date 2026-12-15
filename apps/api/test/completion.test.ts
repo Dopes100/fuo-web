@@ -192,27 +192,29 @@ describe('a split fare, chat, quick replies and a masked call on one ride', () =
     expect((await t.call('POST', `/v1/trips/${trip.id}/call`, tok.kagiso)).status).toBe(403);
   });
 
-  it('completing charges the booker only their share; the friend gets a request; the driver is credited in full', async () => {
-    const done = await startAndFinish('thabo', trip.id, pin);
-    const fare = quote.fareCents;
-    const share = (await t.db.query(`SELECT share_cents FROM fare_splits WHERE trip_id = $1 AND status = 'pending'`, [trip.id])).rows[0].share_cents;
-    expect(done.payment.status).toBe('succeeded');
-    const pi = (await t.db.query(`SELECT amount_cents FROM payment_intents WHERE trip_id = $1 AND user_id = $2`, [trip.id, ids.amahle])).rows[0];
-    expect(Number(pi.amount_cents) + Number(share)).toBe(quote.totalCents);      // two exact halves of the total
-    expect(Math.abs(Number(pi.amount_cents) - Number(share))).toBeLessThanOrEqual(1);
-    expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(Math.floor((fare * 8000 + 5000) / 10000));
-    expect(await owed(t.db, `split_receivable:${trip.id}`)).toBe(-Number(share));   // FUO is owed the friend's share
+  it('the friend accepts and authorises their share during the trip (nobody else can accept it for them)', async () => {
     const mine = await t.call('GET', '/v1/me/splits', tok.kagiso);
-    expect(Number(mine.body.requests[0].share_cents)).toBe(Number(share));
+    const id = mine.body.requests[0].id;
     expect(mine.body.requests[0].status).toBe('pending');
-    expect((await t.call('GET', '/v1/me/splits', tok.amahle)).body.sent[0]).toMatchObject({ payer_phone: '+27715550132', status: 'pending' });
+    expect((await t.call('POST', `/v1/splits/${id}/accept`, tok.amahle, {})).status).toBe(403);
+    const r = await t.call('POST', `/v1/splits/${id}/accept`, tok.kagiso, {});
+    expect(r.body.status).toBe('accepted');
+    expect(r.body.note).toContain('temporary hold');
+    expect((await t.call('POST', `/v1/splits/${id}/accept`, tok.kagiso, {})).status).toBe(409);
+    expect((await t.db.query(`SELECT status FROM payment_holds WHERE split_id = $1`, [id])).rows[0].status).toBe('authorised');
   });
 
-  it('the friend pays their share; the receivable clears and the ledger still balances', async () => {
-    const id = (await t.call('GET', '/v1/me/splits', tok.kagiso)).body.requests[0].id;
-    expect((await t.call('POST', `/v1/splits/${id}/pay`, tok.amahle)).status).toBe(403);
-    expect((await t.call('POST', `/v1/splits/${id}/pay`, tok.kagiso)).body.status).toBe('paid');
-    expect((await t.call('POST', `/v1/splits/${id}/pay`, tok.kagiso)).status).toBe(409);
+  it('completing captures each share from its own hold; the booker pays only theirs; the driver is credited in full', async () => {
+    const done = await startAndFinish('thabo', trip.id, pin);
+    const fare = quote.fareCents;
+    expect(done.payment.status).toBe('succeeded');
+    expect(done.payment.paymentStatus).toBe('payment_successful');
+    const share = (await t.db.query(`SELECT share_cents, status FROM fare_splits WHERE trip_id = $1 AND payer_phone = '+27715550132'`, [trip.id])).rows[0];
+    expect(share.status).toBe('paid');
+    const pi = (await t.db.query(`SELECT amount_cents FROM payment_intents WHERE trip_id = $1 AND user_id = $2`, [trip.id, ids.amahle])).rows[0];
+    expect(Number(pi.amount_cents) + Number(share.share_cents)).toBe(quote.totalCents);      // two exact halves of the total
+    expect(Math.abs(Number(pi.amount_cents) - Number(share.share_cents))).toBeLessThanOrEqual(1);
+    expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(Math.floor((fare * 8000 + 5000) / 10000));
     expect(await owed(t.db, `split_receivable:${trip.id}`)).toBe(0);
     expect((await t.call('GET', '/v1/admin/finance/summary', tok.admin)).body.ledgerBalanced).toBe(true);
   });
@@ -221,12 +223,15 @@ describe('a split fare, chat, quick replies and a masked call on one ride', () =
     expect((await t.call('POST', `/v1/trips/${trip.id}/call`, tok.amahle)).body.error.code).toBe('call_closed');
   });
 
-  it('declining a share charges the booker instead', async () => {
+  it('declining a share (or not answering before the trip ends) means the booker pays it; the friend is never charged', async () => {
     const b = await bookAndAccept('amahle', 'thabo', 'saver', [place('sandton'), place('melrose')], { splitWith: ['+27715550132'] });
-    await startAndFinish('thabo', b.trip.id, b.pin);
     const id = (await t.call('GET', '/v1/me/splits', tok.kagiso)).body.requests.find((r: any) => r.status === 'pending').id;
     expect((await t.call('POST', `/v1/splits/${id}/decline`, tok.kagiso)).body.status).toBe('declined');
+    const done = await startAndFinish('thabo', b.trip.id, b.pin);
+    expect(done.payment.status).toBe('succeeded');
     expect((await t.db.query('SELECT status FROM fare_splits WHERE id = $1', [id])).rows[0].status).toBe('booker_charged');
+    expect((await t.db.query(`SELECT count(*)::int AS n FROM payment_intents WHERE trip_id = $1 AND user_id = $2`, [b.trip.id, ids.kagiso])).rows[0].n).toBe(0);
+    expect((await t.call('POST', `/v1/splits/${id}/accept`, tok.kagiso, {})).status).toBe(409);
     expect(await owed(t.db, `split_receivable:${b.trip.id}`)).toBe(0);
     expect((await t.call('GET', '/v1/admin/finance/summary', tok.admin)).body.ledgerBalanced).toBe(true);
   });
@@ -423,6 +428,8 @@ describe('driver payouts', () => {
   it('a batch: drivers without bank details are told; the bank file has the full number; marking it paid clears what is owed', async () => {
     const owedThabo = await owed(t.db, `driver_payable:${ids.thabo}`);
     expect(owedThabo).toBeGreaterThan(0);
+    await t.db.query(`UPDATE platform_settings SET value = '0' WHERE key = 'earnings_clear_hours'`);
+    await t.call('POST', `/v1/admin/drivers/${ids.thabo}/bank-account/verify`, tok.admin, { verifyRef: 'AVS-OK-1' }, await t.stepUp(tok.admin, 'bank_account'));
     const run = await t.call('POST', '/v1/admin/payouts/batches', tok.admin, { minCents: 100 });
     expect(run.body.provider).toBe('manual');
     expect(run.body.batch).toMatch(/^FUO-\d{8}-[A-Z0-9]{4}$/);

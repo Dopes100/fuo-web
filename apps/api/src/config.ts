@@ -23,11 +23,25 @@ const Env = z.object({
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM: z.string().optional(),
 
-  PAYMENT_PROVIDER: z.enum(['mock', 'peach', 'paystack']).default('mock'),
+  // Card payments: a hold when the ride is requested, the final fare captured when it ends.
+  // PAYMENT_PROVIDER must support holds (pre-authorisation): mock (tests), peach or adyen. Paystack cannot hold
+  // card funds, so it is accepted only for driver payouts. PAYMENT_MODE keeps sandbox and live apart.
+  PAYMENT_PROVIDER: z.enum(['mock', 'peach', 'adyen', 'paystack']).default('mock'),
+  PAYMENT_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
+  PAYMENTS_LIVE_APPROVED: z.string().optional(),   // must be 'yes' (security, reconciliation and compliance signed off) for live
   PEACH_ENTITY_ID: z.string().optional(),
   PEACH_ACCESS_TOKEN: z.string().optional(),
   PEACH_BASE_URL: z.string().default('https://eu-test.oppwa.com'),
+  PEACH_WEBHOOK_KEY: z.string().optional(),        // hex key Peach uses to encrypt webhooks
+  ADYEN_API_KEY: z.string().optional(),
+  ADYEN_MERCHANT_ACCOUNT: z.string().optional(),
+  ADYEN_BASE_URL: z.string().default('https://checkout-test.adyen.com'),
+  ADYEN_HMAC_KEY: z.string().optional(),           // hex key for webhook signatures
   PAYSTACK_SECRET_KEY: z.string().optional(),
+  MOCK_WEBHOOK_SECRET: z.string().default('dev-only-mock-webhook-secret'),
+  EMAIL_PROVIDER: z.enum(['outbox', 'postmark']).default('outbox'),
+  POSTMARK_TOKEN: z.string().optional(),
+  EMAIL_FROM: z.string().default('FUO Receipts <receipts@fuo.co.za>'),
 
   ROUTING_PROVIDER: z.enum(['straight', 'osrm', 'google']).default('straight'),
   OSRM_URL: z.string().default('https://router.project-osrm.org'),
@@ -95,7 +109,7 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
     if (cfg.JWT_SECRET.startsWith('dev-only') || cfg.OTP_PEPPER.startsWith('dev-only'))
       throw new Error('Set JWT_SECRET and OTP_PEPPER to strong random values in production');
     if (cfg.OTP_DEV_ECHO) throw new Error('OTP_DEV_ECHO must be off in production');
-    if (cfg.PAYMENT_PROVIDER === 'mock') throw new Error('PAYMENT_PROVIDER=mock is not allowed in production (rides would be free). Use peach or paystack.');
+    if (cfg.PAYMENT_PROVIDER === 'mock') throw new Error('PAYMENT_PROVIDER=mock is not allowed in production (rides would be free). Use peach or adyen.');
     if (cfg.SMS_PROVIDER === 'console') throw new Error('SMS_PROVIDER=console is not allowed in production (codes would be written to logs). Use clickatell or twilio.');
     if (cfg.DATA_ENCRYPTION_KEY.startsWith('ZGV2LW9ubHkt')) throw new Error('Set DATA_ENCRYPTION_KEY to a new random 32-byte key in production');
     if (cfg.KYC_PROVIDER === 'mock') throw new Error('KYC_PROVIDER=mock is not allowed in production (identities would not be checked). Use smileid.');
@@ -104,5 +118,19 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
       if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
     if (cfg.ROUTING_PROVIDER === 'straight') console.warn('WARNING: ROUTING_PROVIDER=straight estimates distance; use osrm or google before charging real riders.');
   }
+  checkPaymentMode(cfg);
   return cfg;
+}
+
+/** Sandbox and live never mix: live needs sign-off and live endpoints; sandbox refuses live endpoints and keys. */
+export function checkPaymentMode(cfg: Config) {
+  if (cfg.PAYMENT_PROVIDER === 'paystack') throw new Error('PAYMENT_PROVIDER=paystack cannot place card holds (pre-authorisation). Use peach or adyen for rides; Paystack can still be PAYOUT_PROVIDER.');
+  const liveUrl = (cfg.PAYMENT_PROVIDER === 'peach' && !/test/.test(cfg.PEACH_BASE_URL)) || (cfg.PAYMENT_PROVIDER === 'adyen' && !/-test\./.test(cfg.ADYEN_BASE_URL));
+  const liveKey = !!cfg.PAYSTACK_SECRET_KEY?.startsWith('sk_live_');
+  if (cfg.PAYMENT_MODE === 'sandbox' && (liveUrl || liveKey)) throw new Error('PAYMENT_MODE=sandbox but a live payment endpoint or key is configured. Keep sandbox and live separate.');
+  if (cfg.PAYMENT_MODE === 'live') {
+    if (cfg.PAYMENT_PROVIDER === 'mock') throw new Error('PAYMENT_MODE=live cannot use the mock gateway');
+    if (cfg.PAYMENTS_LIVE_APPROVED !== 'yes') throw new Error('Live payments are off until the provider integration, security testing, reconciliation and regulatory review are approved (set PAYMENTS_LIVE_APPROVED=yes only then).');
+    if (!liveUrl) throw new Error('PAYMENT_MODE=live but the payment endpoint is a test endpoint');
+  }
 }

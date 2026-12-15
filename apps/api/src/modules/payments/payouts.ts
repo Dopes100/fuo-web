@@ -14,6 +14,7 @@ import { audit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
 import { rands } from '../../lib/money.js';
 import { createPayouts as createPayoutRows, markPayoutPaid } from './service.js';
+import { payoutBlock } from './earnings.js';
 
 export interface BankDetails { accountHolder: string; bankName: string; branchCode: string; accountType: 'cheque' | 'savings' | 'transmission'; accountNumber: string }
 
@@ -37,18 +38,21 @@ export const myBank = (ctx: Ctx, user: AuthUser) =>
   one(ctx.db, `SELECT account_holder, bank_name, branch_code, account_type, '••••' || account_last4 AS account, verified, updated_at FROM driver_bank_accounts WHERE driver_id = $1`, [user.id]);
 
 /** Create the payout rows, then send them with the payout provider. */
-export async function runPayouts(ctx: Ctx, admin: AuthUser, minCents = 10000) {
-  const created = await createPayoutRows(ctx, admin, minCents);
+export async function runPayouts(ctx: Ctx, admin: AuthUser, minCents = 10000, stepUpToken?: string | string[]) {
+  const created = await createPayoutRows(ctx, admin, minCents, stepUpToken);
   const batch = `FUO-${ctx.now().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const out = [];
   for (const p of created) {
-    const bank = await one(ctx.db, 'SELECT * FROM driver_bank_accounts WHERE driver_id = $1', [p.driver_id]);
-    if (!bank) {
-      await ctx.db.query(`UPDATE payouts SET status = 'failed', failure_reason = 'no_bank_details', batch_ref = $2 WHERE id = $1`, [p.id, batch]);
-      await notify(ctx.db, p.driver_id, { template: 'payout_no_bank', title: 'Add your bank details', body: `FUO owes you ${rands(Number(p.amount_cents))}. Add your bank details in the app to get paid.` });
-      out.push({ id: p.id, status: 'failed', reason: 'no_bank_details' });
+    const block = await payoutBlock(ctx.db, p.driver_id);
+    if (block) {
+      await ctx.db.query(`UPDATE payouts SET status = 'failed', failure_reason = $3, batch_ref = $2 WHERE id = $1`, [p.id, batch, block]);
+      await notify(ctx.db, p.driver_id, block === 'no_bank_details'
+        ? { template: 'payout_no_bank', title: 'Add your bank details', body: `FUO owes you ${rands(Number(p.amount_cents))}. Add your bank details in the app to get paid.` }
+        : { template: 'payout_held', title: 'Payout on hold', body: block === 'bank_not_verified' ? `FUO owes you ${rands(Number(p.amount_cents))}. We are verifying your bank account; you will be paid once it is confirmed.` : 'Your payout is on hold until your driver account is approved.' });
+      out.push({ id: p.id, status: 'failed', reason: block });
       continue;
     }
+    const bank = await one(ctx.db, 'SELECT * FROM driver_bank_accounts WHERE driver_id = $1', [p.driver_id]);
     const r = await ctx.payouts.pay({ holder: bank.account_holder, bankName: bank.bank_name, branchCode: bank.branch_code,
       accountNumber: decrypt(ctx.cfg.DATA_ENCRYPTION_KEY, bank.account_enc), accountType: bank.account_type, recipientRef: bank.provider_recipient_ref },
       Number(p.amount_cents), `payout-${p.id}`);

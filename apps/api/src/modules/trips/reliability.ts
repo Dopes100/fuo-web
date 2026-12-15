@@ -10,6 +10,8 @@
  * (Driver cancels -> trips/service.ts cancel(); GPS errors -> location/service.ts ingest();
  *  route deviation -> routelock.ts; SOS -> safety/service.ts.)
  */
+import { payBalance, tripPayment } from '../payments/holds.js';
+import { rands } from '../../lib/money.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { ch } from '../../context.js';
 import { one, tx } from '../../db/pool.js';
@@ -82,17 +84,26 @@ export async function paymentView(ctx: Ctx, tripId: string) {
   const p = await one(ctx.db, `SELECT status, failure_reason FROM payment_intents WHERE trip_id = $1 AND purpose = 'trip'
     ORDER BY (status = 'succeeded') DESC, created_at DESC LIMIT 1`, [tripId]);
   if (!p) return null;
+  const pay = await tripPayment(ctx.db, tripId);
+  if (pay.owedCents > 0) {
+    const card = await one(ctx.db, `SELECT pm.id FROM trips t JOIN payment_methods pm ON pm.id = t.payment_method_id WHERE t.id = $1`, [tripId]);
+    const why = await one(ctx.db, `SELECT failure_reason FROM payment_intents WHERE trip_id = $1 AND status = 'failed' ORDER BY created_at DESC LIMIT 1`, [tripId]);
+    return { status: 'failed', reason: why ? reasonText(why.failure_reason) : 'The payment did not go through', owedText: `${rands(pay.owedCents)} of this trip is still owed`, failedMethodId: card?.id ?? null, paymentStatus: pay.status, owedCents: pay.owedCents, finalCents: pay.finalCents };
+  }
   // The card that was declined, so the app can mark it and suggest another one.
   const card = p.status === 'failed' ? await one(ctx.db, `SELECT pm.id, pm.last4 FROM trips t JOIN payment_methods pm ON pm.id = t.payment_method_id WHERE t.id = $1`, [tripId]) : null;
-  return { status: p.status as string, reason: p.status === 'failed' ? reasonText(p.failure_reason) : null, failedMethodId: card?.id ?? null };
+  return { status: p.status as string, reason: p.status === 'failed' ? reasonText(p.failure_reason) : null, failedMethodId: card?.id ?? null, paymentStatus: pay.status, owedCents: 0, finalCents: pay.finalCents };
 }
 const reasonText = (r: string | null) => r === 'insufficient_wallet_balance' ? 'Not enough in your FUO Wallet' : r === 'card_declined' || r === 'declined' ? 'Your card was declined' : 'The payment did not go through';
 
 /** A completed trip of this rider that is still not paid, if any. */
 export async function unpaidTrip(q: any, riderId: string) {
-  return one(q, `SELECT t.id, t.ref FROM trips t WHERE t.rider_id = $1 AND t.status = 'completed'
-    AND EXISTS (SELECT 1 FROM payment_intents p WHERE p.trip_id = t.id AND p.purpose = 'trip' AND p.status = 'failed')
-    AND NOT EXISTS (SELECT 1 FROM payment_intents p WHERE p.trip_id = t.id AND p.purpose = 'trip' AND p.status = 'succeeded')
+  // Either the old charge failed outright, or part of the final fare is still owed (payment_balances).
+  return one(q, `SELECT t.id, t.ref FROM trips t WHERE t.rider_id = $1 AND t.status = 'completed' AND (
+      (EXISTS (SELECT 1 FROM payment_intents p WHERE p.trip_id = t.id AND p.purpose = 'trip' AND p.status = 'failed')
+       AND NOT EXISTS (SELECT 1 FROM payment_intents p WHERE p.trip_id = t.id AND p.purpose = 'trip' AND p.status = 'succeeded')
+       AND coalesce(t.payment_status, '') NOT IN ('payment_successful','partially_refunded','fully_refunded','refund_pending'))
+      OR EXISTS (SELECT 1 FROM payment_balances b WHERE b.trip_id = t.id AND b.status = 'open'))
     ORDER BY t.completed_at DESC LIMIT 1`, [riderId]);
 }
 
@@ -102,7 +113,14 @@ export async function payAgain(ctx: Ctx, user: AuthUser, id: string, b: { paymen
   if (!t) throw notFound('Trip');
   if (t.rider_id !== user.id) throw forbidden();
   if (t.status !== 'completed') throw badRequest('not_completed', 'Only a finished trip can be paid');
-  if (await one(ctx.db, `SELECT 1 FROM payment_intents WHERE trip_id = $1 AND purpose = 'trip' AND status = 'succeeded'`, [id])) return { status: 'succeeded', alreadyPaid: true };
+  // Hold-based trips: part of the final fare is owed -> settle that balance.
+  if (await one(ctx.db, `SELECT 1 FROM payment_balances WHERE trip_id = $1 AND status = 'open'`, [id])) {
+    const r = await payBalance(ctx, user, id, b);
+    await ctx.publish(ch.user(user.id), { type: 'payment', tripId: id, status: 'succeeded' });
+    return { ...r, paymentStatus: r.status, status: 'succeeded', reason: null };
+  }
+  if (await one(ctx.db, `SELECT 1 FROM payment_intents WHERE trip_id = $1 AND purpose = 'trip' AND status = 'succeeded'`, [id])
+    || await one(ctx.db, `SELECT 1 FROM trips WHERE id = $1 AND payment_status IN ('payment_successful','partially_refunded','fully_refunded','refund_pending')`, [id])) return { status: 'succeeded', alreadyPaid: true };
   if (!b.useWallet && !b.paymentMethodId) throw badRequest('choose_method', 'Choose a card or your FUO Wallet');
   if (b.paymentMethodId) {
     const pm = await one(ctx.db, 'SELECT id FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [b.paymentMethodId, user.id]);

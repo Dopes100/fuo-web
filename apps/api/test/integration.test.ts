@@ -199,12 +199,32 @@ describe('a full ride: quote → dispatch → PIN → GPS → complete → 20% /
     expect((await t.call('POST', `/v1/admin/payments/${pi}/refund`, tok.amahle, { cents: 1, reason: 'abc' })).status).toBe(403);
   });
 
-  it('weekly payout pays out what the driver is owed', async () => {
+  it('payouts wait for the clearing period and a verified bank account; then they pay out what the driver is owed', async () => {
+    const owedNow = await owed(t.db, `driver_payable:${ids.thabo}`);
+    let e = (await t.call('GET', '/v1/driver/earnings', tok.thabo)).body;
+    expect(e.stages.confirmedCents).toBe(owedNow);           // still clearing (48 hours by default)
+    expect(e.stages.availableCents).toBe(0);
+    expect((await t.call('POST', '/v1/admin/payouts/run', tok.admin, { minCents: 100 })).body.find((p: any) => p.driver_id === ids.thabo)).toBeUndefined();
+    await t.db.query(`UPDATE platform_settings SET value = '0' WHERE key = 'earnings_clear_hours'`);
+    e = (await t.call('GET', '/v1/driver/earnings', tok.thabo)).body;
+    expect(e.stages.availableCents).toBe(owedNow);
+    expect(e.payoutReady).toMatchObject({ bankOnFile: false, bankVerified: false });
+    await t.call('PUT', '/v1/driver/bank-account', tok.thabo, { accountHolder: 'T Mokoena', bankName: 'Capitec', branchCode: '470010', accountType: 'savings', accountNumber: '1234567890' });
+    expect((await t.call('POST', `/v1/admin/drivers/${ids.thabo}/bank-account/verify`, tok.admin, { verifyRef: 'AVS-OK-1' })).body.error.code).toBe('step_up_required');
+    expect((await t.call('POST', `/v1/admin/drivers/${ids.thabo}/bank-account/verify`, tok.admin, { verifyRef: 'AVS-OK-1' }, await t.stepUp(tok.admin, 'bank_account'))).body.verified).toBe(true);
     const run = await t.call('POST', '/v1/admin/payouts/run', tok.admin, { minCents: 100 });
     const mine = run.body.find((p: any) => p.driver_id === ids.thabo);
     expect(mine.amount_cents).toBe(await owed(t.db, `driver_payable:${ids.thabo}`));
+    expect((await t.call('GET', '/v1/driver/earnings', tok.thabo)).body.stages).toMatchObject({ availableCents: 0, processingCents: owedNow });
     await t.call('POST', `/v1/admin/payouts/${mine.id}/paid`, tok.admin, { providerRef: 'EFT-0001' });
     expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(0);
+    expect((await t.call('GET', '/v1/driver/earnings', tok.thabo)).body.stages).toMatchObject({ processingCents: 0, completedCents: owedNow });
+    const adj = await t.call('POST', `/v1/admin/drivers/${ids.thabo}/adjustments`, tok.admin, { cents: 2500, reason: 'Airport queue bonus' });
+    expect(adj.body.cents).toBe(2500);
+    const e2 = (await t.call('GET', '/v1/driver/earnings', tok.thabo)).body;
+    expect(e2.adjustments[0]).toMatchObject({ kind: 'driver_adjustment', memo: 'Airport queue bonus', cents: 2500 });
+    expect((await t.call('GET', '/v1/admin/finance/summary', tok.admin)).body.ledgerBalanced).toBe(true);
+    await t.call('POST', `/v1/admin/drivers/${ids.thabo}/adjustments`, tok.admin, { cents: -2500, reason: 'Reverse test bonus' });
   });
 });
 
@@ -292,7 +312,7 @@ describe('safety', () => {
     expect(n).toHaveLength(1);
     expect(n[0]).toMatchObject({ recipient: '+27835550312', priority: 1, status: 'queued' });
     await deliverQueued(t.ctx);
-    expect(t.sms.sent.at(-1)!.body).toContain('FUO SAFETY: Amahle Zulu triggered an emergency alert');
+    expect(t.sms.sent.find((m: any) => m.body.includes('FUO SAFETY: Amahle Zulu triggered an emergency alert'))?.to).toBe('+27835550312');
     expect((await t.call('POST', `/v1/control/incidents/${r.body.incidentId}/resolve`, tok.control, {})).body.error.code).toBe('note_required');
     expect((await t.call('POST', `/v1/control/incidents/${r.body.incidentId}/resolve`, tok.control, { note: 'Patrol on scene, rider safe' })).body.status).toBe('resolved');
     expect((await t.call('GET', '/v1/control/units', tok.control)).body.find((u: any) => u.callsign === 'P-23').status).toBe('available');
@@ -331,13 +351,17 @@ describe('commission setting and wallet', () => {
   it('changing the fee is audited and affects new quotes only', async () => {
     const old = await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'economy', stops: [place('sandton'), place('melrose')] });
     expect((await t.call('PUT', '/v1/admin/settings/platform-fee', tok.amahle, { platformFeeBps: 0, reason: 'nope' })).status).toBe(403);
-    expect((await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 1500, reason: 'Launch promotion' })).status).toBe(200);
+    const noCode = await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 1500, reason: 'Launch promotion' });
+    expect([noCode.status, noCode.body.error.code]).toEqual([403, 'step_up_required']);                     // needs a fresh SMS code
+    const h = await t.stepUp(tok.admin, 'commission');
+    expect((await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 1500, reason: 'Launch promotion' }, h)).status).toBe(200);
+    expect((await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 1400, reason: 'Reuse the token' }, h)).status).toBe(403);   // one use only
     const fresh = await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'economy', stops: [place('sandton'), place('melrose')] });
     expect(fresh.body.commission.platformFeeBps).toBe(1500);
     expect((await t.db.query('SELECT platform_fee_bps FROM quotes WHERE id = $1', [old.body.quoteId])).rows[0].platform_fee_bps).toBe(2000);
     const a = (await t.call('GET', '/v1/admin/audit?entity=platform_settings', tok.admin)).body[0];
     expect(a.data).toMatchObject({ from: 2000, to: 1500, reason: 'Launch promotion' });
-    await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 2000, reason: 'Back to standard' });
+    await t.call('PUT', '/v1/admin/settings/platform-fee', tok.admin, { platformFeeBps: 2000, reason: 'Back to standard' }, await t.stepUp(tok.admin, 'commission'));
   });
 
   it('wallet top-up is idempotent and wallet trips need enough balance', async () => {

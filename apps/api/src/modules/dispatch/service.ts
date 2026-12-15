@@ -18,6 +18,7 @@ import { nearby } from '../location/service.js';
 import { zoneAt, recordDemand } from '../hotspots/service.js';
 import { randomInt } from 'node:crypto';
 import { shareTrip } from '../trips/share.js';
+import { readyForDispatch, releaseTrip } from '../payments/holds.js';
 
 // Falls back to the launch list if the setting is missing, so a missing row can never let undocumented drivers through.
 const REQUIRED_DOCS = `coalesce((SELECT value FROM platform_settings WHERE key = 'required_driver_documents'), '["licence","pdp","vehicle_registration","bank_confirmation"]'::jsonb)`;
@@ -80,6 +81,8 @@ export async function dispatchTrip(ctx: Ctx, tripId: string) {
   // Drivers this booking is offering right now. A short Redis claim lets other bookings skip a driver who is being
   // offered a trip, instead of queueing on the database's one-pending-offer rule (which still has the final say).
   const claims: string[] = [];
+  // No driver sees a card or wallet trip before its payment hold is confirmed by the gateway.
+  if (!(await readyForDispatch(ctx, tripId))) return null;
   try {
     return await offerOnce(ctx, tripId, claims);
   } finally {
@@ -156,7 +159,10 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
     await ctx.publish(ch.user(t.rider_id), { type: 'trip_status', tripId, status: 'offered' });
     return res.offer;
   }
-  if (res?.kind === 'no_driver') await ctx.publish(ch.user(res.trip.rider_id), { type: 'trip_status', tripId, status: 'no_driver' });
+  if (res?.kind === 'no_driver') {
+    await releaseTrip(ctx, tripId, 'no_driver');   // nobody could take it: the whole hold goes back
+    await ctx.publish(ch.user(res.trip.rider_id), { type: 'trip_status', tripId, status: 'no_driver' });
+  }
   return null;
 }
 

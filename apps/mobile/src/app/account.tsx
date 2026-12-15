@@ -10,6 +10,7 @@ import { useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Alert, errMsg } from '../ui';
 import { NavBar } from '../nav';
 import { R } from '../money';
+import { CardList } from '../payments';
 
 export default function Account() {
   const { c } = useTheme();
@@ -48,9 +49,10 @@ export default function Account() {
         </Card>
         <ReferralCard />
         <T v="h3">Cards</T>
-        {pay?.methods?.map((m: any) => <Card key={m.id}><Row style={{ justifyContent: 'space-between' }}><T v="h3">{`${m.brand} •••• ${m.last4}`}</T><T v="sm">{m.is_default ? 'Default' : ''}</T></Row></Card>)}
+        {pay?.methods ? <CardList methods={pay.methods} onChange={load} /> : null}
         <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />
-        <T v="xs">FUO is cashless. Card numbers are handled by the payment provider and never stored by FUO.</T>
+        <T v="xs">{pay?.cashAvailable ? 'Cash is accepted on some trips. ' : ''}Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO. When you book, a temporary hold for the estimate is placed on your card; you are charged only the final fare.</T>
+        {pay?.mode === 'sandbox' ? <T v="xs">Test mode: no real money is moved.</T> : null}
         {me?.roles.includes('driver') ? (
           <Button title={mode === 'driver' ? 'Switch to riding' : 'Switch to driving'} kind="acc" onPress={() => { const m = mode === 'driver' ? 'rider' : 'driver'; setMode(m); router.replace(m === 'driver' ? '/driver' : '/ride'); }} />
         ) : null}

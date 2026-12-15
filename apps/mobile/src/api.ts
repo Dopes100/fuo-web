@@ -87,6 +87,8 @@ export interface Quote {
   waitingFeeCents: number; fixed: boolean; lines: { code: string; label: string; cents: number }[];
   commission: { platformFeeBps: number; platformFeeCents: number; driverCents: number };
   safety: { pickupZone: 'red' | 'amber' | 'green'; pickupZoneLabel?: string; routeCrossesHotspots: string[] };
+  /** The temporary hold placed before a driver is found, and FUO's wording for it. */
+  holdCents?: number; holdNotice?: string;
 }
 export type TripStatus = 'pending_provider' | 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
 /** What the rider told FUO the driver should know (blind, guide dog, deaf), with what to do. */
@@ -102,6 +104,8 @@ export interface RouteLock {
   warning?: string;
 }
 export interface Trip {
+  /** FUO payment status (hold, capture, paid, released, refunded…) and the 3-D Secure step when the bank asks for it. */
+  paymentStatus?: string | null; holdCents?: number | null; paymentAction?: { holdId: string; url: string | null } | null;
   /** Driver lateness (rider only, while the driver is on the way). canSwap: the rider may ask for another driver. */
   late?: { dueAt: string; lateByS: number; canSwap: boolean; graceS: number; autoS: number } | null;
   /** Payment of a finished trip; status 'failed' means the rider must pay again with another card or the wallet. */

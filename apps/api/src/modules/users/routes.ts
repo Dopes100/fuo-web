@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import * as pm from '../payments/methods.js';
 import { z } from 'zod';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
@@ -102,20 +103,17 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
     async ({ user, params }) => { await ctx.db.query('DELETE FROM saved_places WHERE id = $1 AND user_id = $2', [params.id, user.id]); });
 
   const pay = ['Payments'];
-  route(app, ctx, { method: 'GET', url: '/v1/me/payment-methods', tags: pay, summary: 'My cards and wallet balance' }, async ({ user }) => ({
-    methods: await many(ctx.db, `SELECT id, kind, brand, last4, exp_month, exp_year, is_default FROM payment_methods WHERE user_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, created_at`, [user.id]),
-    walletCents: await walletBalance(ctx.db, user.id),
-  }));
+  route(app, ctx, { method: 'GET', url: '/v1/me/payment-methods', tags: pay, summary: 'My cards, wallet balance, and whether cash is offered' }, ({ user }) => pm.listMethods(ctx, user));
   route(app, ctx, { method: 'POST', url: '/v1/me/payment-methods', tags: pay,
-    summary: 'Save a card TOKEN from the gateway SDK (the app never sends card numbers to FUO)',
-    body: z.object({ token: z.string().min(4).max(200), brand: z.string().max(20), last4: z.string().regex(/^\d{4}$/), expMonth: z.number().int().min(1).max(12), expYear: z.number().int().min(2024).max(2100), makeDefault: z.boolean().default(true) }) },
-  async ({ user, body }) => {
-    if (body.makeDefault) await ctx.db.query('UPDATE payment_methods SET is_default = false WHERE user_id = $1', [user.id]);
-    return one(ctx.db, `INSERT INTO payment_methods (user_id, kind, gateway, token, brand, last4, exp_month, exp_year, is_default) VALUES ($1,'card',$2,$3,$4,$5,$6,$7,$8)
-      RETURNING id, kind, brand, last4, exp_month, exp_year, is_default`, [user.id, ctx.gateway.name, body.token, body.brand, body.last4, body.expMonth, body.expYear, body.makeDefault]);
-  });
-  route(app, ctx, { method: 'DELETE', url: '/v1/me/payment-methods/:id', tags: pay, summary: 'Remove a card', params: IdParam },
-    async ({ user, params }) => { await ctx.db.query('UPDATE payment_methods SET deleted_at = now(), is_default = false WHERE id = $1 AND user_id = $2', [params.id, user.id]); });
+    summary: 'Save a card / Apple Pay / Google Pay TOKEN from the gateway SDK (FUO never receives card numbers, CVV or PIN)',
+    body: z.object({ token: z.string().min(4).max(200), kind: z.enum(['card', 'apple_pay', 'google_pay']).default('card'), brand: z.string().max(20), last4: z.string().regex(/^\d{4}$/),
+      expMonth: z.number().int().min(1).max(12), expYear: z.number().int().min(2024).max(2100), funding: z.enum(['credit', 'debit', 'prepaid', 'unknown']).optional(), makeDefault: z.boolean().default(true) }),
+    rateLimit: { max: 10, timeWindow: '1 hour' } },
+  ({ user, body }) => pm.addMethod(ctx, user, body));
+  route(app, ctx, { method: 'POST', url: '/v1/me/payment-methods/:id/default', tags: pay, summary: 'Make this my default payment method', params: IdParam },
+    ({ user, params }) => pm.setDefault(ctx, user, params.id));
+  route(app, ctx, { method: 'DELETE', url: '/v1/me/payment-methods/:id', tags: pay, summary: 'Remove a card (not while a trip payment on it is in progress)', params: IdParam },
+    ({ user, params }) => pm.removeMethod(ctx, user, params.id));
   route(app, ctx, { method: 'POST', url: '/v1/me/wallet/top-up', tags: pay, summary: 'Top up the FUO Wallet from my card',
     body: z.object({ cents: z.number().int(), idempotencyKey: z.string().min(8).max(64) }) },
   ({ user, body }) => topUp(ctx, user, body.cents, body.idempotencyKey));

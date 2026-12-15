@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { STEP_UP_HEADER, startStepUp, finishStepUp, requireStepUp } from '../../lib/stepup.js';
 import { z } from 'zod';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng } from '../../http/route.js';
@@ -104,24 +105,30 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     async () => { const bps = await platformFeeBps(ctx.db); return { platformFeeBps: bps, platformPercent: bps / 100, driverPercent: 100 - bps / 100 }; });
   route(app, ctx, { method: 'PUT', url: '/v1/admin/settings/platform-fee', tags, roles, summary: 'Change the platform fee. Applies to NEW quotes only; audited.',
     body: z.object({ platformFeeBps: z.number().int().min(0).max(5000), reason: z.string().min(5).max(300) }) },
-  ({ user, body }) => tx(ctx.db, async (c) => {
+  async ({ user, body, req }) => { await requireStepUp(ctx, user, 'commission', req.headers[STEP_UP_HEADER]); return tx(ctx.db, async (c) => {
     const old = await platformFeeBps(c);
     await c.query(`INSERT INTO platform_settings (key, value, description, updated_by, updated_at) VALUES ('platform_fee_bps', $1, 'FUO commission in basis points', $2, now())
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`, [JSON.stringify(body.platformFeeBps), user.id]);
     await audit(c, user, 'settings.platform_fee_changed', 'platform_settings', 'platform_fee_bps', { from: old, to: body.platformFeeBps, reason: body.reason });
     return { platformFeeBps: body.platformFeeBps, previous: old };
-  }));
+  }); });
 
   // Money
   route(app, ctx, { method: 'GET', url: '/v1/admin/finance/summary', tags, roles, summary: 'Ledger totals: FUO revenue, owed to drivers, wallets; checks the ledger balances' },
     () => pay.financeSummary(ctx.db));
   route(app, ctx, { method: 'POST', url: '/v1/admin/payouts/run', tags, roles, summary: 'Create payouts for every driver owed at least R100', body: z.object({ minCents: z.number().int().min(100).default(10000) }) },
-    ({ user, body }) => pay.createPayouts(ctx, user, body.minCents));
+    ({ user, body, req }) => pay.createPayouts(ctx, user, body.minCents, req.headers[STEP_UP_HEADER]));
   route(app, ctx, { method: 'POST', url: '/v1/admin/payouts/:id/paid', tags, roles, summary: 'Mark a payout as paid after the bank transfer', params: IdParam, body: z.object({ providerRef: z.string().min(2).max(100) }) },
     ({ user, params, body }) => pay.markPayoutPaid(ctx, user, params.id, body.providerRef));
   route(app, ctx, { method: 'POST', url: '/v1/admin/payments/:id/refund', tags, roles, summary: 'Refund a trip payment (shared 20/80 between FUO and driver)', params: IdParam,
     body: z.object({ cents: z.number().int().min(1), reason: z.string().min(3).max(300) }) },
-  ({ user, params, body }) => pay.refund(ctx, user, params.id, body.cents, body.reason));
+  ({ user, params, body, req }) => pay.refund(ctx, user, params.id, body.cents, body.reason, req.headers[STEP_UP_HEADER]));
+  route(app, ctx, { method: 'POST', url: '/v1/admin/step-up', tags, roles, summary: 'Send a verification code to my phone before a sensitive action (large refund or payout, commission or payout-account change)',
+    body: z.object({ action: z.enum(['refund', 'payout', 'commission', 'bank_account', 'cash', 'dispute']) }), rateLimit: { max: 5, timeWindow: '15 minutes' } },
+  ({ user, body }) => startStepUp(ctx, user, body.action));
+  route(app, ctx, { method: 'POST', url: '/v1/admin/step-up/verify', tags, roles, summary: 'Swap the code for a one-time token (send it as the x-fuo-step-up header within 10 minutes)',
+    body: z.object({ challengeId: z.string().min(8).max(40), code: z.string().regex(/^\d{6}$/) }), rateLimit: { max: 10, timeWindow: '15 minutes' } },
+  ({ user, body }) => finishStepUp(ctx, user, body.challengeId, body.code));
 
   // Hotspots
   const zt = ['Hotspots'], zr = ['admin' as const, 'analyst' as const];
