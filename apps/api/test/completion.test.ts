@@ -61,7 +61,7 @@ async function startAndFinish(driver: string, tripId: string, pin: string) {
 beforeAll(async () => {
   t = await setup();
   for (const [k, phone] of Object.entries({ amahle: '+27825550101', kagiso: '+27715550132', priya: '+27835550177', daniel: '+27605550190',
-    thabo: '+27795550111', sipho: '+27615550133', themba: '+27735550226', andile: '+27745550227' })) {
+    thabo: '+27795550111', sipho: '+27615550133', themba: '+27735550226', andile: '+27745550227', mpho: '+27765550228' })) {
     const r = await t.otpLogin(phone);
     tok[k] = r.accessToken; ids[k] = r.user.id;
   }
@@ -367,6 +367,29 @@ describe('Drive My Car', () => {
     expect((await t.call('POST', `/v1/trips/${trip.id}/photos`, tok.themba, { stage: 'after', uploadKey: after })).status).toBe(200);
     expect((await t.call('POST', `/v1/trips/${trip.id}/complete`, tok.themba, {})).status).toBe(200);
     expect((await t.call('GET', `/v1/trips/${trip.id}`, tok.priya)).body.dmc.photos).toHaveLength(2);
+  });
+});
+
+describe('FUO VIP Escort', () => {
+  it('prices R45/km per escort vehicle, needs the escorted car, and goes to an escort driver', async () => {
+    const q1 = await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'escort', stops: [place('sandton'), place('melrose')] });
+    const q2 = await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'escort', stops: [place('sandton'), place('melrose')], options: { escortVehicles: 2 } });
+    expect(q1.status).toBe(200);
+    const km = q1.body.distanceM / 1000;
+    expect(q1.body.fareCents).toBe(Math.round(km * 4500 / 50) * 50);
+    expect(q2.body.fareCents).toBe(Math.round(km * 9000 / 50) * 50);
+    expect(q2.body.lines[0].code).toBe('escort');
+    expect((await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'escort', stops: [place('sandton'), place('melrose')], options: { escortVehicles: 4 } })).status).toBe(400);
+    expect((await t.call('POST', '/v1/trips', tok.kagiso, { quoteId: q2.body.quoteId })).body.error.code).toBe('escort_details');
+    await t.call('POST', '/v1/driver/online', tok.mpho, at('d28'));
+    const r = await t.call('POST', '/v1/trips', tok.kagiso, { quoteId: q2.body.quoteId, escort: { car: 'Mercedes-Benz S-Class', registration: 'ca 777 001' } });
+    expect(r.status).toBe(200);
+    const offers = (await t.db.query('SELECT driver_id FROM trip_offers WHERE trip_id = $1', [r.body.id])).rows.map((x) => x.driver_id);
+    expect(offers).toEqual([ids.mpho]);
+    const asRider = (await t.call('GET', `/v1/trips/${r.body.id}`, tok.kagiso)).body;
+    expect(asRider.escort).toEqual({ car: 'Mercedes-Benz S-Class', registration: 'CA 777 001', vehicles: 2 });
+    expect((await t.call('POST', `/v1/trips/${r.body.id}/cancel`, tok.kagiso, { reason: 'test' })).status).toBe(200);
+    await t.call('POST', '/v1/driver/offline', tok.mpho);
   });
 });
 

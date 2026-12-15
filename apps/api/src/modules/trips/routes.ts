@@ -10,6 +10,7 @@ const Stop = LatLng.extend({ address: z.string().trim().min(1).max(200) });
 const Options = z.object({
   childSeats: z.number().int().min(0).max(3).optional(), pet: z.boolean().optional(), wheelchair: z.boolean().optional(), assist: z.boolean().optional(),
   womenOnly: z.boolean().optional(), waitUntilInside: z.boolean().optional(), recordAudio: z.boolean().optional(),
+  escortVehicles: z.number().int().min(1).max(3).optional(),
 }).default({});
 const Hire = z.object({ days: z.number().int().min(1).max(30), hoursPerDay: z.number().int().min(1).max(14), overnight: z.boolean().default(false) });
 
@@ -43,6 +44,7 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       splitWith: z.array(Phone).max(4).optional(),
       dmc: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15), gearbox: z.enum(['automatic', 'manual']), why: z.enum(['Tired', 'Had a drink', 'Not well', 'Just relax']).optional() }).nullish(),
       flight: z.object({ number: z.string().trim().min(3).max(8), date: z.string().date() }).nullish(),
+      escort: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15) }).nullish(),
     }) },
   ({ user, body }) => trips.requestTrip(ctx, user, body));
   route(app, ctx, { method: 'GET', url: '/v1/trips', tags, summary: 'My trips (rider or driver)' }, ({ user }) => trips.myTrips(ctx, user));

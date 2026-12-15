@@ -405,6 +405,19 @@
    "example": "Your car"
   },
   {
+   "key": "escort",
+   "name": "FUO VIP Escort",
+   "group": "ride",
+   "seats": 4,
+   "bags": 3,
+   "maxKg": null,
+   "baseCents": 0,
+   "perKmCents": 4500,
+   "description": "Escort vehicle follows your car · R45/km each",
+   "sort": 9,
+   "example": "Mercedes-Benz V-Class"
+  },
+  {
    "key": "parcel",
    "name": "FUO Parcel",
    "group": "delivery",
@@ -414,7 +427,7 @@
    "baseCents": 1500,
    "perKmCents": 700,
    "description": "Small parcels & documents",
-   "sort": 9,
+   "sort": 10,
    "example": "Toyota Starlet"
   },
   {
@@ -427,7 +440,7 @@
    "baseCents": 1000,
    "perKmCents": 500,
    "description": "Fast & affordable deliveries",
-   "sort": 10,
+   "sort": 11,
    "example": "Honda Ace 125"
   },
   {
@@ -440,7 +453,7 @@
    "baseCents": 4000,
    "perKmCents": 1600,
    "description": "Bigger items & bulky goods",
-   "sort": 11,
+   "sort": 12,
    "example": "Toyota Hilux"
   },
   {
@@ -453,7 +466,7 @@
    "baseCents": 5000,
    "perKmCents": 2000,
    "description": "Large parcels & business deliveries",
-   "sort": 12,
+   "sort": 13,
    "example": "Ford Transit Custom"
   }
  ],
@@ -1216,6 +1229,52 @@
    "support": null,
    "lat": -26.08695,
    "lng": 28.080098
+  },
+  {
+   "key": "d28",
+   "name": "Mpho Radebe",
+   "phone": "+27765550228",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.95,
+   "rideClass": "escort",
+   "vehicle": "Mercedes-Benz V-Class",
+   "colour": "Black",
+   "plate": "VP 28 ES GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "lat": -26.1089,
+   "lng": 28.0598
+  },
+  {
+   "key": "d29",
+   "name": "Sello Mokoena",
+   "phone": "+27795550229",
+   "gender": "male",
+   "status": "active",
+   "rating": 4.92,
+   "rideClass": "escort",
+   "vehicle": "Toyota Fortuner",
+   "colour": "Black",
+   "plate": "VP 29 ES GP",
+   "seats": 4,
+   "online": true,
+   "dashcam": true,
+   "docs": {
+    "licence": "ok",
+    "pdp": "ok",
+    "vehicle": "ok",
+    "bank": "ok"
+   },
+   "lat": -26.1162,
+   "lng": 28.0571
   }
  ],
  "responseUnits": [

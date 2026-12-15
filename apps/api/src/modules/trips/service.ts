@@ -8,7 +8,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pointWkt, LatLng } from '../../lib/geo.js';
 import { allocate } from '../../lib/money.js';
 import { platformFeeBps, priceRules } from '../../lib/settings.js';
-import { quote as priceQuote, clampPax, HireRequest, TripOptions } from '../pricing/rules.js';
+import { quote as priceQuote, clampPax, clampEscortVehicles, HireRequest, TripOptions } from '../pricing/rules.js';
 import { assertTransition, checkPin, TripStatus, Actor } from './stateMachine.js';
 import { routeRisk, recordDemand, zoneAt } from '../hotspots/service.js';
 import { dispatchTrip } from '../dispatch/service.js';
@@ -62,6 +62,8 @@ export interface TripRequest {
   scheduledFor?: string | null; orgId?: string | null; costCentreId?: string | null; splitWith?: string[];
   /** Drive My Car: the client's own car. Required for class 'dmc'. */
   dmc?: { car: string; registration: string; gearbox: 'automatic' | 'manual'; why?: string } | null;
+  /** FUO VIP Escort: the client's own car that the escort vehicle(s) follow. Required for class 'escort'. */
+  escort?: { car: string; registration: string } | null;
   /** Airport pickups: we track the flight and move the pickup time if it is late. */
   flight?: { number: string; date: string } | null;
 }
@@ -80,6 +82,9 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     if (q.options.womenOnly && !u.gender_verified) throw badRequest('verify_first', 'Verify your ID and selfie once to book women-only rides');
     if (q.ride_class === 'dmc' && !r.dmc) throw badRequest('dmc_details', 'Tell us the make, registration and gearbox of your car');
     if (r.dmc && q.ride_class !== 'dmc') throw badRequest('dmc_details', 'Car details are only for Drive My Car');
+    if (q.ride_class === 'escort' && !r.escort) throw badRequest('escort_details', 'Tell us the make and registration of the car we are escorting');
+    if (r.escort && q.ride_class !== 'escort') throw badRequest('escort_details', 'Escorted car details are only for FUO VIP Escort');
+    const escort = r.escort ? { car: r.escort.car, registration: r.escort.registration.toUpperCase(), vehicles: clampEscortVehicles(q.options?.escortVehicles) } : null;
     if (r.splitWith?.length && r.orgId) throw badRequest('split_company', 'Company trips cannot be split');
     const b = q.breakdown;
     let pmId: string | null = null;
@@ -105,11 +110,11 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     const scheduled = r.scheduledFor ? new Date(r.scheduledFor) : flightPickup && flightPickup.getTime() > ctx.now().getTime() + 15 * 60000 ? flightPickup : q.hire ? new Date(Math.ceil((ctx.now().getTime() + 30 * 60000) / 300000) * 300000) : null;
     if (scheduled && scheduled.getTime() < ctx.now().getTime() + 15 * 60000) throw badRequest('too_soon', 'Scheduled rides must be at least 15 minutes away');
     const t = await one(c, `INSERT INTO trips (rider_id, booked_for, quote_id, ride_class, pax, options, status, pickup, pickup_address, dropoff, dropoff_address,
-        distance_m, fare_cents, waiting_fee_cents, platform_fee_bps, payment_method_id, org_id, cost_centre_id, scheduled_for, dmc, flight)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::geography,$9,$10::geography,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
+        distance_m, fare_cents, waiting_fee_cents, platform_fee_bps, payment_method_id, org_id, cost_centre_id, scheduled_for, dmc, flight, escort)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::geography,$9,$10::geography,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING *`,
       [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, scheduled ? 'scheduled' : 'requested',
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
-       pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight]);
+       pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort]);
     for (const [i, s] of stops.entries()) await c.query('INSERT INTO trip_stops (trip_id, seq, location, address) VALUES ($1,$2,$3::geography,$4)', [t.id, i, pointWkt(s), s.address]);
     if (r.splitWith?.length) {
       // Estimated shares; the exact shares are worked out from the final amount when the trip is charged.
@@ -166,6 +171,7 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     distanceM: t.distance_m, fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, tipCents: t.tip_cents, platformFeeBps: t.platform_fee_bps,
     scheduledFor: t.scheduled_for,
     flight: t.flight,
+    escort: t.escort ?? null,
     // Drive My Car: who drives your car, and the partner who follows in the support car.
     dmc: t.dmc ? { ...t.dmc, supportPartner: t.support_partner ?? null,
       photos: await many(ctx.db, 'SELECT stage, upload_key, created_at FROM trip_photos WHERE trip_id = $1 ORDER BY created_at', [id]) } : null,

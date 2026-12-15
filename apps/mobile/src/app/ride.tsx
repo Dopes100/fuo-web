@@ -67,6 +67,7 @@ export default function Ride() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [flight, setFlight] = useState('');
   const [dmc, setDmc] = useState({ car: '', registration: '', gearbox: 'automatic' as 'automatic' | 'manual' });
+  const [escort, setEscort] = useState({ car: '', registration: '', vehicles: 1 });   // FUO VIP Escort: R45/km per escort vehicle
   const [q, setQ] = useState('');
   const nearRef = useRef<{ lat: number; lng: number } | null>(null);   // search results nearest to this point first
   const [results, setResults] = useState<Found[]>([]);
@@ -135,8 +136,8 @@ export default function Ride() {
   useEffect(() => {
     if (!pickup || !dest) { setQuotes([]); return; }
     setErr('');
-    api<Quote[]>('POST', '/v1/quotes/all', { stops: [pickup, ...stops, dest], options: opt }).then(setQuotes).catch((e) => setErr(errMsg(e)));
-  }, [pickup, dest, stops, opt]);
+    api<Quote[]>('POST', '/v1/quotes/all', { stops: [pickup, ...stops, dest], options: { ...opt, escortVehicles: escort.vehicles } }).then(setQuotes).catch((e) => setErr(errMsg(e)));
+  }, [pickup, dest, stops, opt, escort.vehicles]);
 
   // Keep the whole route in view above the sheet. The rider can still pan and pinch freely afterwards.
   const sheetShown = { peek: 190, half: Math.round(mapH * 0.52), full: mapH - 48 }[snap];
@@ -206,6 +207,7 @@ export default function Ride() {
       const t = await api('POST', '/v1/trips', {
         quoteId: chosen.quoteId, scheduledFor, bookedFor: forWho?.name && forWho.phone ? forWho : null, orgId,
         splitWith: split?.filter((x) => x.replace(/\D/g, '').length >= 9), dmc: sel === 'dmc' ? dmc : null,
+        escort: sel === 'escort' ? { car: escort.car, registration: escort.registration } : null,
         flight: atAirport && fl ? { number: fl, date: new Date().toISOString().slice(0, 10) } : null,
       });
       router.push(`/trip/${t.id}`);
@@ -300,7 +302,7 @@ export default function Ride() {
           snap={snap} onSnap={setSnap} peek={190}
           footer={!editing && !picking && dest && chosen ? (
             <Button title={`${when ? 'Schedule' : 'Choose'} ${chosen.name}`} right={R(chosen.totalCents)} onPress={book} busy={busy}
-              disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
+              disabled={(sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)) || (sel === 'escort' && (escort.car.length < 2 || escort.registration.length < 4))} />
           ) : null}
           map={
             <MapView ref={map} style={{ flex: 1 }} showsUserLocation={gps === 'ok'} zoomEnabled scrollEnabled rotateEnabled={false} pitchEnabled={false}
@@ -399,6 +401,15 @@ export default function Ride() {
                       <Input placeholder="Make and model" value={dmc.car} onChangeText={(x) => setDmc({ ...dmc, car: x })} />
                       <Input placeholder="Registration" autoCapitalize="characters" value={dmc.registration} onChangeText={(x) => setDmc({ ...dmc, registration: x })} />
                       <Row><Chip label="Automatic" on={dmc.gearbox === 'automatic'} onPress={() => setDmc({ ...dmc, gearbox: 'automatic' })} /><Chip label="Manual" on={dmc.gearbox === 'manual'} onPress={() => setDmc({ ...dmc, gearbox: 'manual' })} /></Row>
+                    </Card>
+                  ) : null}
+                  {sel === 'escort' ? (
+                    <Card>
+                      <T v="h3">FUO VIP Escort</T>
+                      <T v="xs">You travel in your own car. A FUO escort vehicle follows close behind, from pickup to your door. R45/km for each escort vehicle.</T>
+                      <Row>{[1, 2, 3].map((n) => <Chip key={n} label={`${n} escort${n > 1 ? 's' : ''}`} on={escort.vehicles === n} onPress={() => setEscort({ ...escort, vehicles: n })} />)}</Row>
+                      <Input placeholder="Car we are escorting (make and model)" value={escort.car} onChangeText={(x) => setEscort({ ...escort, car: x })} />
+                      <Input placeholder="Registration" autoCapitalize="characters" value={escort.registration} onChangeText={(x) => setEscort({ ...escort, registration: x })} />
                     </Card>
                   ) : null}
                   {chosen ? <T v="xs">{`Price is locked for 10 minutes. FUO keeps ${chosen.commission.platformFeeBps / 100}% of the fare; your driver gets ${R(chosen.commission.driverCents)}.`}</T> : null}

@@ -14,6 +14,7 @@ const C = (k: string) => classes.find((c) => c.key === k)!;
 const P_paxMul = (k: string, n: number) => (k === 'business' ? (n > 4 ? 1.25 : 1) : k === 'shuttle' ? (n <= 8 ? 0.82 : 1) : 1);
 const P_fareOf = (km: number, c: any, n: number) => Math.round((c.base + km * c.rate) * P_paxMul(c.k, n) * 2) / 2;
 const P_priceOf = (km: number, c: any, n: number, o: any, air: boolean, pass: boolean) => {
+  if (c.k === 'escort') return Math.round((c.base + km * c.rate) * Math.min(3, Math.max(1, o.esc || 1)) * 2) / 2;   // VIP Escort: flat per km × escort vehicles
   const pk = c.g.startsWith('Deliver');
   let f = P_fareOf(km, c, n) + (pk ? 0 : (o.child || 0) * 30 + (o.pet ? 25 : 0));
   if (air && !pk) f = Math.round(f / 5) * 5;
@@ -31,7 +32,8 @@ describe('pricing matches the prototype', () => {
     expect(C('saver')).toMatchObject({ base_cents: 1200, per_km_cents: 850 });
     expect(C('exec')).toMatchObject({ base_cents: 9000, per_km_cents: 2700 });
     expect(C('electric')).toMatchObject({ base_cents: 1500, per_km_cents: 1150 });
-    expect(classes).toHaveLength(12);
+    expect(C('escort')).toMatchObject({ base_cents: 0, per_km_cents: 4500, grp: 'ride' });
+    expect(classes).toHaveLength(13);
   });
 
   it('5,000 random trips: same price as the prototype to the cent (except its floating-point half-cent errors)', () => {
@@ -42,14 +44,14 @@ describe('pricing matches the prototype', () => {
       const km = Math.round(rnd() * 600) / 10; // 0-60 km, 100 m steps like the prototype grid
       const n = 1 + Math.floor(rnd() * 13);
       const pax = DEFAULT_RULES.maxPax[c.key] ? Math.min(n, DEFAULT_RULES.maxPax[c.key]) : 1;
-      const o = { childSeats: Math.floor(rnd() * 3), pet: rnd() < 0.3 };
+      const o = { childSeats: Math.floor(rnd() * 3), pet: rnd() < 0.3, escortVehicles: 1 + Math.floor(rnd() * 3) };
       const air = rnd() < 0.3, pass = rnd() < 0.3;
       const ours = quote({ cls: c, distanceM: km * 1000, pax, options: o, isAirport: air, passActive: pass, platformFeeBps: 1800 });
-      const theirs = P_priceOf(km, proto(c), pax, { child: o.childSeats, pet: o.pet }, air, pass);
+      const theirs = P_priceOf(km, proto(c), pax, { child: o.childSeats, pet: o.pet, esc: o.escortVehicles }, air, pass);
       const msg = `${c.key} ${km}km pax${pax} ${JSON.stringify(o)} air=${air} pass=${pass}`;
       // The prototype rounds in floating point: e.g. 59.3 × 24 = 1423.1999…, so an exact half (R1822.75)
       // rounds DOWN there. The new engine rounds exact halves up, as intended. Those cases differ by 50c.
-      const raw = (c.base_cents / 100 + km * (c.per_km_cents / 100)) * P_paxMul(c.key, pax) * 2;
+      const raw = (c.base_cents / 100 + km * (c.per_km_cents / 100)) * (c.key === 'escort' ? o.escortVehicles : P_paxMul(c.key, pax)) * 2;
       const exactHalf = Math.abs(raw - Math.floor(raw) - 0.5) < 1e-6;
       if (exactHalf && ours.fareCents !== Math.round(theirs * 100)) { floatEdge++; expect(Math.abs(ours.fareCents - Math.round(theirs * 100)), msg).toBeLessThanOrEqual(50); }
       else expect(ours.fareCents, msg).toBe(Math.round(theirs * 100));
@@ -65,6 +67,22 @@ describe('pricing matches the prototype', () => {
     const air = quote({ cls: C('economy'), distanceM: 17300, pax: 1, options: {}, isAirport: true, passActive: false, platformFeeBps: 1800 });
     expect(air.fareCents % 500).toBe(0);
     expect(air.fixed).toBe(true);
+  });
+
+  it('FUO VIP Escort: R45/km for each escort vehicle, nothing else added', () => {
+    const q = (km: number, n: number, extra: Partial<Parameters<typeof quote>[0]> = {}) =>
+      quote({ cls: C('escort'), distanceM: km * 1000, pax: 1, options: { escortVehicles: n }, isAirport: false, passActive: false, platformFeeBps: 1800, ...extra });
+    expect(q(10, 1).fareCents).toBe(45000);            // 10 km × R45
+    expect(q(10, 2).fareCents).toBe(90000);            // 2 escort vehicles
+    expect(q(10, 3).fareCents).toBe(135000);
+    expect(q(10, 9).fareCents).toBe(135000);           // at most 3
+    expect(q(12.3, 2).fareCents).toBe(110700);         // 12.3 × 45 × 2 = R1107, same as the prototype screen
+    expect(q(10, 1).lines).toEqual([{ code: 'escort', label: 'FUO VIP Escort · 10.0 km × R45 × 1 escort vehicle', cents: 45000 }]);
+    // No child seats, pet fee, airport rounding, Pass discount or waiting fee on escorts.
+    const x = q(7.3, 1, { options: { escortVehicles: 1, childSeats: 2, pet: true, waitUntilInside: true }, isAirport: true, passActive: true });
+    expect(x.totalCents).toBe(32850);
+    expect(x.fixed).toBe(false);
+    expect(() => q(10, 1, { hire: { days: 2, hoursPerDay: 8, overnight: false } })).toThrow();
   });
 
   it('multi-day hire matches hireQ', () => {

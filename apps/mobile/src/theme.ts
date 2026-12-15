@@ -28,6 +28,6 @@ export function useTheme() {
 export const carImages: Record<string, number> = {
   saver: require('../assets/cars/saver.webp'), economy: require('../assets/cars/economy.webp'), premium: require('../assets/cars/premium.webp'),
   business: require('../assets/cars/business.webp'), shuttle: require('../assets/cars/shuttle.webp'), exec: require('../assets/cars/exec.webp'),
-  electric: require('../assets/cars/electric.webp'), dmc: require('../assets/cars/dmc.webp'), parcel: require('../assets/cars/parcel.webp'),
+  electric: require('../assets/cars/electric.webp'), dmc: require('../assets/cars/dmc.webp'), escort: require('../assets/cars/escort.webp'), parcel: require('../assets/cars/parcel.webp'),
   bike: require('../assets/cars/bike.webp'), bakkie: require('../assets/cars/bakkie.webp'), van: require('../assets/cars/van.webp'),
 };

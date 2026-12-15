@@ -8,6 +8,7 @@
  *   airport trips rounded to R5 ("Fixed")              -> rules.airportRoundCents
  *   FUO Pass x0.9                                      -> rules.passDiscountBps
  *   final round to R0.50                               -> roundTo(..., 50)
+ *   VIP Escort: km × R45 × escort vehicles (1-3)       -> escortFare(); no extras, no airport rounding, no Pass discount
  */
 import { roundTo, splitFare, bpsOf, Cents } from '../../lib/money.js';
 
@@ -71,6 +72,8 @@ export function distanceFare(c: RideClass, distanceM: number, pax: number, rules
 export interface TripOptions {
   childSeats?: number; pet?: boolean; wheelchair?: boolean; assist?: boolean;
   womenOnly?: boolean; waitUntilInside?: boolean; recordAudio?: boolean;
+  /** FUO VIP Escort only: how many escort vehicles follow the client's car (1-3). */
+  escortVehicles?: number;
 }
 export interface HireRequest { days: number; hoursPerDay: number; overnight: boolean }
 
@@ -88,6 +91,16 @@ export interface QuoteResult {
   fixed: boolean;             // airport fixed fare
   hire?: ReturnType<typeof hireQuote>;
   commission: { platformFeeBps: number; platformFeeCents: Cents; driverCents: Cents };
+}
+
+export const ESCORT_CLASS = 'escort';
+export const ESCORT_MAX_VEHICLES = 3;
+export function clampEscortVehicles(n: number | undefined): number {
+  return Math.min(ESCORT_MAX_VEHICLES, Math.max(1, Math.floor(n || 1)));
+}
+/** FUO VIP Escort (prototype priceOf for 'escort'): per_km_cents (R45) × km × escort vehicles, rounded to R0.50. */
+export function escortFare(c: RideClass, distanceM: number, vehicles: number, rules = DEFAULT_RULES): Cents {
+  return roundTo((c.base_cents + (distanceM / 1000) * c.per_km_cents) * clampEscortVehicles(vehicles), rules.roundCents);
 }
 
 /** Multi-day hire (prototype hireQ). Executive Shuttle and Shuttle only. */
@@ -119,7 +132,12 @@ export function quote(i: QuoteInput, rules = DEFAULT_RULES): QuoteResult {
   let hire: ReturnType<typeof hireQuote> | undefined;
   let fixed = false;
 
-  if (i.hire) {
+  if (i.cls.key === ESCORT_CLASS) {
+    if (i.hire) throw new Error(`${i.cls.name} cannot be hired by the day`);
+    const n = clampEscortVehicles(i.options.escortVehicles);
+    fare = escortFare(i.cls, i.distanceM, n, rules);
+    lines.push({ code: 'escort', label: `${i.cls.name} · ${(i.distanceM / 1000).toFixed(1)} km × R${i.cls.per_km_cents / 100} × ${n} escort vehicle${n > 1 ? 's' : ''}`, cents: fare });
+  } else if (i.hire) {
     hire = hireQuote(i.cls.key, pax, i.hire, rules);
     fare = hire.totalCents;
     lines.push({ code: 'hire', label: `${hire.days} day${hire.days > 1 ? 's' : ''} × ${hire.hoursPerDay} h at R${hire.hourlyCents / 100}/h`, cents: hire.dayCents * hire.days });
@@ -147,7 +165,7 @@ export function quote(i: QuoteInput, rules = DEFAULT_RULES): QuoteResult {
     fare = roundTo(f, rules.roundCents);
   }
 
-  const waiting = !isDelivery && i.options.waitUntilInside ? rules.waitingFeeCents : 0;
+  const waiting = !isDelivery && i.cls.key !== ESCORT_CLASS && i.options.waitUntilInside ? rules.waitingFeeCents : 0;
   if (waiting) lines.push({ code: 'waiting', label: 'Wait until you are inside (100% to your driver)', cents: waiting });
   const s = splitFare(fare, i.platformFeeBps, waiting);
   return {

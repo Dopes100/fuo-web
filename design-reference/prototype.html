@@ -486,7 +486,7 @@ tr:last-child td{border-bottom:0}
 .fcam{width:150px;height:150px;border-radius:50%;margin:22px auto 18px;display:grid;place-items:center;background:var(--pan2);border:3px dashed var(--line);color:var(--mut)}.fcam .i{width:48px;height:48px}
 .fcam.run{border-style:solid;border-color:var(--acc);animation:fpulse 1s ease-in-out infinite}.fcam.ok{border-style:solid;border-color:var(--ok);color:var(--ok)}
 @keyframes fpulse{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--acc) 25%,transparent)}}
-.promo2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.promo2 button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--pan2);border:0;border-radius:18px;padding:10px 12px 12px;color:inherit}.promo2 .cimg{width:100%;height:68px;object-fit:contain;margin-bottom:2px}.promo2 b{font-size:15px}
+.promo2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.promo2 button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--pan2);border:0;border-radius:18px;padding:10px 12px 12px;color:inherit}.promo2 .cimg{width:100%;height:68px;object-fit:contain;margin-bottom:2px}.promo2 b{font-size:15px}.promo2 .wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px}.promo2 .wide .cimg{width:46%;height:84px;margin:0;flex:none}.promo2 .wt{display:flex;flex-direction:column;gap:3px}.promo2 .vipr{font-size:12px;font-weight:700;color:var(--acc);margin-top:2px}
 .dmcw{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;margin:10px 0 2px}.dmcw .cimg{width:96px;height:54px;object-fit:contain}
 .hbk{margin-top:12px}.hbk .li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
 .xc{margin-top:10px}
@@ -721,6 +721,7 @@ const CLS=[
  {k:'exec',n:'Executive Shuttle',seats:5,bags:5,d:'V-Class or similar · leather, Wi-Fi · day hire',base:90,rate:27,g:'Rides',body:'van',rep:['Mercedes-Benz V-Class','White']},
  {k:'electric',n:'FUO Electric',seats:4,bags:3,d:'Low-emission, quiet & efficient rides',base:15,rate:11.5,g:'Rides',body:'ev',rep:['BYD Atto 3','White']},
  {k:'dmc',n:'Drive My Car',seats:4,bags:3,d:'We drive your car home · support car follows',base:80,rate:14,g:'Rides',body:'comfort',rep:['Your car','White']},
+ {k:'escort',n:'FUO VIP Escort',seats:4,bags:3,d:'Escort vehicle follows your car · R45/km each',base:0,rate:45,g:'Rides',body:'van',rep:['Mercedes-Benz V-Class','Black']},
  {k:'parcel',n:'FUO Parcel',kg:20,d:'Small parcels & documents',base:15,rate:7,g:'Deliveries & Parcels',body:'go',rep:['Toyota Starlet','White']},
  {k:'bike',n:'Bike Parcel',kg:5,d:'Fast & affordable deliveries',base:10,rate:5,g:'Deliveries & Parcels',body:'bike',rep:['Honda Ace 125','Black']},
  {k:'bakkie',n:'Open Bakkie Parcel',kg:1000,d:'Bigger items & bulky goods',base:40,rate:16,g:'Deliveries & Parcels',body:'bakkie',rep:['Toyota Hilux','Silver']},
@@ -733,7 +734,8 @@ const capOf=d=>d.cap||(d.cls==='shuttle'?13:4);
 const paxOf=k=>PAX[k]?Math.min(PAX[k].max,Math.max(1,(ui.pax&&ui.pax[k])||1)):1;
 const tierOf=(k,n)=>PAX[k].tiers.find(t=>n<=t.to);
 const fitRank=(d,k,n)=>PAX[k]&&capOf(d)>tierOf(k,n).to?1:0;
-const paxMul=(k,n)=>k==='business'?(n>4?1.25:1):k==='shuttle'?(n<=8?.82:1):1;
+const vipN=()=>Math.min(3,Math.max(1,(ui.vip&&ui.vip.n)||1));
+const paxMul=(k,n)=>k==='escort'?vipN():k==='business'?(n>4?1.25:1):k==='shuttle'?(n<=8?.82:1):1;
 function netseed(){const n=Date.now(),m=60e3;return [
  {id:'n1',t:n-6*m,by:'FUO Safety',kind:'news',txt:'Stage 2 load-shedding until 22:00 in Rosebank and Sandton CBD. Treat dark traffic lights as 4-way stops.',h:9},
  {id:'n2',t:n-14*m,by:'Sipho D. · Economy',kind:'danger',txt:'Smash-and-grab at the Katherine St and Rivonia Rd robot. Windows up, phones out of sight.',h:12},
@@ -752,7 +754,7 @@ const isAir=()=>[ui.from,ui.to].includes('airport');
 const passOn=()=>!!(S.pass&&S.pass.on);
 const splitN=()=>(ui.split||[]).length;
 const fitOpt=(d,o)=>(!o.wav||d.wav)&&(!o.child||d.child)&&(!o.pet||d.pet);
-const priceOf=(r,k,n,o=ui.opt||{})=>{if(hireOn(k))return hireQ(k,n,ui.hire).tot;const pk=CK[k]&&CK[k].g.startsWith('Deliver');let f=fareOf(r,k,n)+(pk?0:(o.child||0)*30+(o.pet?25:0));if(isAir()&&!pk)f=Math.round(f/5)*5;if(passOn()&&!pk)f*=.9;return Math.round(f*2)/2};
+const priceOf=(r,k,n,o=ui.opt||{})=>{if(hireOn(k))return hireQ(k,n,ui.hire).tot;if(k==='escort')return Math.round(fareOf(r,k,n)*2)/2;const pk=CK[k]&&CK[k].g.startsWith('Deliver');let f=fareOf(r,k,n)+(pk?0:(o.child||0)*30+(o.pet?25:0));if(isAir()&&!pk)f=Math.round(f/5)*5;if(passOn()&&!pk)f*=.9;return Math.round(f*2)/2};
 const optN=()=>{const o=ui.opt||{};return (ui.rider?1:0)+(ui.wo?1:0)+(o.child?1:0)+(o.pet?1:0)+(o.wav?1:0)+(o.assist?1:0)+(splitN()?1:0)+(S.prefs.rec?1:0)};
 function optSum(){const o=ui.opt||{},l=[];if(ui.rider)l.push('For '+ui.rider.n.split(' ')[0]);if(ui.wo)l.push('Woman driver');if(o.child)l.push(o.child>1?o.child+' child seats':'Child seat');if(o.pet)l.push('Pet');if(o.wav)l.push('Wheelchair van');if(o.assist)l.push('Help in and out');if(splitN())l.push(`Split ${splitN()+1} ways`);if(S.prefs.rec)l.push('Audio recording');return l.join(' · ')}
 const LANGS=[['en','English'],['zu','isiZulu'],['af','Afrikaans'],['st','Sesotho'],['xh','isiXhosa']];
@@ -805,6 +807,8 @@ function seed(){
    {id:'d23',name:'Sifiso Ntuli',role:'Driver',phone:'078 555 0223',email:'sifiso@example.com',idNo:'8607306012084',idv:'verified',face:0.94,status:'active',joined:'Mar 2026',rating:4.89},
    {id:'d25',name:'Kabelo Sithole',role:'Driver',phone:'072 555 0225',email:'kabelo@example.com',idNo:'8409125431083',idv:'verified',face:0.96,status:'active',joined:'Apr 2026',rating:4.95},
    {id:'d26',name:'Themba Dlamini',role:'Driver',phone:'073 555 0226',email:'themba@example.com',idNo:'8105055399087',idv:'verified',face:0.97,status:'active',joined:'Apr 2026',rating:4.96},
+   {id:'d28',name:'Mpho Radebe',role:'Driver',phone:'076 555 0228',email:'mpho@example.com',idNo:'8203145288089',idv:'verified',face:0.96,status:'active',joined:'May 2026',rating:4.95},
+   {id:'d29',name:'Sello Mokoena',role:'Driver',phone:'079 555 0229',email:'sello@example.com',idNo:'8508225377085',idv:'verified',face:0.95,status:'active',joined:'May 2026',rating:4.92},
    {id:'d27',name:'Andile Zwane',role:'Driver',phone:'074 555 0227',email:'andile@example.com',idNo:'8711185222081',idv:'verified',face:0.95,status:'active',joined:'May 2026',rating:4.93},
    {id:'d24',name:'Mpho Radebe',role:'Driver',phone:'079 555 0224',email:'mpho@example.com',idNo:'8212095634086',idv:'verified',face:0.95,status:'active',joined:'Mar 2026',rating:4.86},
    {id:'d14',name:'Refilwe Mokoena',role:'Driver',phone:'060 555 0214',email:'refilwe@example.com',idNo:'9408140342085',idv:'verified',face:0.98,status:'active',joined:'Jul 2026',rating:4.95},
@@ -835,6 +839,8 @@ function seed(){
    {uid:'d24',cls:'shuttle',car:'Toyota Quantum',color:'Silver',plate:'QT 24 TY GP',pos:[76,160],cap:13,online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:1680,trips:6,dashcam:true},
    {uid:'d25',cls:'exec',car:'Mercedes-Benz V-Class',color:'White',plate:'VC 25 EX GP',pos:[84,150],cap:5,online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:2140,trips:3,dashcam:true},
    {uid:'d26',cls:'dmc',car:'VW Polo Vivo',color:'White',plate:'DM 26 FU GP',pos:[94,168],cap:4,online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:960,trips:3,dashcam:true,sup:{n:'Lerato Mabena',car:'VW Polo Vivo',plate:'SP 26 FU GP'}},
+   {uid:'d28',cls:'escort',car:'Mercedes-Benz V-Class',color:'Black',plate:'VP 28 ES GP',pos:[88,172],cap:4,online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:1840,trips:3,dashcam:true},
+   {uid:'d29',cls:'escort',car:'Toyota Fortuner',color:'Black',plate:'VP 29 ES GP',pos:[78,190],cap:4,online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:1520,trips:2,dashcam:true},
    {uid:'d27',cls:'dmc',car:'Toyota Starlet',color:'Silver',plate:'DM 27 FU GP',pos:[70,196],cap:4,online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:820,trips:2,dashcam:true,sup:{n:'Bongani Nkosi',car:'Toyota Starlet',plate:'SP 27 FU GP'}},
    {uid:'d14',cls:'electric',car:'BYD Atto 3',color:'White',plate:'EV 03 BY GP',pos:[84,192],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:930,trips:9,dashcam:true},
    {uid:'d15',cls:'parcel',car:'Toyota Starlet',color:'White',plate:'PC 15 ST GP',pos:[70,175],online:true,docs:{licence:'ok',pdp:'ok',vehicle:'ok',bank:'ok'},earn:540,trips:11,dashcam:false},
@@ -1082,13 +1088,14 @@ function request(){
  if(U(S.me.p).status!=='active'){toast('Your account is not active yet');return}
  if(S.pay.lock){toast('Your wallet is locked. Unlock it in Wallet.');return}
  if(ui.cls==='dmc'){const m=ui.dmc||{};if(!String(m.car||'').trim()||!String(m.reg||'').trim()){toast('Add your car and its registration first');return}S.mycar={car:m.car.trim(),reg:m.reg.trim().toUpperCase(),gear:m.gear||'Automatic',why:m.why||''}}
+ if(ui.cls==='escort'){const m=ui.vip||{};if(!String(m.car||'').trim()||!String(m.reg||'').trim()){toast('Add the car we are escorting and its registration');return}}
  if(S.pay.def!=='wallet'&&!cardOf(S.pay.def)){ui.psh='pay';toast('Add a card or use FUO Wallet');return}
  {const pp=payPlan(priceOf(routeOf(chainIds(),ui.alt),ui.cls,paxOf(ui.cls)));if(pp.short&&!ui.when&&!hireOn(ui.cls)){ui.psh='top';toast('Top up your wallet or pay by card');return}}
  if(ui.when||hireOn(ui.cls)){const at=ui.when?whenAt(ui.when):Math.ceil((Date.now()+30*60000)/300000)*300000;if(ui.when&&at<Date.now()+15*60000){toast('That pickup time has passed. Choose a new one.');ui.when=null;return}const route=routeOf(chainIds(),ui.alt),pax=paxOf(ui.cls);S.sched.push({id:nid('S'),at,stops:[...(ui.stops||[])],from:A.id,to:B.id,cls:ui.cls,pax,alt:ui.alt,rider:ui.rider||null,flight:ui.flight||null,fare:priceOf(route,ui.cls,pax),hire:hireOn(ui.cls)?{days:ui.hire.days,hrs:ui.hire.hrs,away:!!ui.hire.away}:null});const hb=hireOn(ui.cls);feed(hb?`${CN[ui.cls]} hired for ${ui.hire.days} day${ui.hire.days>1?'s':''} from ${dayTxt(at)} · ${ui.hire.hrs} h a day, waiting included`:`Ride scheduled for ${dayTxt(at)}: ${A.n} to ${B.n}${ui.rider?' for '+ui.rider.n:''}`,'a');audit(U(S.me.p).name,hb?'Booked a multi-day hire':'Scheduled a ride');toast(hb?'Hire booked. Your driver is confirmed the day before.':"Ride scheduled. We'll match your driver 15 min before.");if(hb)ui.hire={...ui.hire,on:false};ui.when=null;ui.rider=null;ui.flight=null;ui.stops=[];ui.ptab='trips';return}
  const route=routeOf(chainIds(),ui.alt);const pax=paxOf(ui.cls);
  if(splitN())setTimeout(()=>{feed(`Split request sent by SMS to ${(ui.split||[]).join(', ')}`,'a')},0);
  setTimeout(()=>{if(S.trip&&S.trip.state!=='done'){ui.split=[];ui.opt={}}},0);
- S.trip={pax,pick:PAX[ui.cls]?ui.pick||null:null,id:nid('T'),pid:S.me.p,did:null,from:A.id,to:B.id,cls:ui.cls,route,idx:0,pos:null,hd:0,state:'searching',tick:0,fare:priceOf(route,ui.cls,pax),pin:(()=>{let p;do p=String(1000+Math.floor(Math.random()*9000));while(p===[...p].reverse().join(''));return p})(),req:null,pm:S.pay.def,wo:!!ui.wo&&isF(S.me.p),dmc:ui.cls==='dmc'?{...S.mycar}:null,hire:null,opt:{...(ui.opt||{})},split:[...(ui.split||[])],rec:!!S.prefs.rec,drec:false,fixed:isAir(),pass:passOn(),stops:[...(ui.stops||[])],sdone:0,rider:ui.rider||null,flight:ui.flight||null,msgs:[],ur:{p:0,d:0},wait:!isParcel(ui.cls)&&S.prefs.wait,declined:[],approach:null,aidx:0,stopped:false,stopT:0,dev:false,off:0,check:null,flags:[],inc:null,pinTries:0,note:''};
+ S.trip={pax,pick:PAX[ui.cls]?ui.pick||null:null,id:nid('T'),pid:S.me.p,did:null,from:A.id,to:B.id,cls:ui.cls,route,idx:0,pos:null,hd:0,state:'searching',tick:0,fare:priceOf(route,ui.cls,pax),pin:(()=>{let p;do p=String(1000+Math.floor(Math.random()*9000));while(p===[...p].reverse().join(''));return p})(),req:null,pm:S.pay.def,wo:!!ui.wo&&isF(S.me.p),dmc:ui.cls==='dmc'?{...S.mycar}:null,vip:ui.cls==='escort'?{n:vipN(),car:ui.vip.car.trim(),reg:ui.vip.reg.trim().toUpperCase()}:null,hire:null,opt:{...(ui.opt||{})},split:[...(ui.split||[])],rec:!!S.prefs.rec,drec:false,fixed:isAir(),pass:passOn(),stops:[...(ui.stops||[])],sdone:0,rider:ui.rider||null,flight:ui.flight||null,msgs:[],ur:{p:0,d:0},wait:!isParcel(ui.cls)&&S.prefs.wait,declined:[],approach:null,aidx:0,stopped:false,stopT:0,dev:false,off:0,check:null,flags:[],inc:null,pinTries:0,note:''};
  S.trip.sidx=stopIdx(S.trip.route,S.trip.stops,0);
  feed(`Ride requested: ${A.n} to ${B.n}${S.trip.stops.length?` with ${S.trip.stops.length} stop${S.trip.stops.length>1?'s':''} on the way`:''}${S.trip.rider?' for '+S.trip.rider.n:''}`,'a');
  if(S.trip.rider)feed(`SMS to ${S.trip.rider.n}: ${U(S.me.p).name.split(' ')[0]} booked you a FUO ride from ${A.n}. Driver details and your PIN follow.`,'a');
@@ -1257,8 +1264,8 @@ function pRide(){
   const h=ok?hotOn(r):[],h2=ok?hotOn(r2):[];
   const air=ok&&isAir(),o=ui.opt||{};
   const optB=c=>{const k=c.k;const nd=S.drivers.filter(d=>d.online&&d.cls===k&&!busy(d.uid)&&capOf(d)>=paxOf(k)&&(!ui.wo||isF(d.uid))&&fitOpt(d,o)).map(d=>dist(d.pos,A.p)).sort((a,b)=>a-b)[0];const pu=nd==null?null:Math.max(2,mins(nd*1.3));const at=pu==null?'':hm(Date.now()+(pu+mins(plen(r)))*60000);
-   const pr=priceOf(r,k,paxOf(k)),pk=isParcel(k),fx=air&&!pk&&!hireOn(k),ps=passOn()&&!pk&&!hireOn(k);
-   return `<button class="opt c ${pu==null&&!ui.when?'off':''}" data-a="cls" data-v="${k}" aria-pressed="${ui.cls===k}">${pic(carImg(c.rep[0],c.rep[1],k))}<span><b>${c.n}<span class="cap">${c.seats?ic('user')+c.seats+'<span style="width:6px"></span>'+ic('bag')+c.bags:ic('box')+(c.kg>=1000?(c.kg/1000)+' t':c.kg+' kg')}</span></b><span class="meta">${ui.when||hireOn(k)?'Booked ahead':pu==null?((o.child||o.pet||o.wav||ui.wo)?'None nearby with your options':'No drivers nearby'):`${pu} min away · drop-off ${at}`}</span><span class="ds">${c.d}</span></span><span class="pr">${ps?`<s class="was">${R(Math.round(pr/.9*2)/2)}</s>`:''}${R(pr)}${hireOn(k)?`<small class="xs mut" style="display:block;font-weight:600">${ui.hire.days} day${ui.hire.days>1?'s':''}</small>`:''}${fx?'<small class="fxd">Fixed</small>':''}</span></button>${PAX[k]&&ui.cls===k?paxPanel(k,A):''}${k==='dmc'&&ui.cls===k?dmcPanel():''}`};
+   const pr=priceOf(r,k,paxOf(k)),pk=isParcel(k),fx=air&&!pk&&!hireOn(k)&&k!=='escort',ps=passOn()&&!pk&&!hireOn(k)&&k!=='escort';
+   return `<button class="opt c ${pu==null&&!ui.when?'off':''}" data-a="cls" data-v="${k}" aria-pressed="${ui.cls===k}">${pic(carImg(c.rep[0],c.rep[1],k))}<span><b>${c.n}<span class="cap">${c.seats?ic('user')+c.seats+'<span style="width:6px"></span>'+ic('bag')+c.bags:ic('box')+(c.kg>=1000?(c.kg/1000)+' t':c.kg+' kg')}</span></b><span class="meta">${ui.when||hireOn(k)?'Booked ahead':pu==null?((o.child||o.pet||o.wav||ui.wo)?'None nearby with your options':'No drivers nearby'):`${pu} min away · drop-off ${at}`}</span><span class="ds">${c.d}</span></span><span class="pr">${ps?`<s class="was">${R(Math.round(pr/.9*2)/2)}</s>`:''}${R(pr)}${hireOn(k)?`<small class="xs mut" style="display:block;font-weight:600">${ui.hire.days} day${ui.hire.days>1?'s':''}</small>`:''}${fx?'<small class="fxd">Fixed</small>':''}</span></button>${PAX[k]&&ui.cls===k?paxPanel(k,A):''}${k==='dmc'&&ui.cls===k?dmcPanel():''}${k==='escort'&&ui.cls===k?vipPanel(r):''}`};
   const top=['saver','economy','premium'];if(!top.includes(ui.cls))top.push(ui.cls);
   const hs=h.length,dl=ok?lsDead(r):0;
   const extra=[hs?h.map(x=>x.label).join(', '):'',dl?`${dl} traffic light${dl>1?'s':''} out (Stage ${lsStage()})`:''].filter(Boolean).join(' · ');
@@ -1272,7 +1279,7 @@ function pRide(){
   if(!ok)return `${map0}<div class="sheet"><div class="grab"></div>${LOGO}<h3 style="font-size:21px">${greet()}, ${esc(me.name.split(' ')[0])}</h3>${where}
   ${gwSoon()}
   <div class="rec"><p class="ey" style="margin:14px 2px 2px">${T('Recent')}</p>${['home','work','airport','rosebank'].map(id=>{const p=P(id);return `<button class="recb" data-a="goto" data-v="${p.id}"><span class="ic">${ic(p.id==='airport'?'plane':p.id==='home'?'home':p.id==='work'?'building':'clock')}</span><span><b>${esc(p.n)}</b><span class="xs mut">${esc(p.a)}</span></span></button>`}).join('')}</div>
-  <div class="promo2"><button data-a="cgo" data-v="dmc">${pic('car/fuo/dmc.webp?v=8')}<b>Drive My Car</b><span class="xs mut">Tired or had a drink? We drive your car home. A support car follows.</span></button><button data-a="cgo" data-v="exec">${pic('car/fuo/exec.webp?v=8')}<b>Executive Shuttle</b><span class="xs mut">Up to 5 people. Book a trip or hire by the day.</span></button></div></div>`;
+  <div class="promo2"><button data-a="cgo" data-v="dmc">${pic('car/fuo/dmc.webp?v=8')}<b>Drive My Car</b><span class="xs mut">Tired or had a drink? We drive your car home. A support car follows.</span></button><button data-a="cgo" data-v="exec">${pic('car/fuo/exec.webp?v=8')}<b>Executive Shuttle</b><span class="xs mut">Up to 5 people. Book a trip or hire by the day.</span></button><button class="wide" data-a="cgo" data-v="escort">${pic('car/fuo/escort.webp?v=8')}<span class="wt"><b>FUO VIP Escort</b><span class="xs mut">An escort vehicle follows your car door to door.</span><span class="vipr">From R45/km per escort vehicle</span></span></button></div></div>`;
   const n=optN(),sum=optSum(),pr=priceOf(r,ui.cls,paxOf(ui.cls)),sp=splitN();
   const chips=[`<button class="ochip" data-a="sh" data-v="when" aria-pressed="${!!ui.when}">${ic('clock')}${ui.when?esc(whenTxt(ui.when)):T('Now')}${ic('down')}</button>`,
    HIRE.includes(ui.cls)?`<button class="ochip" data-a="sh" data-v="hire" aria-pressed="${hireOn(ui.cls)}">${ic('cal')}${hireOn(ui.cls)?`${ui.hire.days} day${ui.hire.days>1?'s':''}`:'Multi-day'}${ic('down')}</button>`:'',
@@ -1723,8 +1730,17 @@ function optCard(t,k){const o=t.opt||{},l=[];if(o.child)l.push(['user',o.child>1
 function recRow(t,k){if(!['enroute','arrived','ontrip'].includes(t.state))return '';const on=k==='p'?t.rec:t.drec;return `<button class="tgl recr ${on?'on':''}" data-a="trec" data-v="${k}" aria-pressed="${!!on}" style="margin-top:10px"><span class="ic">${ic('mic')}</span><span><b>${on?'Recording trip audio':'Record trip audio'}</b><span class="xs mut">Encrypted. Only shared if you report a problem. Deleted after 7 days.</span></span><i class="sw" aria-hidden="true"></i></button>`}
 function xCard(t,k){const du=t.did&&U(t.did);if(!du)return '';const sp=(D(t.did)||{}).sup;let h='';
  if(t.dmc)h+=`<div class="alert ok xc">${ic('car')}<div><b>${k==='p'?`${esc(short(du.name))} ${t.state==='ontrip'?'is driving':'will drive'} your ${esc(t.dmc.car)}`:`Client's car: ${esc(t.dmc.car)} · ${esc(t.dmc.reg)}`}</b><div class="sm">${sp?`Support car ${esc(sp.car)} ${esc(sp.plate)} with ${esc(short(sp.n))} follows${k==='p'?` and takes ${esc(du.name.split(' ')[0])} away after drop-off`:''}.`:''} ${esc(t.dmc.gear)} gearbox. Insured up to R500 000 while FUO drives.</div></div></div>`;
+ if(t.vip)h+=`<div class="alert ok xc">${ic('shieldc')}<div><b>${k==='p'?`VIP escort · ${t.vip.n} escort vehicle${t.vip.n>1?'s':''}`:`Escort the client's ${esc(t.vip.car)} · ${esc(t.vip.reg)}`}</b><div class="sm">${k==='p'?`${esc(short(du.name))} follows your ${esc(t.vip.car)} (${esc(t.vip.reg)}) the whole way and stays until you are inside.`:`Stay one car length behind. Do not let other cars cut in. Wait at drop-off until the client is inside.`} R45/km per escort vehicle.</div></div></div>`;
  if(t.hire)h+=`<div class="alert ok xc">${ic('cal')}<div><b>Day 1 of ${t.hire.days} · ${t.hire.hrs} h a day</b><div class="sm">${k==='p'?`${esc(du.name.split(' ')[0])} stays with you and waits between trips. Waiting time is already paid.`:'Stay with the client between trips. Waiting time is paid.'}</div></div></div>`;
  return h}
+function vipPanel(r){const m=ui.vip=ui.vip||{n:1,car:(S.mycar||{}).car||'',reg:(S.mycar||{}).reg||''};const n=vipN(),km=plen(r)*KM;
+ return `<div class="pax dmcp"><p class="ey">FUO VIP Escort</p><h3>An escort car follows you</h3>
+ <div class="dmcw">${pic('car/fuo/escort.webp?v=8')}<p class="sm mut">You travel in your own car. A FUO escort vehicle with a trained driver follows close behind, from pickup to your door.</p></div>
+ <div class="tgl stp"><span class="ic">${ic('car')}</span><span><b>Escort vehicles</b><span class="xs mut">R45/km for each escort vehicle</span></span><span class="step"><button type="button" data-a="vipn" data-v="${n-1}" ${n<=1?'disabled':''} aria-label="Fewer escort vehicles">${ic('minus')}</button><b>${n}</b><button type="button" data-a="vipn" data-v="${n+1}" ${n>=3?'disabled':''} aria-label="More escort vehicles">${ic('plus')}</button></span></div>
+ <p class="xs mut" style="margin:6px 2px 0">${km.toFixed(1)} km × R45 × ${n} = <b>${R(Math.round(km*45*n*2)/2)}</b></p>
+ <label for="vp-car">Car we are escorting (make and model)</label><input id="vp-car" data-m="vip.car" value="${esc(m.car||'')}" placeholder="e.g. Mercedes-Benz S-Class" autocomplete="off">
+ <label for="vp-reg">Registration</label><input id="vp-reg" data-m="vip.reg" value="${esc(m.reg||'')}" placeholder="e.g. CA 123-456" autocomplete="off">
+ <div class="list sm" style="margin-top:8px">${[['user','Vetted escort drivers with clean records'],['nav','Escort follows the same route, live on your map'],['home','Waits at drop-off until you are inside'],['alert','Panic button alerts your escort and FUO Safety at once']].map(([i,x])=>`<div class="li"><span class="lrow"><span class="ic">${ic(i)}</span>${x}</span></div>`).join('')}</div></div>`}
 function dmcPanel(){const m=ui.dmc=ui.dmc||{...(S.mycar||{car:'',reg:'',gear:'Automatic',why:''})};
  return `<div class="pax dmcp"><p class="ey">Drive my car</p><h3>Your car, driven home</h3>
  <div class="dmcw">${pic('car/fuo/dmc.webp?v=8')}<p class="sm mut">Two vetted FUO drivers come to you. One drives your car. The other follows in a FUO support car and takes your driver away after drop-off.</p></div>
@@ -2448,6 +2464,7 @@ const A={
  cdsend:v=>{const c=CD[v];if(!c||c.busy)return;say(v,c.x,{v:1,ai:!!c.ai,o:c.o!==c.x?c.o:'',lang:c.lang||''});delete CD[v]},
  cdx:v=>{delete CD[v]},
  cgo:v=>{ui.cls=v;if(PAX[v]){ui.pax=ui.pax||{}}ui.wto='to';W.q='';W.res=[];W.heard='';W.by=''},
+ vipn:v=>{const m=ui.vip=ui.vip||{};m.n=Math.min(3,Math.max(1,Number(v)||1))},
  dwhy:v=>{const m=ui.dmc=ui.dmc||{};m.why=m.why===v?'':v},
  hday:v=>{ui.hd.days=Math.max(1,Math.min(30,+v))},hhrs:v=>{ui.hd.hrs=+v},haway:()=>{ui.hd.away=!ui.hd.away},
  huse:()=>{ui.hire={...ui.hd,on:true};ui.sh=null;toast(`${ui.hd.days}-day hire selected`)},hoff:()=>{ui.hire={...ui.hd,on:false};ui.sh=null},
@@ -2594,7 +2611,7 @@ const A={
 }
 Object.assign(A,GWA);
 /* Test hook used by the automated demo checks. */
-window.fuoDemo={get S(){return S},get ui(){return ui},A,render,gwQ,gwG,gwIso,gwDraft,gwNewBooking};
+window.fuoDemo={get S(){return S},get ui(){return ui},A,render,priceOf,routeOf,chainIds,plen,KM,paxOf,gwQ,gwG,gwIso,gwDraft,gwNewBooking};
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
