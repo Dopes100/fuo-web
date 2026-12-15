@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View, Pressable, Text, useWindowDimensions } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, Quote, Stop } from '../api';
 import type { RouteChoice } from '../api';
@@ -111,6 +111,8 @@ export default function Book() {
   const [err, setErr] = useState('');
   const [heard, setHeard] = useState('');
   const [bookErr, setBookErr] = useState<{ code: string; msg: string } | null>(null);   // shown right above the button
+  const [pm, setPm] = useState<PayMethods>(null);   // the card or wallet shown on the payment line
+  useFocusEffect(useCallback(() => { api<any>('GET', '/v1/me/payment-methods').then(setPm).catch(() => {}); }, []));
   useEffect(() => { setBookErr(null); }, [sel, when, opt]);
 
   useEffect(() => { api<any[]>('GET', '/v1/me/orgs').then(setOrgs).catch(() => {}); }, []);
@@ -405,6 +407,7 @@ export default function Book() {
         <Chip label="Woman driver" on={opt.womenOnly} onPress={toggleWomen} />
         <Chip label={showOpts ? 'Fewer options' : 'Options'} on={showOpts} onPress={() => setShowOpts(!showOpts)} />
       </Row>
+      {chosen && sel !== 'escort' && !orgId && !split?.length ? <PromoField quoteId={chosen.quoteId} fareTotal={chosen.fareCents} onChange={(code, off) => { setPromo(code); setPromoOff(off); }} /> : null}
       {stops.map((s, i) => (
         <Row key={i} style={{ justifyContent: 'space-between' }}>
           <T v="sm" numberOfLines={1} style={{ flex: 1 }}>{`Stop ${i + 1}: ${s.address}`}</T>
@@ -491,7 +494,7 @@ export default function Book() {
                 {bookErr.code === 'verify_first' ? <Chip label="Verify my ID" onPress={() => router.push('/verify')} /> : null}
               </View>
             ) : null}
-            {sel !== 'escort' && !orgId && !split?.length ? <PromoField quoteId={chosen.quoteId} fareTotal={chosen.fareCents} onChange={(code, off) => { setPromo(code); setPromoOff(off); }} /> : null}
+            <PayLine pm={pm} />
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}
@@ -556,5 +559,25 @@ function CalIcon({ color }: { color: string }) {
       <View style={{ position: 'absolute', left: 5.5, top: 0, width: 1.8, height: 5.5, borderRadius: 1, backgroundColor: color }} />
       <View style={{ position: 'absolute', right: 5.5, top: 0, width: 1.8, height: 5.5, borderRadius: 1, backgroundColor: color }} />
     </View>
+  );
+}
+
+type PayMethods = { methods: { id: string; brand: string | null; last4: string | null; is_default: boolean }[]; walletCents: number } | null;
+
+/** One thin line above the main button: how this ride is paid, with the Visa and Mastercard marks. Tap to change. */
+function PayLine({ pm }: { pm: PayMethods }) {
+  const { c } = useTheme();
+  const card = pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0];
+  const label = card?.last4 ? `•••• ${card.last4}` : pm && pm.walletCents > 0 ? `FUO Wallet · ${R(pm.walletCents)}` : 'Add a payment method';
+  return (
+    <Pressable onPress={() => router.push('/account')} accessibilityRole="button"
+      accessibilityLabel={`Payment: ${card ? `${card.brand ?? 'Card'} ending ${card.last4}` : label}. Visa and Mastercard accepted. Change`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ backgroundColor: '#fff', borderRadius: 5, paddingHorizontal: 5, height: 22, justifyContent: 'center', borderWidth: 1, borderColor: '#0000001f' }}>
+        <Image source={homeImages.cards} style={{ width: 51, height: 13 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+      </View>
+      <Text numberOfLines={1} style={{ flex: 1, color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: c.mut, fontFamily: font.medium, fontSize: 13 }}>Change</Text>
+    </Pressable>
   );
 }
