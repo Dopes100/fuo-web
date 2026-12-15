@@ -136,7 +136,8 @@
     }
     var sd = localStd(L, w, h, 3);
     var cand = new Uint8Array(N);
-    for (i = 0; i < N; i++) cand[i] = (L[i] > 0.62 && S[i] < 0.14 && sd[i] < 0.06) ? 1 : 0;
+    // Transparent pixels (a cut-out photo) are never paint.
+    for (i = 0; i < N; i++) cand[i] = (d[i * 4 + 3] >= 128 && L[i] > 0.62 && S[i] < 0.14 && sd[i] < 0.06) ? 1 : 0;
     var c = label(cand, w, h), bigMin = 0.004 * N, big = new Uint8Array(c.n + 1), keep = new Uint8Array(N), k;
     // The car is the largest bright area; other large areas count only if they are within 24 px of it
     // (hood, doors and boot are split by panel lines; bright patches of background are further away).
@@ -160,14 +161,14 @@
     }
     // second pass: curved bright parts with more shading (mirror caps), right next to the body, not low down
     var c2m = new Uint8Array(N);
-    for (i = 0; i < N; i++) c2m[i] = (!keep[i] && L[i] > 0.66 && S[i] < 0.14 && sd[i] < 0.11) ? 1 : 0;
+    for (i = 0; i < N; i++) c2m[i] = (!keep[i] && d[i * 4 + 3] >= 128 && L[i] > 0.66 && S[i] < 0.14 && sd[i] < 0.11) ? 1 : 0;
     var c2 = label(c2m, w, h), nearb = dilate(keep, w, h, 6), touch = new Uint8Array(c2.n + 1);
     for (i = 0; i < N; i++) if (c2.lab[i] && nearb[i]) touch[c2.lab[i]] = 1;
     var lowY = Math.floor(0.55 * h);
     for (i = 0; i < N; i++) { k = c2.lab[i]; if (k && touch[k] && c2.size[k] >= 30 && c2.maxY[k] < lowY) keep[i] = 1; }
     keep = fillHoles(keep, w, h);
     var bright = new Uint8Array(N);
-    for (i = 0; i < N; i++) bright[i] = (L[i] > 0.64 && S[i] < 0.16) ? 1 : 0;
+    for (i = 0; i < N; i++) bright[i] = (d[i * 4 + 3] >= 128 && L[i] > 0.64 && S[i] < 0.16) ? 1 : 0;
     keep = dilate(keep, w, h, 4, bright);
     keep = erode(dilate(keep, w, h, 2), w, h, 2);
     var a = new Float32Array(N), ls = [];

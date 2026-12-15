@@ -16,7 +16,7 @@ import { MapSheet, MapButton, Snap } from '../../mapsheet';
 import { TripContactCard, ParcelCheckCard } from '../../parcel';
 import { VipTripCard } from '../../vip';
 import { say, useReadAloud } from '../../speech';
-import { CarThumb, DriverFace, Plate } from '../../vehiclephoto';
+import { DriverCard } from '../../vehiclephoto';
 import { RouteCheck, RouteLockCard, useRiderPing } from '../../routelock';
 
 /** Plates and PINs read one character at a time: "HX 42 KL GP" -> "H X 4 2 K L G P". */
@@ -129,18 +129,8 @@ export default function TripScreen() {
 
         {t.driver && t.status !== 'completed' ? (
           <Card>
-            {/* Who is coming: the driver's photo, the car (photo of that make, model and colour) and the number plate. */}
-            <Row style={{ gap: 12, alignItems: 'center' }}>
-              <DriverFace url={t.driver.avatarUrl} name={t.driver.name} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="h3">{t.driver.name}</T>
-                <T v="sm">{`${t.driver.colour} ${t.driver.vehicle}${t.driver.rating ? ` · ★ ${t.driver.rating}` : ''}`}</T>
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                {t.driver.photoUrl ? <CarThumb url={t.driver.photoUrl} label={`Your car: ${t.driver.colour} ${t.driver.vehicle}, plate ${t.driver.plate}`} painted={t.driver.photoPainted} /> : null}
-                <Plate plate={t.driver.plate} small />
-              </View>
-            </Row>
+            {/* Who is coming: the car (cut-out photo of that make, model and colour), the number plate, then the driver's photo. */}
+            <DriverCard d={t.driver} rideClass={t.rideClass} />
           </Card>
         ) : null}
 

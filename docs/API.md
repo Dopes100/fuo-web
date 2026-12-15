@@ -243,7 +243,9 @@ A photo for each make, model and colour. A driver's car is shown with a photo on
 
 **Blueprints.** The staff console repaints a photo of a **white** car in the other 12 colours in the browser (`apps/console/js/paint.js`): it finds the bright, colourless, smooth body panels and recolours them, keeping shading and reflections; glass, wheels, lights and grille are left alone. The admin ticks the colours that look right, and each one is saved with `paintedFrom`. Photos carry `painted: true` and the app labels them *Colour preview*. A photo that isn't a white car is refused as a blueprint.
 
-**Where the apps show it:** only after a driver accepts. The rider's trip card shows the driver's own photo (`driver.avatarUrl`), a small photo of the car (`driver.photoUrl`) and the number plate. The ride categories keep their own pictures; the class example (`rideClass`, `/v1/vehicle-library/classes`) is still in the API but the apps and console no longer show or set it.
+**Where the apps show it:** only after a driver accepts. The rider's trip card shows the car (`driver.photoUrl`) as a cut-out with no background, the number plate, and the driver's own photo (`driver.avatarUrl`).
+
+**Photos should be cut-outs:** the whole car, side-front view, on a transparent background (PNG or WebP; the console converts to WebP and keeps the transparency). The API stores whatever is uploaded; it does not remove backgrounds. To cut photos out offline: `pip install "rembg[cpu]" pillow` then `python scripts/cutout-photos.py photo.jpg out.webp` (centres the car on a 960 × 600 transparent canvas, standing on the bottom edge), or `--trim files...` to re-frame cut-outs in place. The first run downloads the rembg model (about 170 MB). The ride categories keep their own pictures; the class example (`rideClass`, `/v1/vehicle-library/classes`) is still in the API but the apps and console no longer show or set it.
 
 **Driver's photo:** upload with purpose `profile_photo`, then `PUT /v1/me/photo {key}` (`DELETE /v1/me/photo` removes it; `GET /v1/me` gives `photoUrl`). Riders only get it as a one-hour signed link inside the trip view of their own trip.
 

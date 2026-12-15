@@ -30,6 +30,20 @@ async function uploadBlob(blob, fallbackType) {
   return r.key;
 }
 
+/** Does the photo have a transparent background (a cut-out)? Looks at the pixels along the edges. */
+async function isCutout(file) {
+  const img = await createImageBitmap(file);
+  const w = Math.min(320, img.width), h = Math.max(1, Math.round(img.height * (w / img.width)));
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  let clear = 0, n = 0;
+  const at = (x, y) => { n++; if (d[(y * w + x) * 4 + 3] < 16) clear++; };
+  for (let x = 0; x < w; x += 2) { at(x, 0); at(x, h - 1); }
+  for (let y = 0; y < h; y += 2) { at(0, y); at(w - 1, y); }
+  return clear / n > 0.8;
+}
+
 /* Blueprint: a photo of a WHITE car is repainted in every other colour in the browser (js/paint.js).
  * Painted at 960 px wide, the size the painter is tuned for. */
 const BP_WHY = { no_body: 'no car body found', not_white: 'the car is not white (or the photo is too dark)', too_small: 'the car is too small in the photo' };
@@ -78,8 +92,9 @@ export default {
             <label for="vl-al">Other names drivers use (optional)</label><input id="vl-al" name="aliases" maxlength="200" placeholder="e.g. V300, V250 (comma between names)">
             <label for="vl-file">Photo</label><input id="vl-file" name="file" type="file" accept="image/jpeg,image/png,image/webp" required>
             ${preview ? html`<img class="vlprev" src="${preview}" alt="Photo to upload">` : ''}
+            <div id="vl-cut" aria-live="polite"></div>
             <div id="vl-bp"></div>
-            <p class="xs mut">Side-front view of the whole car on a plain background works best. Use your own photo or one you have the rights to. The photo is shrunk to 1280 px before it is sent.</p>
+            <p class="xs mut">Upload a cut-out: the whole car, side-front view, with a transparent background (PNG or WebP). Riders see the car on its own, with no box behind it. The console does not remove backgrounds itself; your developer can cut photos out with <code>scripts/cutout-photos.py</code>. Use your own photo or one you have the rights to. The photo is shrunk to 1280 px before it is sent.</p>
             <div id="vl-err" role="alert"></div>
             <button class="btn brand full" type="submit">${ic('check')}Add to library</button>
           </form>
@@ -116,8 +131,21 @@ export default {
       const img = body.querySelector('.vlprev');
       if (img && preview) img.src = preview;
       else if (preview) inp.insertAdjacentHTML('afterend', `<img class="vlprev" src="${preview}" alt="Photo to upload">`);
+      showCut(f);
       showBp();
     });
+    // Tell the admin whether the photo is a cut-out. A photo with a background can still be added.
+    let cutFile = null;
+    async function showCut(f) {
+      const box = body.querySelector('#vl-cut'); cutFile = f;
+      if (!box) return;
+      if (!f) { box.innerHTML = ''; return; }
+      let ok = false;
+      try { ok = await isCutout(f); } catch { ok = false; }
+      if (cutFile !== f) return;
+      set(box, ok ? html`<p class="xs vlcut ok">${ic('check')}Cut-out: the car has no background.</p>`
+        : html`<div class="alert warn vlbp">${ic('alert')}<div class="sm">This photo has a background. Riders will see it as a box around the car. A cut-out (transparent PNG or WebP) looks much neater. You can still add it.</div></div>`);
+    }
     const dropBp = () => { if (bp) for (const p of Object.values(bp.paints)) URL.revokeObjectURL(p.url); bp = null; bpFile = null; };
     // The blueprint panel: only for a white car. It paints the photo in the other colours for the admin to check.
     async function showBp() {
