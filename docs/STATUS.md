@@ -43,7 +43,7 @@ Labels used here:
 | Driver matching, offers, women-only rides | ✅ | |
 | Nearest drivers first, widening circles | ✅ | Offers go one driver at a time, nearest first. The search widens 1.5 → 3 → 5 → 8 → 12 km only when no closer suitable driver is free or all said no. 15 s per driver. Tested with drivers at 1, 4 and 10 km. Circles set in `.env` (`DISPATCH_RINGS_M`). |
 | **Drive My Car**: support partner, insurance and manual-gearbox checks in matching; admin sets partner and insurance | ✅ | The insurance reference is only stored; checking it with an insurer is 🔴 |
-| **FUO VIP Escort**: R45/km for each escort vehicle (1-3), no base fare and no extras; escorted car and registration required; offered only to escort-class drivers (migration 012, 2 tests) | ✅ | 🟡 With 2 or 3 escort vehicles the price is right, but only **one** escort driver is dispatched: sending a convoy of 2-3 drivers to one trip is not built. 🔴 Escort-officer licensing checks (e.g. PSIRA) are not built. 🔴 Not tested on a real phone. |
+| **FUO VIP Escort**: R45/km for each escort vehicle (1-3), **minimum fare R2,000 per booking**, no base fare and no extras; escorted car and registration required; offered only to escort-class drivers (migration 012, 2 tests) | ✅ | 🟡 With 2 or 3 escort vehicles the price is right, but only **one** escort driver is dispatched: sending a convoy of 2-3 drivers to one trip is not built. 🔴 Escort-officer licensing checks (e.g. PSIRA) are not built. 🔴 Not tested on a real phone. |
 | PIN, silent duress, destination hidden before PIN | ✅ | |
 | Live GPS, WebSocket events | ✅ | |
 | **Trip chat** (typed or voice-typed) and quick replies | ✅ | |
@@ -99,6 +99,8 @@ Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service,
 | Destination photography | 🔴 | The prototype uses drawn illustrations. Licensed photos are needed |
 
 ## Mobile app (`apps/mobile`)
+
+Prototype home screen: a **Special services** section (Drive My Car, Executive Shuttle, VIP Escort, FUO Women, FUO Assist, FUO Pets) and the Inter font bundled with the page. 🔴 The mobile app does not have the Special services section yet: those services are booked from its class list and options.
 
 Built and checked in the browser: sign-in, booking (every class, stops, schedule, for someone else, split, company, flight number, Drive My Car details, typed or voice destination), live trip (chat, call, flight card, SOS, lost item), receipt, tip, rating, driver home (online switch, offers, PIN, chat, Drive My Car photos), driver setup (vehicle, document photos, preferences, bank), driver network, safety and trusted contacts, saved places, split requests, alerts, help desk, ID verification, privacy (language, consents, export, delete account), light and dark mode.
 

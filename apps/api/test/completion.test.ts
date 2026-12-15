@@ -376,8 +376,8 @@ describe('FUO VIP Escort', () => {
     const q2 = await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'escort', stops: [place('sandton'), place('melrose')], options: { escortVehicles: 2 } });
     expect(q1.status).toBe(200);
     const km = q1.body.distanceM / 1000;
-    expect(q1.body.fareCents).toBe(Math.round(km * 4500 / 50) * 50);
-    expect(q2.body.fareCents).toBe(Math.round(km * 9000 / 50) * 50);
+    expect(q1.body.fareCents).toBe(Math.max(200000, Math.round(km * 4500 / 50) * 50));   // R45/km, minimum R2,000
+    expect(q2.body.fareCents).toBe(Math.max(200000, Math.round(km * 9000 / 50) * 50));
     expect(q2.body.lines[0].code).toBe('escort');
     expect((await t.call('POST', '/v1/quotes', tok.kagiso, { rideClass: 'escort', stops: [place('sandton'), place('melrose')], options: { escortVehicles: 4 } })).status).toBe(400);
     expect((await t.call('POST', '/v1/trips', tok.kagiso, { quoteId: q2.body.quoteId })).body.error.code).toBe('escort_details');
