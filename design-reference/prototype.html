@@ -584,6 +584,13 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .scr,.shs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .ctabar{position:sticky;bottom:0;margin:10px -16px 0;padding:8px 16px 14px;background:var(--pan);border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 -10px 18px -14px #0006;z-index:4}
 .scr.fm>.sheet:has(.ctabar){padding-bottom:0}
+/* Ride list: plain rows; only the chosen ride has a border. The main button sits with a "book for later" button in one solid bar at the bottom. */
+.sheet .opt.c{border-color:transparent;background:none;box-shadow:none}
+.sheet .opt.c[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--pan));box-shadow:none}
+.ctarow{display:flex;gap:8px;margin-top:6px;align-items:stretch}.ctarow .cta{flex:1;min-width:0;margin-top:0!important;position:static;padding-left:16px;padding-right:16px}.ctarow .cta:not(:has(.cp)){justify-content:center!important}.ctarow .cta>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctaw{flex:none;width:58px;border:0;border-radius:16px;background:var(--pan2);color:var(--ink);display:grid;place-items:center;cursor:pointer}.ctaw svg{width:22px;height:22px}.ctaw[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 22%,var(--pan2));color:var(--acc)}
+.ctabar .payr{padding:4px 4px 2px}.ctabar .payr .ic{width:32px;height:32px;background:none}
+
 .ctabar .payr{margin-top:0;padding:8px 4px}.ctabar .cta{margin-top:8px}
 .cta .cp small{display:block;font-size:calc(11px*var(--fs));font-weight:480;opacity:.75;text-align:right}
 .osum{font-size:calc(12px*var(--fs));color:var(--mut);margin:-2px 2px 8px;font-weight:480}
@@ -1698,7 +1705,7 @@ function pRide(){
   ${rlCard()}
   ${air?`<p class="fxl">${ic('lock')}Fixed airport price. It won't change, even in traffic.</p>`:''}
   <div class="ctabar"><button class="payr" data-a="psh" data-v="pay"><span class="ic">${ic(pmIc())}</span><span><b>${esc(pmTxt())}</b><span class="xs mut">${pp.v?`Voucher −${R(pp.v)} · `:''}${passOn()?'Pass −10% · ':''}${(plen(rlSelR()||r)*KM).toFixed(1)} km · ${mins(plen(rlSelR()||r))} min</span></span><span class="chg">Change</span></button>${S.pay.lock?`<div class="alert warn">${ic('lock')}<div><b>Your wallet is locked</b><div class="sm">Unlock it in Wallet to pay for rides.</div></div></div>`:pp.short?`<div class="alert warn">${ic('wallet')}<div><b>Wallet is ${R(pp.rest-S.pay.wallet)} short</b><button class="btn sm pri" data-a="psh" data-v="top" style="margin-top:8px">Top up</button></div></div>`:''}
-  <button class="btn pri full xl cta" data-a="${vipPend()==='quote'?'vipbook" data-v="quote':'request'}"><span>${vipPend()==='quote'?'Request Custom Quotation':vipPend()==='approve'?'Send for approval':hireOn(ui.cls)?T('Book'):ui.when?T('Schedule'):isParcel(ui.cls)?T('Choose'):T("Let's go with")} ${vipPend()?'':CN[ui.cls]}${PAX[ui.cls]?` · ${paxOf(ui.cls)}`:''}${hireOn(ui.cls)?` · ${ui.hire.days}d`:''}</span><span class="cp">${R(sp?Math.round(pr/(sp+1)*100)/100:pr)}${sp?'<small>your share</small>':''}</span></button></div></div>`;
+  <div class="ctarow"><button class="btn pri full xl cta" data-a="${vipPend()==='quote'?'vipbook" data-v="quote':'request'}"><span>${vipPend()==='quote'?'Request Custom Quotation':vipPend()==='approve'?'Send for approval':hireOn(ui.cls)?T('Book'):ui.when?T('Schedule'):isParcel(ui.cls)?T('Choose'):T("Let's go with")} ${vipPend()?'':CN[ui.cls]}${PAX[ui.cls]?` · ${paxOf(ui.cls)}`:''}${hireOn(ui.cls)?` · ${ui.hire.days}d`:''}</span>${sp||hireOn(ui.cls)||vipPend()?`<span class="cp">${R(sp?Math.round(pr/(sp+1)*100)/100:pr)}${sp?'<small>your share</small>':''}</span>`:''}</button><button class="ctaw" data-a="sh" data-v="when" aria-label="${ui.when?`Change time: ${esc(whenTxt(ui.when))}`:'Book for later'}" aria-pressed="${!!ui.when}">${ic('cal')}</button></div></div></div>`;
  }
  const d=t.did&&D(t.did),du=t.did&&U(t.did);
  if(t.state==='searching'||t.state==='offer'){const pk=P(t.from).p,rr=RINGS[t.ring||0],ak=(t.asked||[]).slice(-1)[0],lim=t.miss?6:3;return `<div class="mapbox tall">${map({drivers:t.cls,route:t.route,from:pk,to:P(t.to).p,key:'p',px:fmW(),rings:{c:pk,r:RINGS.slice(0,(t.ring||0)+1)},view:fmView([[pk[0]-rr,pk[1]-rr],[pk[0]+rr,pk[1]+rr],d&&d.pos],24,'T'+t.id+'s')})}</div>

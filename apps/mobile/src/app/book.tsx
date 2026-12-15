@@ -380,7 +380,7 @@ export default function Book() {
       {shown.map((x) => (
         <Pressable key={x.rideClass} onPress={() => setSel(x.rideClass)} accessibilityRole="radio" accessibilityState={{ selected: sel === x.rideClass }}
           accessibilityLabel={`${x.name}, ${R(x.totalCents)}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10, borderRadius: radius.xl, backgroundColor: c.pan, borderWidth: sel === x.rideClass ? 1.5 : 1, borderColor: sel === x.rideClass ? c.acc : c.line }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10, borderRadius: radius.xl, backgroundColor: sel === x.rideClass ? c.pan : 'transparent', borderWidth: 2, borderColor: sel === x.rideClass ? c.acc : 'transparent' }}>{/* plain rows; only the chosen ride has a border */}
           <Image source={listCarImages[x.rideClass]} style={{ width: 76, height: 41 }} resizeMode="contain" />
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{x.name}</Text>
@@ -499,8 +499,15 @@ export default function Book() {
                 <Button title="Request Custom Quotation" kind={vipNeed === 'quote' ? 'pri' : 'ghost'} onPress={() => book('quote')} busy={busy} disabled={!vipCarOk} />
               </>
             ) : (
-            <Button title={cta} right={R(chosen.totalCents - (promo ? promoOff : 0))} onPress={() => book()} busy={busy}
-              disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
+              {/* The price is on the chosen row above; the button keeps it only when a promo changes it. */}
+              <Button style={{ flex: 1 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
+                disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
+              <Pressable onPress={() => { setShowOpts(true); setSnap('full'); }} accessibilityRole="button" accessibilityLabel={when ? 'Change pickup time' : 'Book for later'}
+                style={({ pressed }) => ({ width: 56, borderRadius: 999, backgroundColor: when ? c.acc : c.pan2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+                <CalIcon color={when ? c.onAcc : c.ink} />
+              </Pressable>
+            </View>
             )}
             </View>
           ) : null}
@@ -536,6 +543,18 @@ export default function Book() {
       <ParcelSheet open={pcOpen} value={pc} onClose={() => setPcOpen(false)}
         onSave={(x) => { setPc(x); setParcel(true); setSel('parcel'); setPcOpen(false); setBookErr(null); }} />
       <WomenOnlyNotice open={noWomen} onClose={() => { setNoWomen(false); if (service === 'women' && !pickup) router.back(); }} name={me?.full_name?.split(' ')[0]} />
+    </View>
+  );
+}
+
+/** Small calendar drawn with views (the app has no icon font): a rounded box, a header line and two rings. */
+function CalIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 20, height: 20 }}>
+      <View style={{ position: 'absolute', left: 1, right: 1, top: 3, bottom: 1, borderWidth: 1.8, borderColor: color, borderRadius: 4 }} />
+      <View style={{ position: 'absolute', left: 1, right: 1, top: 8, height: 1.8, backgroundColor: color }} />
+      <View style={{ position: 'absolute', left: 5.5, top: 0, width: 1.8, height: 5.5, borderRadius: 1, backgroundColor: color }} />
+      <View style={{ position: 'absolute', right: 5.5, top: 0, width: 1.8, height: 5.5, borderRadius: 1, backgroundColor: color }} />
     </View>
   );
 }
