@@ -18,7 +18,6 @@ import type { RouteChoice } from '../api';
 import { RoutePicker } from '../routelock';
 import { useSession } from '../session';
 import { font, homeImages, listCarImages, PARCEL, radius, space, useTheme } from '../theme';
-import { ClassPhotoCard, useClassPhotos } from '../vehiclephoto';
 import { T, Input, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
 import { NavBar } from '../nav';
 import { MapSheet, CentrePin, Snap } from '../mapsheet';
@@ -99,7 +98,6 @@ export default function Book() {
   const [results, setResults] = useState<Found[]>([]);
   const [searching, setSearching] = useState(false);
   const [quotes, setQuotes] = useState<Quote[]>([]);
-  const classPhotos = useClassPhotos();
   const [sel, setSel] = useState(VEHICLE_SERVICES.includes(service) ? service : 'saver');
   const [parcel, setParcel] = useState(false);
   const [pc, setPc] = useState<ParcelContact | null>(null);   // the receiver (sending) or sender (receiving)
@@ -396,7 +394,6 @@ export default function Book() {
           <T v="sm">{more ? 'Show fewer' : 'More rides'}</T>
         </Pressable>
       ) : null}
-      {chosen && !parcel ? <ClassPhotoCard photo={classPhotos[chosen.rideClass]} className={chosen.name} /> : null}
       {chosen && (chosen.safety.pickupZone !== 'green' || chosen.safety.routeCrossesHotspots.length) ? (
         <Alert tone="warn" title={chosen.safety.pickupZone === 'red' ? `Pickup is in a high-risk area: ${chosen.safety.pickupZoneLabel}` : 'Your route passes a reported hotspot'}>
           {chosen.safety.routeCrossesHotspots.join(', ') || chosen.safety.pickupZoneLabel}. FUO watches your trip and will reroute if needed.

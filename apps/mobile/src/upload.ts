@@ -5,7 +5,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { api } from './api';
 
-export type Purpose = 'driver_document' | 'id_document' | 'selfie' | 'lost_item_photo' | 'ticket_attachment' | 'dmc_photo' | 'parcel_photo' | 'company_document';
+export type Purpose = 'driver_document' | 'id_document' | 'selfie' | 'lost_item_photo' | 'ticket_attachment' | 'dmc_photo' | 'parcel_photo' | 'company_document' | 'profile_photo';
 
 export async function pickAndUpload(purpose: Purpose, source: 'camera' | 'library' = 'library', front = false): Promise<string | null> {
   const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();

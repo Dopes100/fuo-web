@@ -7,7 +7,7 @@ import { useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Chip, Input, Alert, errMsg } from '../ui';
 import { pickAndUpload } from '../upload';
 import { DriverEscortCard, checklistWord } from '../escort';
-import { CarPhoto } from '../vehiclephoto';
+import { CarThumb, DriverFace, Plate } from '../vehiclephoto';
 
 const COLOURS = ['white', 'black', 'silver', 'grey', 'red', 'blue', 'green', 'yellow', 'orange', 'brown', 'beige', 'gold', 'maroon'];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -33,12 +33,20 @@ export default function DriverSetup() {
   const suggest = typed.length < 2 ? [] : lib.map((m) => `${m.make} ${m.model}`).filter((n) => n.toLowerCase().includes(typed) && n.toLowerCase() !== typed).slice(0, 4);
   const [b, setB] = useState({ accountHolder: '', bankName: '', branchCode: '', accountType: 'cheque', accountNumber: '' });
   const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
+  const [face, setFace] = useState<{ name: string; url: string | null } | null>(null);
   const load = useCallback(async () => {
-    try { setMe(await api('GET', '/v1/driver/me')); setBank(await api('GET', '/v1/driver/bank-account')); } catch (e) { setErr(errMsg(e)); }
+    try {
+      setMe(await api('GET', '/v1/driver/me')); setBank(await api('GET', '/v1/driver/bank-account'));
+      const u = await api<any>('GET', '/v1/me'); setFace({ name: u.full_name ?? '', url: u.photoUrl ?? null });
+    } catch (e) { setErr(errMsg(e)); }
   }, []);
   useEffect(() => { load(); }, [load]);
   const ok = (m: string) => () => { setMsg(m); setErr(''); return load(); };
   const fail = (e: unknown) => { setErr(errMsg(e)); setMsg(''); };
+
+  // Profile photo: riders see it with the car and plate when this driver accepts their trip.
+  const setPhoto = (source: 'camera' | 'library') => pickAndUpload('profile_photo', source, true)
+    .then((key) => key ? api('PUT', '/v1/me/photo', { key }).then(ok('Photo saved. Riders see it when you accept their trip.')) : undefined).catch(fail);
 
   const upload = (kind: string) => pickAndUpload('driver_document', 'camera')
     .then((key) => key ? api('POST', '/v1/driver/documents', { kind, storageKey: key }).then(ok('Document sent. FUO will review it.')) : undefined).catch(fail);
@@ -50,11 +58,30 @@ export default function DriverSetup() {
       {me?.readiness?.missing?.length ? <Alert tone="warn" title="Before you can go online">{me.readiness.missing.map(checklistWord).join(' · ')}</Alert>
         : me ? <Alert tone="ok" title="Everything is in order" /> : null}
 
+      <T v="h3">Your photo</T>
+      <Card>
+        <Row style={{ gap: 14, alignItems: 'center' }}>
+          <DriverFace url={face?.url} name={face?.name || 'Driver'} size={64} />
+          <T v="sm" style={{ flex: 1 }}>{face?.url ? 'Riders see this photo, your car and your number plate when you accept their trip.'
+            : 'Add a clear photo of your face. Riders see it, with your car and number plate, when you accept their trip, so they know it is you.'}</T>
+        </Row>
+        <Row style={{ gap: 8, flexWrap: 'wrap' }}>
+          <Button title={face?.url ? 'Take a new photo' : 'Take a photo'} kind="acc" onPress={() => setPhoto('camera')} />
+          <Button title="Choose a photo" kind="ghost" onPress={() => setPhoto('library')} />
+        </Row>
+        <T v="xs">Face the camera in good light. No sunglasses, hat or filters.</T>
+      </Card>
+
       <T v="h3">Vehicle</T>
       {me?.readiness?.vehicle ? (
         <Card>
-          {me.readiness.vehicle.photo ? <CarPhoto url={me.readiness.vehicle.photo.url} label={`${me.readiness.vehicle.colour} ${me.readiness.vehicle.make_model}`} plate={me.readiness.vehicle.plate} painted={me.readiness.vehicle.photo.painted} /> : null}
-          <T v="h3">{`${me.readiness.vehicle.colour ?? ''} ${me.readiness.vehicle.make_model ?? ''}`}</T><T v="sm">{me.readiness.vehicle.plate}</T>
+          <Row style={{ gap: 12, alignItems: 'center' }}>
+            {me.readiness.vehicle.photo ? <CarThumb url={me.readiness.vehicle.photo.url} label={`${me.readiness.vehicle.colour} ${me.readiness.vehicle.make_model}`} painted={me.readiness.vehicle.photo.painted} width={132} /> : null}
+            <View style={{ flex: 1, gap: 6, alignItems: 'flex-start' }}>
+              <T v="h3">{`${me.readiness.vehicle.colour ?? ''} ${me.readiness.vehicle.make_model ?? ''}`}</T>
+              {me.readiness.vehicle.plate ? <Plate plate={me.readiness.vehicle.plate} small /> : null}
+            </View>
+          </Row>
           <T v="xs">{me.readiness.vehicle.photo ? (me.readiness.vehicle.photo.painted ? 'Riders see this photo with your plate when you accept a trip. Its colour was painted by computer from a white car of the same model, so it is marked as a colour preview.' : 'Riders see this photo with your plate when you accept a trip.')
             : 'No photo for this make, model and colour yet. Riders see your car’s colour, make and plate. FUO adds photos to the library over time.'}</T>
         </Card>

@@ -93,7 +93,7 @@ export interface Trip {
   riderNeeds?: RiderNeeds | null; languages?: { rider: string; driver: string | null };
   id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;
   pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;
-  driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean } | null;
+  driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean; avatarUrl?: string | null } | null;
   rider?: { name: string };
   /** FUO VIP Escort & Protection: the choices, the provider's decision and the approving company. */
   vip?: any;

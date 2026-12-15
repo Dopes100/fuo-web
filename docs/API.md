@@ -243,7 +243,11 @@ A photo for each make, model and colour. A driver's car is shown with a photo on
 
 **Blueprints.** The staff console repaints a photo of a **white** car in the other 12 colours in the browser (`apps/console/js/paint.js`): it finds the bright, colourless, smooth body panels and recolours them, keeping shading and reflections; glass, wheels, lights and grille are left alone. The admin ticks the colours that look right, and each one is saved with `paintedFrom`. Photos carry `painted: true` and the app labels them *Colour preview*. A photo that isn't a white car is refused as a blueprint.
 
-Also: `GET /v1/ride-classes` gives each class a `photo` (or `null`); a trip's `driver.photoUrl` (and `driver.photoPainted`) and the driver's `PUT /v1/driver/vehicle` and `GET /v1/driver/me` (`readiness.vehicle.photo`) give the matched photo or `null`.
+**Where the apps show it:** only after a driver accepts. The rider's trip card shows the driver's own photo (`driver.avatarUrl`), a small photo of the car (`driver.photoUrl`) and the number plate. The ride categories keep their own pictures; the class example (`rideClass`, `/v1/vehicle-library/classes`) is still in the API but the apps and console no longer show or set it.
+
+**Driver's photo:** upload with purpose `profile_photo`, then `PUT /v1/me/photo {key}` (`DELETE /v1/me/photo` removes it; `GET /v1/me` gives `photoUrl`). Riders only get it as a one-hour signed link inside the trip view of their own trip.
+
+Also: `GET /v1/ride-classes` gives each class a `photo` (or `null`); a trip's `driver.photoUrl` (and `driver.photoPainted`, `driver.avatarUrl`) and the driver's `PUT /v1/driver/vehicle` and `GET /v1/driver/me` (`readiness.vehicle.photo`) give the matched photo or `null`.
 
 ## Help desk
 

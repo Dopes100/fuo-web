@@ -75,6 +75,7 @@ describe('vehicle library', () => {
     expect(trip.driver).toMatchObject({ vehicle: 'VW Polo Vivo', colour: 'Grey', plate: 'HX 42 KL GP' });
     expect(trip.driver.photoUrl).toMatch(/\/v1\/vehicle-library\/[0-9a-f-]{36}\/photo/);
     expect(trip.driver.photoPainted).toBe(false);
+    expect(trip.driver.avatarUrl).toBeNull();   // Thabo has not uploaded a photo
     await t.call('POST', `/v1/trips/${b.body.id}/cancel`, tok.rider, { reason: 'changed_plans' });
   });
 
@@ -169,6 +170,14 @@ describe('vehicle library', () => {
     const naledi = (await t.otpLogin('+27745550122')).accessToken;
     t.clock.t = Date.now();
     await t.call('POST', '/v1/driver/online', naledi, { lat: d2.lat, lng: d2.lng });
+    // Naledi uploads her own photo (face). Riders see it once she accepts.
+    const ph = await t.call('POST', '/v1/uploads', naledi, { purpose: 'profile_photo', contentType: 'image/png', sizeBytes: PNG.length });
+    expect(ph.status).toBe(200);
+    const pu = new URL(ph.body.upload.url);
+    expect((await t.app.inject({ method: 'PUT', url: pu.pathname + pu.search, headers: { 'content-type': 'image/png' }, payload: PNG })).statusCode).toBe(200);
+    expect((await t.call('PUT', '/v1/me/photo', tok.rider, { key: ph.body.key })).body.error.code).toBe('upload_unknown');   // not the rider's file
+    expect((await t.call('PUT', '/v1/me/photo', naledi, { key: ph.body.key })).body.photoUrl).toMatch(/^http/);
+    expect((await t.call('GET', '/v1/me', naledi)).body.photoUrl).toMatch(/^http/);
     const q = (await t.call('POST', '/v1/quotes', tok.rider, { rideClass: 'economy', stops: [A, B] })).body;
     const bk = await t.call('POST', '/v1/trips', tok.rider, { quoteId: q.quoteId });
     const o = await t.call('GET', '/v1/driver/offer', naledi);
@@ -176,6 +185,9 @@ describe('vehicle library', () => {
     const trip = (await t.call('GET', `/v1/trips/${bk.body.id}`, tok.rider)).body;
     expect(trip.driver).toMatchObject({ vehicle: 'Toyota Corolla', colour: 'Silver', plate: 'JT 19 PM GP', photoPainted: true });
     expect(trip.driver.photoUrl).toBe(m.photo.url);
+    const face = await t.app.inject({ method: 'GET', url: pathOf(trip.driver.avatarUrl) });
+    expect(face.statusCode).toBe(200);
+    expect(face.rawPayload.equals(PNG)).toBe(true);
     await t.call('POST', `/v1/trips/${bk.body.id}/cancel`, tok.rider, { reason: 'changed_plans' });
     await t.call('POST', '/v1/driver/offline', naledi);
     // A red Corolla gets the painted red one.

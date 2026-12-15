@@ -134,14 +134,14 @@ export async function deleteMyAccount(ctx: Ctx, user: AuthUser) {
       throw conflict('trip_open', 'Finish or cancel your trips first');
     const d = await one(c, `SELECT coalesce(-sum(e.amount_cents),0)::bigint AS owed FROM ledger_accounts a JOIN ledger_entries e ON e.account_id = a.id WHERE a.code = $1`, [`driver_payable:${user.id}`]);
     if (Number(d?.owed ?? 0) > 0) throw conflict('earnings_owed', 'FUO still owes you earnings. We will pay them out first, then you can delete your account.');
-    await c.query(`UPDATE users SET full_name = 'Deleted user', phone = NULL, email = $2, status = 'banned', deleted_at = now() WHERE id = $1`, [user.id, `deleted+${user.id}@invalid.fuo`]);
+    await c.query(`UPDATE users SET full_name = 'Deleted user', phone = NULL, email = $2, status = 'banned', deleted_at = now(), photo_key = NULL WHERE id = $1`, [user.id, `deleted+${user.id}@invalid.fuo`]);
     for (const sql of ['DELETE FROM saved_places WHERE user_id = $1', 'DELETE FROM trusted_contacts WHERE user_id = $1', 'DELETE FROM devices WHERE user_id = $1',
       'DELETE FROM family_members WHERE owner_id = $1', 'UPDATE payment_methods SET deleted_at = now(), token = NULL WHERE user_id = $1',
       'UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', 'DELETE FROM credentials WHERE user_id = $1',
       `UPDATE identity_documents SET number_enc = 'erased', document_key = NULL, selfie_key = NULL WHERE user_id = $1`,
       'DELETE FROM driver_bank_accounts WHERE driver_id = $1'])
       await c.query(sql, [user.id]);
-    await c.query(`UPDATE uploads SET status = 'deleted' WHERE owner_id = $1 AND purpose IN ('id_document','selfie')`, [user.id]);
+    await c.query(`UPDATE uploads SET status = 'deleted' WHERE owner_id = $1 AND purpose IN ('id_document','selfie','profile_photo')`, [user.id]);
     await audit(c, user, 'privacy.account_deleted', 'user', user.id);
     return { deleted: true };
   });

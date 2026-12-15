@@ -54,12 +54,12 @@ async function blueprint(file) {
 export default {
   id: 'vehicles', title: 'Vehicle library', nav: 'Vehicles', icon: 'car', roles: ['admin'],
   mount({ head, body }) {
-    let rows = null, missing = [], classes = [], alive = true, preview = null, prefill = null, bp = null, bpFile = null, bpOn = true;
+    let rows = null, missing = [], alive = true, preview = null, prefill = null, bp = null, bpFile = null, bpOn = true;
 
     function render() {
       const r = Array.isArray(rows) ? rows : [];
       const live = r.filter((x) => x.active);
-      set(head, header({ title: 'Vehicle library', sub: 'Upload a photo for each make, model and colour. Riders see the photo of the car that is coming, with the driver’s number plate.', kpis: [
+      set(head, header({ title: 'Vehicle library', sub: 'Upload a photo for each make, model and colour. When a driver accepts a trip, the rider sees the photo of that car with the driver’s number plate and the driver’s own photo. Ride categories keep their own pictures.', kpis: [
         { icon: 'car', value: Array.isArray(rows) ? live.length : '…', label: 'photos in use' },
         { icon: 'check', value: live.reduce((n, x) => n + (x.vehiclesMatched || 0), 0), label: 'drivers’ cars with a photo' },
         { icon: 'alert', value: missing.reduce((n, m) => n + m.count, 0), label: 'cars still without a photo' },
@@ -76,8 +76,6 @@ export default {
             <label>Colour</label>
             <div class="chips" role="radiogroup" aria-label="Colour">${COLOURS.map((c) => html`<label class="chip"><input type="radio" name="colour" value="${c}" ${p.colour === c ? html`checked` : ''}>${swatch(c)}${words(c)}</label>`)}</div>
             <label for="vl-al">Other names drivers use (optional)</label><input id="vl-al" name="aliases" maxlength="200" placeholder="e.g. V300, V250 (comma between names)">
-            <label for="vl-cls">Use as the example photo for a ride class (optional)</label>
-            <select id="vl-cls" name="rideClass"><option value="">No, just match drivers’ cars</option>${classes.map((c) => html`<option value="${c.key}">${c.name}${c.photo ? ` (replaces ${c.photo.make} ${c.photo.model})` : ''}</option>`)}</select>
             <label for="vl-file">Photo</label><input id="vl-file" name="file" type="file" accept="image/jpeg,image/png,image/webp" required>
             ${preview ? html`<img class="vlprev" src="${preview}" alt="Photo to upload">` : ''}
             <div id="vl-bp"></div>
@@ -94,22 +92,20 @@ export default {
           ${!rows ? html`<div class="card empty"><span class="spin"></span> Loading…</div>` : rows instanceof Error ? failed(rows) : r.length ? html`<div class="vlgrid">${r.map((x) => html`<div class="card flush vlcard ${x.active ? '' : 'off'}">
             <img src="${x.photoUrl}" alt="${`${words(x.colour)} ${x.make} ${x.model}`}" loading="lazy">
             <div class="row between nw" style="margin-top:10px"><b>${x.make} ${x.model}</b>${x.active ? '' : tag('', 'Off')}</div>
-            <div class="row sm" style="margin-top:4px">${swatch(x.colour)}${words(x.colour)}${x.rideClass ? html` · ${tag('blue', `Example for ${(classes.find((c) => c.key === x.rideClass) || {}).name || words(x.rideClass)}`)}` : ''}</div>
+            <div class="row sm" style="margin-top:4px">${swatch(x.colour)}${words(x.colour)}</div>
             ${x.aliases && x.aliases.length ? html`<div class="xs mut" style="margin-top:4px">Also: ${x.aliases.join(', ')}</div>` : ''}
             ${x.painted ? html`<div style="margin-top:6px">${tag('', 'Painted from blueprint')}</div>` : r.some((y) => y.paintedFrom === x.id && y.active) ? html`<div style="margin-top:6px">${tag('green', `Blueprint · ${r.filter((y) => y.paintedFrom === x.id && y.active).length} painted colours`)}</div>` : ''}
             <div class="xs mut" style="margin-top:4px">${x.vehiclesMatched} driver car${x.vehiclesMatched === 1 ? '' : 's'} · ${x.demoPhoto ? 'demo photo' : `added ${when(x.createdAt)}`}</div>
             <div class="row" style="margin-top:10px;flex-wrap:wrap">
               ${x.active ? html`<button class="btn xs ghost" data-a="off" data-v="${x.id}">Turn off</button>` : html`<button class="btn xs ghost" data-a="on" data-v="${x.id}">Turn on</button>`}
-              ${x.rideClass ? html`<button class="btn xs ghost" data-a="nocls" data-v="${x.id}">Not a class example</button>` : ''}
             </div></div>`)}</div>` : html`<div class="card flush">${empty('No photos yet. Add the first one on the left.')}</div>`}
         </div></div>`);
     }
 
     async function load() {
-      const [a, b, c] = await Promise.allSettled([api.get('/v1/admin/vehicle-library'), api.get('/v1/admin/vehicle-library/missing'), api.get('/v1/ride-classes')]);
+      const [a, b] = await Promise.allSettled([api.get('/v1/admin/vehicle-library'), api.get('/v1/admin/vehicle-library/missing')]);
       rows = a.status === 'fulfilled' ? a.value : a.reason;
       missing = b.status === 'fulfilled' ? b.value : [];
-      classes = c.status === 'fulfilled' ? c.value : [];
       if (alive) render();
     }
 
@@ -158,7 +154,7 @@ export default {
         const useBp = colour === 'white' && bpOn && bp && bp.ok && bpFile === file;
         const imageKey = useBp ? await uploadBlob(bp.base, 'image/webp') : await uploadPhoto(file);
         const aliases = form.aliases.value.split(',').map((s) => s.trim()).filter(Boolean);
-        const r = await api.post('/v1/admin/vehicle-library', { make, model, colour, imageKey, ...(aliases.length ? { aliases } : {}), ...(form.rideClass.value ? { rideClass: form.rideClass.value } : {}) });
+        const r = await api.post('/v1/admin/vehicle-library', { make, model, colour, imageKey, ...(aliases.length ? { aliases } : {}) });
         let painted = 0, kept = 0;
         if (useBp) {
           const todo = Object.entries(bp.paints).filter(([, p]) => p.keep);
@@ -185,11 +181,11 @@ export default {
       render();
       body.querySelector('#vl-file')?.focus();
     });
-    const offAct = on(body, 'click', '[data-a=off],[data-a=on],[data-a=nocls]', async (e, b) => {
+    const offAct = on(body, 'click', '[data-a=off],[data-a=on]', async (e, b) => {
       const a = b.dataset.a;
       if (a === 'off' && !(await confirmBox('Turn this photo off?', 'Riders stop seeing it for matching cars. You can turn it on again later.', 'Turn off'))) return;
-      const patch = a === 'nocls' ? { rideClass: null } : { active: a === 'on' };
-      const r = await act(b, () => api.api(`/v1/admin/vehicle-library/${b.dataset.v}`, { method: 'PATCH', body: patch }), a === 'nocls' ? 'No longer a class example' : a === 'on' ? 'Photo turned on' : 'Photo turned off');
+      const patch = { active: a === 'on' };
+      const r = await act(b, () => api.api(`/v1/admin/vehicle-library/${b.dataset.v}`, { method: 'PATCH', body: patch }), a === 'on' ? 'Photo turned on' : 'Photo turned off');
       if (r) load();
     });
     load();

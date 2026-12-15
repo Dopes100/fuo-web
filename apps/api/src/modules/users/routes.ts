@@ -8,6 +8,8 @@ import { pointWkt } from '../../lib/geo.js';
 import { walletBalance, topUp } from '../payments/service.js';
 import { evaluate, myReferral } from '../payments/promos.js';
 import { LANGUAGES } from '../../providers/ai.js';
+import { requireUpload } from '../uploads/service.js';
+import { audit } from '../../lib/audit.js';
 
 /** What a rider can tell the driver before pickup. */
 export const AccessNeeds = z.object({
@@ -23,7 +25,26 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
         rp.women_only_pref, rp.wait_until_inside, rp.record_audio, rp.chat_pref, rp.pass_active_until, rp.loyalty_points
       FROM users u LEFT JOIN rider_profiles rp ON rp.user_id = u.id WHERE u.id = $1`, [user.id]);
     if (!u) throw notFound('User');
-    return { ...u, roles: user.roles };
+    const pk = (await one(ctx.db, 'SELECT photo_key FROM users WHERE id = $1', [user.id]))?.photo_key;
+    return { ...u, roles: user.roles, photoUrl: pk ? (await ctx.storage.signDownload(pk, 3600)).url : null };
+  });
+
+  // Profile photo. Drivers: riders see it, with the car photo and plate, once you accept their trip.
+  route(app, ctx, { method: 'PUT', url: '/v1/me/photo', tags, summary: 'Set my profile photo (upload it first, purpose profile_photo). Riders see a driver\'s photo once the driver accepts their trip',
+    body: z.object({ key: z.string().max(300) }) },
+  async ({ user, body }) => {
+    await requireUpload(ctx, body.key, user.id, ['profile_photo']);
+    const old = (await one(ctx.db, 'SELECT photo_key FROM users WHERE id = $1', [user.id]))?.photo_key;
+    await ctx.db.query('UPDATE users SET photo_key = $2 WHERE id = $1', [user.id, body.key]);
+    if (old && old !== body.key) await ctx.db.query(`UPDATE uploads SET status = 'deleted' WHERE key = $1`, [old]);
+    await audit(ctx.db, user, 'profile.photo_set', 'user', user.id);
+    return { photoUrl: (await ctx.storage.signDownload(body.key, 3600)).url };
+  });
+  route(app, ctx, { method: 'DELETE', url: '/v1/me/photo', tags, summary: 'Remove my profile photo' }, async ({ user }) => {
+    const old = (await one(ctx.db, 'SELECT photo_key FROM users WHERE id = $1', [user.id]))?.photo_key;
+    await ctx.db.query('UPDATE users SET photo_key = NULL WHERE id = $1', [user.id]);
+    if (old) await ctx.db.query(`UPDATE uploads SET status = 'deleted' WHERE key = $1`, [old]);
+    return { photoUrl: null };
   });
 
   route(app, ctx, { method: 'PATCH', url: '/v1/me', tags, summary: 'Update my name, language, gender and ride preferences',

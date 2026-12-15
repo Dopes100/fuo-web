@@ -24,6 +24,7 @@ PostgreSQL 16 with PostGIS 3.4. 67 tables in 9 migrations. Every table has a pri
 | 009 corporate and network | `organisations`, `cost_centres`, `org_members`, `travel_policies`, `org_invoices`, `network_posts`, `moderation_actions`, `alerts`, `notifications` (outbox) |
 | 010–022 | Features added later (uploads, Getaway, parcels, security companies, language access, route lock and others); see `db/migrations/` |
 | 023 vehicle library | `vehicle_models`: one photo per make, model and colour, optional ride-class example; adds the `vehicle_photo` upload purpose |
+| 025 profile photo | `users.photo_key`: the driver's (or rider's) own photo; adds the `profile_photo` upload purpose |
 | 024 vehicle blueprints | `vehicle_models.painted_from`: the white photo a computer-painted colour was made from (null for a real photo) |
 
 Some tables exist so the data model is complete but are not used by any endpoint yet: `family_members`, `camera_installs`, `dress_code_acks`, `recordings`, `vouchers` and `voucher_redemptions`, and `fare_splits` charging. See [STATUS.md](STATUS.md).
