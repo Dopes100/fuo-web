@@ -582,7 +582,8 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .hbk{margin-top:12px}.hbk .li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
 .xc{margin-top:10px}
 .scr,.shs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.ctabar{position:sticky;bottom:0;margin:10px -16px -6px;padding:12px 16px 16px;background:linear-gradient(180deg,transparent,var(--pan) 16px);z-index:4}
+.ctabar{position:sticky;bottom:0;margin:10px -16px 0;padding:8px 16px 14px;background:var(--pan);border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 -10px 18px -14px #0006;z-index:4}
+.scr.fm>.sheet:has(.ctabar){padding-bottom:0}
 .ctabar .payr{margin-top:0;padding:8px 4px}.ctabar .cta{margin-top:8px}
 .cta .cp small{display:block;font-size:calc(11px*var(--fs));font-weight:480;opacity:.75;text-align:right}
 .osum{font-size:calc(12px*var(--fs));color:var(--mut);margin:-2px 2px 8px;font-weight:480}
