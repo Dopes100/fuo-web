@@ -1327,7 +1327,7 @@ function pRide(){
   if(!ok)return `<div class="hmx"><img class="hmbg" src="car/hero_coast.webp" alt="" decoding="async"><div class="hmshade"></div>
   <div class="hmtop">${LOGO}<button class="roundb" data-a="ptab" data-v="safety" aria-label="Safety centre">${ic('shield')}</button></div>
   <div class="hmhi"><p class="ey">Welcome to FUO</p><h2>${greet()}, ${esc(me.name.split(' ')[0])}</h2><p class="hmsf">${ic('shieldc')}Your safety is our #1 priority</p></div>
-  <div class="hmcard">${B||ST.length?where:`<div class="hmtr"><button class="hmto" data-a="wgo"><span class="ic">${ic('search')}</span><b>${T('Where to?')}</b></button><button class="mic" data-a="mic" data-v="wto" aria-label="Say where you're going">${ic('mic')}</button></div>`}
+  <div class="hmcard">${B||ST.length?where:`<div class="hmtr"><button class="hmto" data-a="wgo"><span class="ic">${ic('search')}</span><b>${T("Let's go")}</b></button><button class="mic" data-a="mic" data-v="wto" aria-label="Say where you're going">${ic('mic')}</button></div>`}
   <div class="hmpr"><button class="hmt" data-a="gwsoon"><img src="car/gw_coast.webp" alt="" class="hmtb"><span class="hmtk">Coming soon</span><span class="hmtt"><b>Holiday &amp; Getaway</b><span>Your driver for the holidays</span></span></button><button class="hmt hmts" data-a="spxo"><span class="hmti">${pic('car/fuo/svc_exec.webp?v=10')}</span><span class="hmtt"><b>Special services</b><span>Chauffeur, escort and more</span></span></button></div></div></div>`;
   const n=optN(),sum=optSum(),pr=priceOf(r,ui.cls,paxOf(ui.cls)),sp=splitN();
   const chips=[`<button class="ochip" data-a="sh" data-v="when" aria-pressed="${!!ui.when}">${ic('clock')}${ui.when?esc(whenTxt(ui.when)):T('Now')}${ic('down')}</button>`,
