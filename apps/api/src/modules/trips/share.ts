@@ -18,7 +18,7 @@ export interface ParcelContact { role: 'sending' | 'receiving'; name: string; ph
 /** Called once, when a driver accepts. Queues the messages in the notifications outbox. */
 export async function shareTrip(ctx: Ctx, tripId: string) {
   const t = await one(ctx.db, `SELECT t.id, t.ref, t.parcel, t.booked_for, t.track_token, t.pickup_address, t.dropoff_address,
-      ru.full_name AS rider_name, du.full_name AS driver_name, du.phone AS driver_phone, v.make_model, v.colour, v.plate, p.pin
+      ru.full_name AS rider_name, du.full_name AS driver_name, du.phone AS driver_phone, v.make_model, v.colour, v.plate, p.pin, t.delivery_code
     FROM trips t JOIN users ru ON ru.id = t.rider_id LEFT JOIN users du ON du.id = t.driver_id LEFT JOIN vehicles v ON v.id = t.vehicle_id
     LEFT JOIN pins p ON p.trip_id = t.id WHERE t.id = $1`, [tripId]);
   if (!t || !t.track_token || (!t.parcel && !t.booked_for)) return { sent: 0 };
@@ -31,8 +31,8 @@ export async function shareTrip(ctx: Ctx, tripId: string) {
     const pc = t.parcel as ParcelContact;
     to = pc.phone; name = pc.name; channels = pc.share?.length ? pc.share : ['sms', 'whatsapp']; template = 'parcel_track';
     text = pc.role === 'sending'
-      ? `FUO: ${rider} is sending you a parcel (${t.ref}). Driver: ${driver}.${callDriver} Track it live: ${link}`
-      : `FUO: ${rider} booked a FUO driver to collect a parcel from you at ${t.pickup_address} (${t.ref}). Driver: ${driver}.${callDriver} Only hand it to this car. Track it live: ${link}`;
+      ? `FUO: ${rider} is sending you a parcel (${t.ref}). Driver: ${driver}.${callDriver} Your drop-off code is ${t.delivery_code}: give it to the driver only once you have checked the parcel. Never share it before. Track it live: ${link}`
+      : `FUO: ${rider} booked a FUO driver to collect a parcel from you at ${t.pickup_address} (${t.ref}). Driver: ${driver}.${callDriver} Only hand it to this car. The driver will ask you for the pickup PIN ${t.pin ?? '-'} and take a photo of the parcel; check the photo on the tracking page. Track it live: ${link}`;
   } else {
     const b = t.booked_for as { name: string; phone: string };
     to = b.phone; name = b.name; channels = ['sms']; template = 'ride_for_you';
@@ -54,7 +54,7 @@ export async function shareTrip(ctx: Ctx, tripId: string) {
 
 /** Public tracking page data: no sign-in, only for people who have the link, only while the trip is live (and 2 hours after). */
 export async function track(ctx: Ctx, token: string) {
-  const t = await one(ctx.db, `SELECT t.ref, t.status, t.ride_class, t.parcel IS NOT NULL AS is_parcel, t.parcel->>'role' AS role, t.pickup_address, t.dropoff_address,
+  const t = await one(ctx.db, `SELECT t.id, t.ref, t.status, t.handover_checked, t.watch, t.due_at, t.ride_class, t.parcel IS NOT NULL AS is_parcel, t.parcel->>'role' AS role, t.pickup_address, t.dropoff_address,
       t.completed_at, t.cancelled_at, du.full_name AS driver_name, du.phone AS driver_phone, v.make_model, v.colour, v.plate,
       ST_Y(dp.location::geometry) AS lat, ST_X(dp.location::geometry) AS lng, dp.updated_at AS at
     FROM trips t LEFT JOIN users du ON du.id = t.driver_id LEFT JOIN vehicles v ON v.id = t.vehicle_id
@@ -67,6 +67,17 @@ export async function track(ctx: Ctx, token: string) {
     from: t.pickup_address, to: t.dropoff_address,
     driver: t.driver_name ? { name: t.driver_name.split(' ')[0], vehicle: t.make_model, colour: t.colour, plate: t.plate, phone: live ? t.driver_phone : null } : null,
     driverLocation: live && t.lat != null ? { lat: t.lat, lng: t.lng, at: t.at } : null,
+    ...(t.is_parcel ? await (async () => {
+      const ph = await one(ctx.db, `SELECT upload_key, created_at FROM trip_photos WHERE trip_id = $1 AND stage = 'before' ORDER BY created_at LIMIT 1`, [t.id]);
+      return {
+        // The receiver sees it so they recognise the parcel at the door; the sender confirms it is theirs.
+        parcelPhoto: ph ? await ctx.storage.signDownload(ph.upload_key) : null,
+        handover: t.handover_checked ? { ok: t.handover_checked.ok } : null,
+        canConfirm: t.role === 'receiving' && !!ph && !t.handover_checked,
+        late: t.status === 'in_progress' && !!t.due_at && new Date(t.due_at).getTime() < ctx.now().getTime(),
+        security: t.watch?.recoverAt ? 'recovery' : t.watch?.alertAt ? 'control_room' : null,
+      };
+    })() : {}),
   };
 }
 
@@ -82,5 +93,9 @@ async function go(){try{const r=await fetch('/v1/track/${token}');if(!r.ok){docu
 const done=t.kind==='parcel'&&t.status==='completed';document.getElementById('h').textContent=(t.kind==='parcel'?'Parcel ':'Ride ')+t.ref;
 document.getElementById('b').innerHTML='<span class="st">'+e(done?'Delivered':S[t.status]||t.status)+'</span><div class="card"><div class="mut">From</div><b>'+e(t.from)+'</b><div class="mut" style="margin-top:6px">To</div><b>'+e(t.to)+'</b></div>'+
 (t.driver?'<div class="card"><div class="mut">Driver</div><b>'+e(t.driver.name)+'</b> · '+e([t.driver.colour,t.driver.vehicle].filter(Boolean).join(' '))+'<div style="font-size:20px;letter-spacing:.08em;margin-top:6px">'+e(t.driver.plate||'')+'</div>'+(t.driver.phone?'<a class="btn" href="tel:'+e(t.driver.phone)+'">Call the driver</a>':'')+'</div>':'')+
+(t.parcelPhoto?'<div class="card"><div class="mut">Parcel photo from the pickup</div><img src="'+e(t.parcelPhoto)+'" alt="Parcel" style="width:100%;border-radius:12px;margin-top:8px">'+(t.canConfirm?'<a class="btn" href="#" onclick="ck(true);return false">Yes, that is the parcel I handed over</a><a class="btn" style="background:#b4412e" href="#" onclick="ck(false);return false">That is not my parcel</a>':t.handover?'<div class="mut" style="margin-top:6px">'+(t.handover.ok?'Sender confirmed this is the parcel':'Sender says this is NOT their parcel. FUO is checking.')+'</div>':'')+'</div>':'')+
+(t.security?'<div class="card" style="border:1px solid #b4412e"><b>FUO security is following this parcel</b><div class="mut">'+(t.security==='recovery'?'A response unit has been sent to the driver.':'The control room is tracking the car and calling the driver.')+'</div></div>':t.late?'<div class="card"><b>Running late</b><div class="mut">FUO has asked the driver to check in.</div></div>':'')+
+(t.kind==='parcel'&&t.role==='sending'&&t.status!=='completed'?'<div class="card"><b>Your drop-off code</b><div class="mut">It is in your SMS or WhatsApp. Check the parcel first, then give the code to the driver. The driver cannot finish without it.</div></div>':'')+
 (t.driverLocation?'<a class="btn" href="https://maps.google.com/?q='+t.driverLocation.lat+','+t.driverLocation.lng+'">See the car on the map</a>':'')}catch(x){}}
+async function ck(ok){await fetch('/v1/track/${token}/parcel-check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ok})});go()}
 go();setInterval(go,10000)</script></body></html>`;

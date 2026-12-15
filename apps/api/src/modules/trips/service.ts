@@ -2,6 +2,7 @@
  * Trips: quote -> request -> (dispatch) -> accept -> arrive -> PIN -> in progress -> complete -> charge.
  */
 import { newTrackToken, trackUrl, type ParcelContact } from './share.js';
+import { newDeliveryCode, startWatch, parcelView, MAX_CODE_TRIES } from './parcelguard.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { ch } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
@@ -123,6 +124,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, scheduled ? 'scheduled' : 'requested',
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
        pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort, r.parcel ?? null, trackToken]);
+    if (r.parcel) await c.query('UPDATE trips SET delivery_code = $2 WHERE id = $1', [t.id, newDeliveryCode()]);
     for (const [i, s] of stops.entries()) await c.query('INSERT INTO trip_stops (trip_id, seq, location, address) VALUES ($1,$2,$3::geography,$4)', [t.id, i, pointWkt(s), s.address]);
     if (r.splitWith?.length) {
       // Estimated shares; the exact shares are worked out from the final amount when the trip is charged.
@@ -182,6 +184,7 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     escort: t.escort ?? null,
     // Deliveries: the other person. The driver sees the name and number so they can call them; the rider sees the tracking link that was shared.
     parcel: t.parcel ?? null,
+    parcelCheck: await parcelView(ctx, t, who),
     trackUrl: who === 'rider' && t.track_token ? trackUrl(ctx, t.track_token) : undefined,
     // Drive My Car: who drives your car, and the partner who follows in the support car.
     dmc: t.dmc ? { ...t.dmc, supportPartner: t.support_partner ?? null,
@@ -230,12 +233,15 @@ export async function verifyPin(ctx: Ctx, user: AuthUser, id: string, entered: s
     if (t.driver_id !== user.id) throw forbidden();
     if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'before'`, [id])))
       throw badRequest('photos_before', "Take photos of the client's car before you start");
+    if (t.parcel && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'before'`, [id])))
+      throw badRequest('parcel_photo', 'Take a photo of the parcel before you start');
     const p = await one(c, 'SELECT * FROM pins WHERE trip_id = $1 FOR UPDATE', [id]);
     if (p.attempts >= 5) throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
     const r = checkPin(p.pin, entered);
     if (r === 'wrong') throw Object.assign(badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.'), { pinWrong: true });
     duress = r === 'duress';
     await c.query(`UPDATE pins SET verified_at = now() ${duress ? ', duress_at = now()' : ''} WHERE trip_id = $1`, [id]);
+    if (t.parcel) await startWatch(c, id, ctx.now());
     return {};   // the event looks identical either way
   }).catch(async (e) => {
     // Count the wrong attempt after the transaction has rolled back (and released the row lock).
@@ -246,13 +252,26 @@ export async function verifyPin(ctx: Ctx, user: AuthUser, id: string, entered: s
   return getTrip(ctx, user, id);
 }
 
-export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boolean) {
+export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boolean, deliveryCode?: string) {
   await move(ctx, user, id, 'completed', async (c, t) => {
+    if (t.parcel) {
+      // No photo at the door and no code from the receiver, no completed delivery (admins can close it from the console).
+      if (!(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'after'`, [id])))
+        throw badRequest('parcel_photo', 'Take a photo of the parcel at the drop-off');
+      if (!user.roles.includes('admin')) {
+        if (t.delivery_attempts >= MAX_CODE_TRIES) throw badRequest('code_locked', 'Too many wrong codes. Call FUO support.');
+        if (!deliveryCode) throw badRequest('code_needed', "Ask the receiver for the drop-off code");
+        if (deliveryCode !== t.delivery_code) throw Object.assign(badRequest('code_wrong', 'That code does not match. Ask the receiver to check their SMS or app.'), { codeWrong: true });
+      }
+    }
     if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'after'`, [id])))
       throw badRequest('photos_after', "Take photos of the client's car at drop-off before you finish");
     // Waiting fee is charged only if the driver actually waited.
     if (!waited && t.waiting_fee_cents) await c.query('UPDATE trips SET waiting_fee_cents = 0 WHERE id = $1', [id]);
     await c.query('UPDATE trip_stops SET reached_at = coalesce(reached_at, now()) WHERE trip_id = $1', [id]);
+  }).catch(async (e) => {
+    if (e.codeWrong) await ctx.db.query('UPDATE trips SET delivery_attempts = delivery_attempts + 1 WHERE id = $1', [id]);
+    throw e;
   });
   const payment = await chargeTrip(ctx, id);
   const trip = await getTrip(ctx, user, id);

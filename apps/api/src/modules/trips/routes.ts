@@ -4,8 +4,10 @@ import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
 import * as trips from './service.js';
 import { track, trackPage } from './share.js';
+import { confirmHandover, stillOk } from './parcelguard.js';
+import { notFound, forbidden } from '../../lib/errors.js';
 import { tip } from '../payments/service.js';
-import { many } from '../../db/pool.js';
+import { many, one } from '../../db/pool.js';
 
 const Stop = LatLng.extend({ address: z.string().trim().min(1).max(200) });
 const Options = z.object({
@@ -53,6 +55,24 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'GET', url: '/v1/trips', tags, summary: 'My trips (rider or driver)' }, ({ user }) => trips.myTrips(ctx, user));
   route(app, ctx, { method: 'GET', url: '/v1/track/:token', auth: 'public', tags, summary: 'Live tracking for the parcel receiver/sender or the person a ride is for (from the shared link)',
     params: z.object({ token: z.string().min(10).max(40) }) }, ({ params }) => track(ctx, params.token));
+  const Check = z.object({ ok: z.boolean(), note: z.string().max(200).optional() });
+  route(app, ctx, { method: 'POST', url: '/v1/track/:token/parcel-check', auth: 'public', tags, summary: 'Sender (from the tracking link): the pickup photo is / is not my parcel',
+    params: z.object({ token: z.string().min(10).max(40) }), body: Check, rateLimit: { max: 10, timeWindow: '10 minutes' } },
+  async ({ params, body }) => {
+    const t = await one(ctx.db, 'SELECT id FROM trips WHERE track_token = $1', [params.token]);
+    if (!t) throw notFound('Tracking link');
+    return confirmHandover(ctx, t.id, body.ok, 'sender', body.note);
+  });
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/parcel-check', tags, summary: 'Rider (sending): the pickup photo is / is not my parcel', params: IdParam, body: Check },
+  async ({ user, params, body }) => {
+    const t = await one(ctx.db, 'SELECT rider_id FROM trips WHERE id = $1', [params.id]);
+    if (!t) throw notFound('Trip');
+    if (t.rider_id !== user.id) throw forbidden();
+    return confirmHandover(ctx, params.id, body.ok, 'rider', body.note);
+  });
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/still-ok', tags, roles: ['driver'], summary: "Driver: answer FUO's \"Are you still OK?\" on a late delivery",
+    params: IdParam, body: z.object({ note: z.string().max(200).optional() }) },
+  ({ user, params, body }) => stillOk(ctx, user, params.id, body.note));
   // The link itself (PUBLIC_URL/t/<token>): a small page that any phone browser can open.
   app.get<{ Params: { token: string } }>('/t/:token', async (req, reply) => {
     if (!/^[\w-]{10,40}$/.test(req.params.token)) return reply.code(404).send('Not found');
@@ -68,8 +88,8 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
     params: IdParam, body: z.object({ pin: z.string().regex(/^\d{4}$/), location: LatLng.optional() }) },
   ({ user, params, body }) => trips.verifyPin(ctx, user, params.id, body.pin, body.location));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/complete', tags, roles: ['driver', 'admin'], summary: 'Driver: trip finished (charges the rider)',
-    params: IdParam, body: z.object({ waitedUntilInside: z.boolean().default(false) }) },
-  ({ user, params, body }) => trips.complete(ctx, user, params.id, body.waitedUntilInside));
+    params: IdParam, body: z.object({ waitedUntilInside: z.boolean().default(false), deliveryCode: z.string().regex(/^\d{4}$/).optional() }) },
+  ({ user, params, body }) => trips.complete(ctx, user, params.id, body.waitedUntilInside, body.deliveryCode));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/rating', tags, summary: 'Rate the other person',
     params: IdParam, body: z.object({ stars: z.number().int().min(1).max(5), tags: z.array(z.string().max(30)).max(6).default([]), comment: z.string().max(500).optional() }) },
   ({ user, params, body }) => trips.rate(ctx, user, params.id, body.stars, body.tags, body.comment));

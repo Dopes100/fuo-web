@@ -37,12 +37,13 @@ export async function addPhoto(ctx: Ctx, user: AuthUser, tripId: string, stage: 
   const t = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [tripId]);
   if (!t) throw notFound('Trip');
   if (t.driver_id !== user.id) throw forbidden();
-  if (t.ride_class !== 'dmc') throw badRequest('not_dmc', 'Photos are for Drive My Car trips');
+  // Drive My Car: the client's car. Deliveries: the parcel ('before' = at pickup, 'after' = at the door).
+  if (t.ride_class !== 'dmc' && !t.parcel) throw badRequest('not_dmc', 'Photos are for Drive My Car trips and deliveries');
   if (stage === 'before' && !['accepted', 'arrived'].includes(t.status)) throw badRequest('stage', 'Take "before" photos at pickup');
   if (stage === 'after' && t.status !== 'in_progress') throw badRequest('stage', 'Take "after" photos at drop-off');
-  await requireUpload(ctx, uploadKey, user.id, ['dmc_photo']);
+  await requireUpload(ctx, uploadKey, user.id, t.parcel ? ['parcel_photo'] : ['dmc_photo']);
   const p = await one(ctx.db, 'INSERT INTO trip_photos (trip_id, stage, upload_key, taken_by) VALUES ($1,$2,$3,$4) RETURNING id, stage, created_at', [tripId, stage, uploadKey, user.id]);
-  await ctx.publish(ch.user(t.rider_id), { type: 'dmc_photo', tripId, stage });
+  await ctx.publish(ch.user(t.rider_id), { type: t.parcel ? 'parcel_photo' : 'dmc_photo', tripId, stage });
   return p;
 }
 
