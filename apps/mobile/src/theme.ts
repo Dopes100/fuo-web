@@ -26,6 +26,9 @@ export function useTheme() {
   return { c: scheme === 'dark' ? dark : light, dark: scheme === 'dark' };
 }
 
+/** The FUO car seen from behind: the car marker on the tilted 3D maps, where the camera follows behind it. */
+export const carRear: number = require('../assets/cars/rear.png');
+
 export const carImages: Record<string, number> = {
   saver: require('../assets/cars/saver.webp'), economy: require('../assets/cars/economy.webp'), premium: require('../assets/cars/premium.webp'),
   business: require('../assets/cars/business.webp'), shuttle: require('../assets/cars/shuttle.webp'), exec: require('../assets/cars/exec.webp'),

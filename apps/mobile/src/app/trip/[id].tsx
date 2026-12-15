@@ -2,12 +2,12 @@
 import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, Trip } from '../../api';
 import { subscribe } from '../../realtime';
-import { font, radius, useTheme } from '../../theme';
+import { carRear, font, radius, useTheme } from '../../theme';
 import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../../ui';
 import { SosButton, SosNote } from '../../sos';
 import { TripChat } from '../../chat';
@@ -192,7 +192,10 @@ export default function TripScreen() {
           onPanDrag={() => { if (!moving.current) setFollow(false); }}>
           <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" description={t.pickup.address} pinColor={c.ink} />
           {t.dropoff.lat != null ? <Marker coordinate={{ latitude: t.dropoff.lat!, longitude: t.dropoff.lng! }} title="Destination" description={t.dropoff.address} pinColor={c.acc} /> : null}
-          {car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined} pinColor={c.ok} /> : null}
+          {car && tilt ? (
+            <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined}
+              anchor={{ x: 0.5, y: 0.62 }} flat={false} tracksViewChanges={false}><Image source={carRear} style={{ width: 56, height: 49 }} resizeMode="contain" /></Marker>
+          ) : car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined} pinColor={c.ok} /> : null}
         </MapView>
       }
       overlay={<>{!follow ? (
