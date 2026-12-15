@@ -10,6 +10,7 @@
  *   final round to R0.50                               -> roundTo(..., 50)
  *   VIP Escort: R2,000 base + km × R45 × escort vehicles -> escortFare(); no extras, no airport rounding, no Pass discount
  */
+import { vipQuote, defaultVip, VIP_RULES, type VipOptions, type VipQuote } from './vip.js';
 import { roundTo, splitFare, bpsOf, Cents } from '../../lib/money.js';
 
 export interface RideClass {
@@ -76,6 +77,8 @@ export interface TripOptions {
   womenOnly?: boolean; waitUntilInside?: boolean; recordAudio?: boolean;
   /** FUO VIP Escort only: how many escort vehicles follow the client's car (1-3). */
   escortVehicles?: number;
+  /** FUO VIP Escort & Protection choices (service, booking type, officers, extras...). Without it: point-to-point, 1 officer. */
+  vip?: VipOptions;
 }
 export interface HireRequest { days: number; hoursPerDay: number; overnight: boolean }
 
@@ -93,6 +96,8 @@ export interface QuoteResult {
   fixed: boolean;             // airport fixed fare
   hire?: ReturnType<typeof hireQuote>;
   commission: { platformFeeBps: number; platformFeeCents: Cents; driverCents: Cents };
+  /** FUO VIP Escort & Protection: full breakdown, what needs a quotation and what needs provider approval. */
+  vip?: VipQuote;
 }
 
 export const ESCORT_CLASS = 'escort';
@@ -133,12 +138,13 @@ export function quote(i: QuoteInput, rules = DEFAULT_RULES): QuoteResult {
   let fare: number;
   let hire: ReturnType<typeof hireQuote> | undefined;
   let fixed = false;
+  let vip: VipQuote | undefined;
 
   if (i.cls.key === ESCORT_CLASS) {
     if (i.hire) throw new Error(`${i.cls.name} cannot be hired by the day`);
-    const n = clampEscortVehicles(i.options.escortVehicles);
-    fare = escortFare(i.cls, i.distanceM, n, rules);
-    lines.push({ code: 'escort', label: `${i.cls.name} · R${rules.escortBaseCents / 100} base + ${(i.distanceM / 1000).toFixed(1)} km × R${i.cls.per_km_cents / 100} × ${n} escort vehicle${n > 1 ? 's' : ''}`, cents: fare });
+    vip = vipQuote(i.options.vip ?? defaultVip(clampEscortVehicles(i.options.escortVehicles)), i.distanceM, i.cls.per_km_cents, { ...VIP_RULES, baseCents: rules.escortBaseCents });
+    fare = vip.totalCents;
+    for (const l of vip.lines) lines.push({ code: l.code, label: l.cents === null ? `${l.label} · quoted by the security provider` : l.label, cents: l.cents ?? 0 });
   } else if (i.hire) {
     hire = hireQuote(i.cls.key, pax, i.hire, rules);
     fare = hire.totalCents;
@@ -171,7 +177,7 @@ export function quote(i: QuoteInput, rules = DEFAULT_RULES): QuoteResult {
   if (waiting) lines.push({ code: 'waiting', label: 'Wait until you are inside (100% to your driver)', cents: waiting });
   const s = splitFare(fare, i.platformFeeBps, waiting);
   return {
-    fareCents: fare, waitingFeeCents: waiting, totalCents: fare + waiting, lines, fixed, hire,
+    fareCents: fare, waitingFeeCents: waiting, totalCents: fare + waiting, lines, fixed, hire, vip,
     commission: { platformFeeBps: i.platformFeeBps, platformFeeCents: s.platformFee, driverCents: s.driverTotal },
   };
 }

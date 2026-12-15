@@ -79,7 +79,12 @@ describe('pricing matches the prototype', () => {
     expect(q(50, 3).fareCents).toBe(875000);
     expect(q(50, 9).fareCents).toBe(875000);           // at most 3
     expect(q(12.3, 2).fareCents).toBe(310700);         // R2,000 + R1,107, same as the prototype screen
-    expect(q(50, 1).lines).toEqual([{ code: 'escort', label: 'FUO VIP Escort · R2000 base + 50.0 km × R45 × 1 escort vehicle', cents: 425000 }]);
+    expect(q(50, 1).lines).toEqual([
+      { code: 'outbound', label: 'Outbound journey · 50.0 km × R45 × 1 escort vehicle', cents: 225000 },
+      { code: 'protection', label: 'Point-to-point escort · distance-based, booking base R2,000, protection team included', cents: 200000 },
+      { code: 'officers', label: 'Protection officers · 1 (1 standard, 0 armed)', cents: 0 },
+      { code: 'vat', label: 'VAT 15% included · R554.35', cents: 0 },
+    ]);
     // No child seats, pet fee, airport rounding, Pass discount or waiting fee on escorts.
     const x = q(7.3, 1, { options: { escortVehicles: 1, childSeats: 2, pet: true, waitUntilInside: true }, isAirport: true, passActive: true });
     expect(x.totalCents).toBe(232850);                 // R2,000 + 7.3 × R45 = R2,328.50, nothing added

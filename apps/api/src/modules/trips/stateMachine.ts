@@ -2,6 +2,7 @@
  * Trip state machine. Every status change in the system goes through transition(),
  * so an illegal jump (e.g. requested -> completed) is impossible.
  *
+ *   pending_provider (VIP: provider approval / quotation) --> scheduled | requested
  *   scheduled --> requested --> offered --> accepted --> arrived --> in_progress --> completed
  *                     ^            |            (PIN verified)
  *                     +------------+ (offer declined / expired: back to requested)
@@ -9,10 +10,12 @@
  *   any live state before in_progress --> cancelled
  *   in_progress --> cancelled  only by admin/security (e.g. after an incident)
  */
-export type TripStatus = 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
+export type TripStatus = 'pending_provider' | 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
 export type Actor = 'rider' | 'driver' | 'system' | 'admin' | 'security';
 
 const T: Record<TripStatus, Partial<Record<TripStatus, Actor[]>>> = {
+  // VIP bookings waiting for a security provider's approval or quotation
+  pending_provider: { scheduled: ['system'], requested: ['system'], cancelled: ['rider', 'admin', 'system'] },
   scheduled:   { requested: ['system'], cancelled: ['rider', 'admin', 'system'] },
   requested:   { offered: ['system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },
   offered:     { accepted: ['driver'], requested: ['driver', 'system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },

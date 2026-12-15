@@ -22,6 +22,7 @@ export interface Candidate {
   dmc?: { supportPartner: boolean; drivesManual: boolean; insured: boolean };
   /** FUO VIP Escort: approved security company (valid PSIRA licence), confirmed by it, PSIRA officer certificate, company fleet vehicle. */
   escortOk?: boolean;
+  escortCompanyId?: string | null;
 }
 
 export interface TripNeeds {
@@ -35,6 +36,8 @@ export interface TripNeeds {
   options: { wheelchair?: boolean; childSeats?: number; pet?: boolean };
   /** Drive My Car: the driver drives the CLIENT's car, so their own vehicle's seats do not matter. */
   dmc?: { gearbox: 'automatic' | 'manual' } | null;
+  /** VIP bookings approved by a security company go only to that company's drivers. */
+  escortCompanyId?: string | null;
 }
 
 export interface Limits { maxLocationAgeS: number; radiusM: number }
@@ -54,6 +57,7 @@ export function reasonsToSkip(c: Candidate, t: TripNeeds, l: Limits): string[] {
     if (t.dmc.gearbox === 'manual' && !c.dmc?.drivesManual) r.push('dmc_cannot_drive_manual');
   }
   if (t.rideClass === 'escort' && !c.escortOk) r.push('escort_not_security_cleared');
+  if (t.escortCompanyId && c.escortCompanyId !== t.escortCompanyId) r.push('escort_other_company');
   if (c.userStatus !== 'active') r.push('account_not_active');
   if (c.approvalStatus !== 'approved') r.push('not_approved');
   if (!c.docsOk) r.push('documents_not_approved');

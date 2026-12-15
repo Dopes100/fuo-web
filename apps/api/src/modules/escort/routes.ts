@@ -28,6 +28,15 @@ export function escortRoutes(app: FastifyInstance, ctx: Ctx) {
     params: z.object({ id: z.string().uuid(), driverId: z.string().uuid() }), body: z.object({ decision: z.enum(['approved', 'rejected', 'removed']) }) },
   ({ user, params, body }) => e.decideDriver(ctx, user!, params.id, params.driverId, body.decision));
 
+  route(app, ctx, { method: 'GET', url: '/v1/security-companies/:id/vip-requests', tags, summary: 'VIP bookings waiting for a provider (armed, convoy, armoured, custom quotation)', params: IdParam },
+    ({ user, params }) => e.vipRequests(ctx, user!, params.id));
+  route(app, ctx, { method: 'POST', url: '/v1/security-companies/:id/vip-requests/:tripId', tags, summary: 'Approve, decline or quote a waiting VIP booking',
+    params: z.object({ id: z.string().uuid(), tripId: z.string().uuid() }),
+    body: z.object({ decision: z.enum(['approve', 'decline']), quotedCents: z.number().int().min(100).max(100_000_000).optional(), note: z.string().max(300).optional() }) },
+  ({ user, params, body }) => e.decideVip(ctx, user!, params.id, params.tripId, body));
+  route(app, ctx, { method: 'POST', url: '/v1/trips/:id/vip/accept-quote', tags, summary: 'Accept the security provider\'s quotation', params: IdParam },
+    ({ user, params }) => e.acceptVipQuote(ctx, user!, params.id));
+
   const roles = ['driver' as const];
   route(app, ctx, { method: 'GET', url: '/v1/driver/escort', tags, roles, summary: 'My VIP Escort status and what is still missing' }, ({ user }) => e.myEscort(ctx, user));
   route(app, ctx, { method: 'POST', url: '/v1/driver/escort', tags, roles, summary: 'Ask to escort for a security company (the company must confirm you)',

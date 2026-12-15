@@ -1,3 +1,5 @@
+import { dispatchTrip } from '../dispatch/service.js';
+import { assertTransition } from '../trips/stateMachine.js';
 /**
  * FUO VIP Escort is only for registered security companies.
  *
@@ -185,4 +187,76 @@ export async function review(ctx: Ctx, user: AuthUser, id: string, decision: 'ap
   await audit(ctx.db, user, 'security_company.' + decision, 'security_company', id, { note });
   await notify(ctx.db, c.owner_id, { title: 'FUO VIP Escort', body: decision === 'approved' ? `${c.name} is approved. Load your escort vehicles and confirm your drivers.` : `${c.name} was ${decision}${note ? `: ${note}` : ''}.`, template: 'security_company_review', data: { companyId: id, decision } });
   return view(r);
+}
+
+// ---------- VIP bookings that need a security provider (armed, convoy, armoured, custom quotation) ----------
+
+async function approvedOwned(ctx: Ctx, user: AuthUser, id: string) {
+  const c = await owned(ctx, user, id);
+  if (c.status !== 'approved' || String(c.psira_expires_on instanceof Date ? c.psira_expires_on.toISOString().slice(0, 10) : c.psira_expires_on) < today(ctx))
+    throw forbidden('Only approved security companies with a valid PSIRA licence can take VIP bookings');
+  return c;
+}
+
+/** Waiting VIP bookings an approved company can approve, decline or quote. Confidential clients stay anonymous. */
+export async function vipRequests(ctx: Ctx, user: AuthUser, companyId: string) {
+  await approvedOwned(ctx, user, companyId);
+  const rows = await many(ctx.db, `SELECT t.id, t.ref, t.pickup_address, t.dropoff_address, t.distance_m, t.fare_cents, t.scheduled_for, t.options, t.escort, t.pax, t.requested_at, u.full_name
+    FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.status = 'pending_provider' AND t.ride_class = 'escort' ORDER BY t.requested_at`);
+  return rows.filter((t) => !(t.escort?.vip?.declinedBy ?? []).includes(companyId) && (!t.escort?.vip?.companyId || t.escort.vip.companyId === companyId)).map((t) => ({
+    id: t.id, ref: t.ref, client: t.options.vip?.confidential ? 'Confidential client' : t.full_name,
+    pickup: t.pickup_address, dropoff: t.dropoff_address, distanceM: t.distance_m, departure: t.scheduled_for,
+    vip: t.options.vip, mode: t.escort?.vip?.mode, state: t.escort?.vip?.state, needsQuote: t.escort?.vip?.needsQuote ?? [], needsApproval: t.escort?.vip?.needsApproval ?? [],
+    pricedCents: Number(t.fare_cents), quotedCents: t.escort?.vip?.quotedCents ?? null, quotedByUs: t.escort?.vip?.companyId === companyId,
+  }));
+}
+
+async function release(ctx: Ctx, tripId: string, scheduledFor: Date | null) {
+  const next = scheduledFor && scheduledFor.getTime() > ctx.now().getTime() + 15 * 60000 ? 'scheduled' : 'requested';
+  assertTransition('pending_provider', next, 'system');
+  await ctx.db.query(`UPDATE trips SET status = $2, requested_at = CASE WHEN $2 = 'requested' THEN now() ELSE requested_at END WHERE id = $1`, [tripId, next]);
+  await ctx.db.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1, $2, '{}')`, [tripId, next]);
+  if (next === 'requested') await dispatchTrip(ctx, tripId);
+  return next;
+}
+
+export async function decideVip(ctx: Ctx, user: AuthUser, companyId: string, tripId: string, b: { decision: 'approve' | 'decline'; quotedCents?: number; note?: string }) {
+  const c = await approvedOwned(ctx, user, companyId);
+  const t = await one(ctx.db, `SELECT * FROM trips WHERE id = $1 AND status = 'pending_provider' AND ride_class = 'escort' FOR UPDATE`, [tripId]);
+  if (!t) throw notFound('Waiting VIP booking');
+  const v = t.escort.vip;
+  if (v.companyId && v.companyId !== companyId) throw conflict('vip_taken', 'Another security company has already taken this booking');
+  if (b.decision === 'decline') {
+    await ctx.db.query(`UPDATE trips SET escort = jsonb_set(escort, '{vip,declinedBy}', (coalesce(escort->'vip'->'declinedBy', '[]'::jsonb) || to_jsonb($2::text))) WHERE id = $1`, [tripId, companyId]);
+    await audit(ctx.db, user, 'vip.declined', 'trip', tripId, { companyId, note: b.note });
+    await notify(ctx.db, t.rider_id, { title: 'FUO VIP', body: 'One security provider could not take your booking. We are asking the others.', template: 'vip_declined', data: { tripId } });
+    return { id: tripId, state: v.state };
+  }
+  const quote = v.mode === 'quote' || (v.needsQuote ?? []).length > 0;
+  if (quote) {
+    if (!b.quotedCents || b.quotedCents < Number(t.fare_cents)) throw badRequest('quote_amount', `Give the full price, at least the priced part (R${Number(t.fare_cents) / 100})`);
+    const nv = { ...v, state: 'quoted', companyId, quotedCents: b.quotedCents, note: b.note ?? null };
+    await ctx.db.query(`UPDATE trips SET escort = jsonb_set(escort, '{vip}', $2::jsonb) WHERE id = $1`, [tripId, nv]);
+    await audit(ctx.db, user, 'vip.quoted', 'trip', tripId, { companyId, cents: b.quotedCents });
+    await notify(ctx.db, t.rider_id, { title: 'Your FUO VIP quotation', body: `${c.name} quoted R${(b.quotedCents / 100).toFixed(2)}. Open FUO to accept it.`, template: 'vip_quoted', data: { tripId }, sms: 'always' });
+    return { id: tripId, state: 'quoted', quotedCents: b.quotedCents };
+  }
+  const nv = { ...v, state: 'approved', companyId, note: b.note ?? null };
+  await ctx.db.query(`UPDATE trips SET escort = jsonb_set(escort, '{vip}', $2::jsonb) WHERE id = $1`, [tripId, nv]);
+  const status = await release(ctx, tripId, t.scheduled_for ? new Date(t.scheduled_for) : null);
+  await audit(ctx.db, user, 'vip.approved', 'trip', tripId, { companyId });
+  await notify(ctx.db, t.rider_id, { title: 'FUO VIP confirmed', body: `${c.name} approved your booking.`, template: 'vip_approved', data: { tripId } });
+  return { id: tripId, state: 'approved', status };
+}
+
+/** The client accepts a provider's quotation: the booking is confirmed at that price and the team is sent. */
+export async function acceptVipQuote(ctx: Ctx, user: AuthUser, tripId: string) {
+  const t = await one(ctx.db, `SELECT * FROM trips WHERE id = $1 AND rider_id = $2`, [tripId, user.id]);
+  if (!t) throw notFound('Trip');
+  if (t.status !== 'pending_provider' || t.escort?.vip?.state !== 'quoted') throw conflict('no_quote', 'There is no quotation to accept yet');
+  const nv = { ...t.escort.vip, state: 'approved' };
+  await ctx.db.query(`UPDATE trips SET fare_cents = $2, escort = jsonb_set(escort, '{vip}', $3::jsonb) WHERE id = $1`, [tripId, t.escort.vip.quotedCents, nv]);
+  const status = await release(ctx, tripId, t.scheduled_for ? new Date(t.scheduled_for) : null);
+  await audit(ctx.db, user, 'vip.quote_accepted', 'trip', tripId, { cents: t.escort.vip.quotedCents });
+  return { id: tripId, state: 'approved', status, fareCents: t.escort.vip.quotedCents };
 }

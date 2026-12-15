@@ -12,8 +12,10 @@ import { TripChat } from '../../chat';
 import { R } from '../../money';
 import { MapSheet, MapButton, Snap } from '../../mapsheet';
 import { TripContactCard, ParcelCheckCard } from '../../parcel';
+import { VipTripCard } from '../../vip';
 
 const HEAD: Record<string, [string, string]> = {
+  pending_provider: ['Waiting for a security company', 'An approved security company must confirm your FUO VIP booking.'],
   scheduled: ['Ride scheduled', 'We match your driver 15 minutes before pickup.'],
   requested: ['Finding your driver', 'Checking verified drivers near you.'],
   offered: ['Finding your driver', 'A nearby driver is looking at your request.'],
@@ -73,6 +75,7 @@ export default function TripScreen() {
   );
   const body = (
     <>
+      {t.vip ? <VipTripCard trip={t} onChange={load} /> : null}
         {zone && zone.zone !== 'green' && t.status === 'in_progress' ? (
           <Alert tone={zone.zone === 'red' ? 'sos' : 'warn'} title={zone.zone === 'red' ? `High-risk zone: ${zone.label}` : `Approaching ${zone.label}`}>Doors locked, phones out of sight. FUO is watching this trip.</Alert>
         ) : null}

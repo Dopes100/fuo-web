@@ -9,6 +9,7 @@ import { api } from '../api';
 import { useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Input, Alert, errMsg } from '../ui';
 import { pickAndUpload } from '../upload';
+import { VipRequests } from '../vip';
 
 const STATUS: Record<string, string> = { pending: 'FUO is checking your PSIRA licence', approved: 'Approved for FUO VIP Escort', rejected: 'Not approved', suspended: 'Suspended: no escort trips' };
 const DRIVER: Record<string, string> = { requested: 'Wants to join', approved: 'Confirmed', rejected: 'Refused', removed: 'Removed' };
@@ -61,6 +62,7 @@ export default function SecurityCompany() {
                 onPress={() => api('PUT', `/v1/security-companies/${co.id}/licence`, { psiraExpiresOn: f.psiraExpiresOn, licenceKey: lic }).then(ok('Renewal sent to FUO')).catch(fail)} />
             </Row>
           </Card>
+          {co.status === 'approved' ? <VipRequests companyId={co.id} /> : null}
 
           <T v="h3">Escort vehicles</T>
           {co.fleet.filter((v: any) => v.active).map((v: any) => (

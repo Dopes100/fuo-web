@@ -14,6 +14,21 @@ const Options = z.object({
   childSeats: z.number().int().min(0).max(3).optional(), pet: z.boolean().optional(), wheelchair: z.boolean().optional(), assist: z.boolean().optional(),
   womenOnly: z.boolean().optional(), waitUntilInside: z.boolean().optional(), recordAudio: z.boolean().optional(),
   escortVehicles: z.number().int().min(1).max(3).optional(),
+  vip: z.object({
+    service: z.enum(['vehicle_escort', 'protection_officer', 'chauffeur_protection', 'executive_convoy']),
+    purpose: z.enum(['personal', 'airport', 'business', 'delegation', 'event', 'holiday', 'long_distance', 'other']),
+    bookingType: z.enum(['point_to_point', 'return', 'hourly', 'half_day', 'full_day', 'multi_day']),
+    hours: z.number().int().optional(), days: z.number().int().optional(),
+    returnMode: z.enum(['immediate', 'standby', 'scheduled', 'different_date']).optional(),
+    returnAt: z.string().datetime().optional(),
+    waitHours: z.number().int().optional(),
+    officers: z.object({ unarmed: z.number().int().min(0).max(20), armed: z.number().int().min(0).max(20) }),
+    vehicles: z.number().int().min(0).max(3),
+    extras: z.array(z.enum(['discreet', 'meet_greet', 'standby', 'overnight', 'armoured', 'luggage', 'chauffeur'])).max(7).default([]),
+    passengers: z.number().int().min(1).max(20).optional(),
+    specialRequirements: z.string().trim().max(500).optional(),
+    confidential: z.boolean().optional(),
+  }).optional(),
 }).default({});
 const Hire = z.object({ days: z.number().int().min(1).max(30), hoursPerDay: z.number().int().min(1).max(14), overnight: z.boolean().default(false) });
 
@@ -48,6 +63,8 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       dmc: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15), gearbox: z.enum(['automatic', 'manual']), why: z.enum(['Tired', 'Had a drink', 'Not well', 'Just relax']).optional() }).nullish(),
       flight: z.object({ number: z.string().trim().min(3).max(8), date: z.string().date() }).nullish(),
       escort: z.object({ car: z.string().trim().min(2).max(60), registration: z.string().trim().min(4).max(15) }).nullish(),
+      /** FUO VIP: Book Now, Schedule for Later, or Request Custom Quotation */
+      vipMode: z.enum(['now', 'scheduled', 'quote']).optional(),
       parcel: z.object({ role: z.enum(['sending', 'receiving']), name: z.string().trim().min(1).max(80), phone: Phone,
         share: z.array(z.enum(['sms', 'whatsapp'])).min(1).max(2).default(['sms', 'whatsapp']) }).nullish(),
     }) },

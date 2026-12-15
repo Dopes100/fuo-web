@@ -10,6 +10,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pointWkt, LatLng } from '../../lib/geo.js';
 import { allocate } from '../../lib/money.js';
 import { platformFeeBps, priceRules } from '../../lib/settings.js';
+import { VipError } from '../pricing/vip.js';
 import { quote as priceQuote, clampPax, clampEscortVehicles, HireRequest, TripOptions } from '../pricing/rules.js';
 import { assertTransition, checkPin, TripStatus, Actor } from './stateMachine.js';
 import { routeRisk, recordDemand, zoneAt } from '../hotspots/service.js';
@@ -34,19 +35,23 @@ export async function createQuote(ctx: Ctx, user: AuthUser, r: QuoteRequest) {
   const passActive = !!rider?.pass_active_until && new Date(rider.pass_active_until) > ctx.now();
   const feeBps = await platformFeeBps(ctx.db);
   const pax = clampPax(cls.key, r.pax ?? 1, rules);
-  const q = priceQuote({ cls, distanceM: route.distanceM, pax, options: r.options ?? {}, isAirport: !!airport, passActive, hire: r.hire ?? null, platformFeeBps: feeBps }, rules);
+  if (r.options?.vip && cls.key !== 'escort') throw badRequest('vip', 'VIP protection options are only for FUO VIP Escort');
+  let q: ReturnType<typeof priceQuote>;
+  try { q = priceQuote({ cls, distanceM: route.distanceM, pax, options: r.options ?? {}, isAirport: !!airport, passActive, hire: r.hire ?? null, platformFeeBps: feeBps }, rules); }
+  catch (e) { if (e instanceof VipError) throw badRequest(e.code, e.message); throw e; }
   const risks = await routeRisk(ctx.db, r.stops);
   const pickupZone = await zoneAt(ctx.db, pickup);
   const row = await one(ctx.db, `INSERT INTO quotes (rider_id, ride_class, pax, stops, options, hire, distance_m, duration_s, route_polyline, breakdown, total_cents, platform_fee_bps, expires_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now() + interval '10 minutes') RETURNING id, expires_at`,
     [user.id, cls.key, pax, JSON.stringify(r.stops), r.options ?? {}, r.hire ?? null, route.distanceM, route.durationS, route.polyline ?? null,
-     { lines: q.lines, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, fixed: q.fixed, hire: q.hire ?? null, commission: q.commission, routing: route.provider },
+     { lines: q.lines, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, fixed: q.fixed, hire: q.hire ?? null, commission: q.commission, routing: route.provider, vip: q.vip ?? null },
      q.totalCents, feeBps]);
   return {
     quoteId: row.id, expiresAt: row.expires_at, rideClass: cls.key, name: cls.name, pax,
     distanceM: route.distanceM, durationS: route.durationS, routing: route.provider,
     totalCents: q.totalCents, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, fixed: q.fixed, lines: q.lines, hire: q.hire ?? null,
     commission: q.commission,
+    vip: q.vip ? { ...q.vip, durationS: route.durationS * (r.options?.vip?.bookingType === 'return' ? 2 : 1) } : null,
     safety: { pickupZone: pickupZone.zone, pickupZoneLabel: pickupZone.label, routeCrossesHotspots: risks.map((z) => z.label) },
   };
 }
@@ -66,6 +71,8 @@ export interface TripRequest {
   dmc?: { car: string; registration: string; gearbox: 'automatic' | 'manual'; why?: string } | null;
   /** FUO VIP Escort: the client's own car that the escort vehicle(s) follow. Required for class 'escort'. */
   escort?: { car: string; registration: string } | null;
+  /** FUO VIP: Book Now, Schedule for Later or Request Custom Quotation. */
+  vipMode?: 'now' | 'scheduled' | 'quote';
   /** Airport pickups: we track the flight and move the pickup time if it is late. */
   flight?: { number: string; date: string } | null;
   /** Deliveries: the other person (receiver when sending, sender when receiving). Required for parcel classes. */
@@ -79,21 +86,38 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     if (q.used_at) throw conflict('quote_used', 'This price was already used. Get a new price.');
     if (new Date(q.expires_at) < ctx.now()) throw badRequest('quote_expired', 'This price has expired. Get a new price.');
     const live = await one(c, `SELECT id FROM trips WHERE rider_id = $1 AND status IN ('requested','offered','accepted','arrived','in_progress')`, [user.id]);
-    if (live && !r.scheduledFor && !q.hire) throw conflict('trip_in_progress', 'Finish your current trip first');
+    if (live && !r.scheduledFor && !q.hire && !(q.ride_class === 'escort' && r.vipMode === 'quote')) throw conflict('trip_in_progress', 'Finish your current trip first');
     const u = await one(c, 'SELECT status, gender, gender_verified FROM users WHERE id = $1', [user.id]);
     if (u.status !== 'active') throw forbidden('Your account must be verified before you can ride');
     if (q.options.womenOnly && u.gender !== 'female') throw badRequest('women_only', 'Women-only rides are for women riders');
     if (q.options.womenOnly && !u.gender_verified) throw badRequest('verify_first', 'Verify your ID and selfie once to book women-only rides');
     if (q.ride_class === 'dmc' && !r.dmc) throw badRequest('dmc_details', 'Tell us the make, registration and gearbox of your car');
     if (r.dmc && q.ride_class !== 'dmc') throw badRequest('dmc_details', 'Car details are only for Drive My Car');
-    if (q.ride_class === 'escort' && !r.escort) throw badRequest('escort_details', 'Tell us the make and registration of the car we are escorting');
+    const vipOpt = q.ride_class === 'escort' ? (q.options?.vip ?? null) : null;
+    const vipQ = q.breakdown?.vip ?? null;
+    // Your own car is escorted for Vehicle Escort and Executive Convoy; officers and chauffeurs do not need it.
+    const ownCar = q.ride_class === 'escort' && (!vipOpt || ['vehicle_escort', 'executive_convoy'].includes(vipOpt.service));
+    if (ownCar && !r.escort) throw badRequest('escort_details', 'Tell us the make and registration of the car we are escorting');
+    if (r.vipMode && q.ride_class !== 'escort') throw badRequest('vip', 'Booking options are only for FUO VIP Escort');
+    const vipMode = q.ride_class === 'escort' ? (r.vipMode ?? (r.scheduledFor ? 'scheduled' : 'now')) : null;
+    if (vipMode === 'scheduled' && !r.scheduledFor) throw badRequest('scheduled_for', 'Choose the departure date and time');
+    if (vipQ?.needsQuote?.length && vipMode !== 'quote') throw badRequest('vip_quote_needed', 'Some of your choices need a custom quotation from the security provider. Choose Request Custom Quotation.');
+    if (vipOpt?.returnMode && ['scheduled', 'different_date'].includes(vipOpt.returnMode)) {
+      const dep = r.scheduledFor ? Date.parse(r.scheduledFor) : ctx.now().getTime();
+      if (!vipOpt.returnAt || Date.parse(vipOpt.returnAt) <= dep) throw badRequest('vip_return', 'Choose a return date and time after the departure');
+    }
+    const pendingProvider = !!vipQ && (vipMode === 'quote' || vipQ.needsQuote.length > 0 || vipQ.needsApproval.length > 0);
     if (r.escort && q.ride_class !== 'escort') throw badRequest('escort_details', 'Escorted car details are only for FUO VIP Escort');
     const isDelivery = (await one(c, 'SELECT grp FROM ride_classes WHERE key = $1', [q.ride_class]))?.grp === 'delivery';
     if (isDelivery && !r.parcel) throw badRequest('parcel_contact', 'Add the name and phone number of the person receiving (or sending) the parcel');
     if (r.parcel && !isDelivery) throw badRequest('parcel_contact', 'Receiver and sender details are only for deliveries');
     if (r.parcel && r.parcel.phone === (await one(c, 'SELECT phone FROM users WHERE id = $1', [user.id]))?.phone) throw badRequest('parcel_contact', 'Use the other person\'s phone number, not your own');
     const trackToken = r.parcel || r.bookedFor ? newTrackToken() : null;
-    const escort = r.escort ? { car: r.escort.car, registration: r.escort.registration.toUpperCase(), vehicles: clampEscortVehicles(q.options?.escortVehicles) } : null;
+    const escort = q.ride_class === 'escort' ? {
+      ...(r.escort ? { car: r.escort.car, registration: r.escort.registration.toUpperCase() } : {}),
+      vehicles: vipOpt ? vipOpt.vehicles : clampEscortVehicles(q.options?.escortVehicles),
+      ...(vipOpt ? { vip: { mode: vipMode, state: pendingProvider ? 'pending' : 'confirmed', needsQuote: vipQ.needsQuote, needsApproval: vipQ.needsApproval, companyId: null, quotedCents: null, declinedBy: [] } } : {}),
+    } : null;
     if (r.splitWith?.length && r.orgId) throw badRequest('split_company', 'Company trips cannot be split');
     const b = q.breakdown;
     let pmId: string | null = null;
@@ -104,7 +128,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet. FUO is cashless.');
       pmId = pm.kind === 'card' ? pm.id : null;
     }
-    if (!pmId && !r.orgId && !r.scheduledFor && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
+    if (!pmId && !r.orgId && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
 
     const stops = q.stops as Stop[];
     const pickup = stops[0], drop = stops[stops.length - 1];
@@ -121,7 +145,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     const t = await one(c, `INSERT INTO trips (rider_id, booked_for, quote_id, ride_class, pax, options, status, pickup, pickup_address, dropoff, dropoff_address,
         distance_m, fare_cents, waiting_fee_cents, platform_fee_bps, payment_method_id, org_id, cost_centre_id, scheduled_for, dmc, flight, escort, parcel, track_token)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::geography,$9,$10::geography,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING *`,
-      [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, scheduled ? 'scheduled' : 'requested',
+      [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, pendingProvider ? 'pending_provider' : scheduled ? 'scheduled' : 'requested',
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
        pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort, r.parcel ?? null, trackToken]);
     if (r.parcel) await c.query('UPDATE trips SET delivery_code = $2 WHERE id = $1', [t.id, newDeliveryCode()]);
@@ -136,8 +160,8 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       for (const [i, ph] of phones.entries()) await c.query('INSERT INTO fare_splits (trip_id, payer_phone, share_cents) VALUES ($1,$2,$3)', [t.id, ph, shares[i + 1]]);
     }
     await c.query('UPDATE quotes SET used_at = now() WHERE id = $1', [q.id]);
-    await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,$2,$3,$4)`, [t.id, scheduled ? 'scheduled' : 'requested', user.id, { quoteId: q.id }]);
-    if (!scheduled) await recordDemand(c, pickup, ctx.now());
+    await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,$2,$3,$4)`, [t.id, pendingProvider ? 'pending_provider' : scheduled ? 'scheduled' : 'requested', user.id, { quoteId: q.id }]);
+    if (!scheduled && !pendingProvider) await recordDemand(c, pickup, ctx.now());
     return t;
   });
   if (trip.status === 'requested') await dispatchTrip(ctx, trip.id);
@@ -190,7 +214,9 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     dmc: t.dmc ? { ...t.dmc, supportPartner: t.support_partner ?? null,
       photos: await many(ctx.db, 'SELECT stage, upload_key, created_at FROM trip_photos WHERE trip_id = $1 ORDER BY created_at', [id]) } : null,
     driver: t.driver_id ? { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate } : null,
-    rider: who !== 'rider' ? { name: (t.rider_name || '').split(' ')[0] } : undefined,
+    // Confidential VIP bookings: the driver and provider never see the client's name.
+    rider: who !== 'rider' ? { name: t.options?.vip?.confidential && !['admin', 'security'].includes(who) ? 'Confidential client' : (t.rider_name || '').split(' ')[0] } : undefined,
+    vip: t.options?.vip ? { ...t.options.vip, ...(t.escort?.vip ?? {}), company: t.escort?.vip?.companyId ? await one(ctx.db, 'SELECT name, psira_no AS "psiraNo" FROM security_companies WHERE id = $1', [t.escort.vip.companyId]) : null } : null,
     // Only the rider sees the PIN.
     pin: who === 'rider' && ['accepted', 'arrived'].includes(t.status) ? t.pin : undefined,
     timestamps: { requested: t.requested_at, accepted: t.accepted_at, arrived: t.arrived_at, started: t.started_at, completed: t.completed_at, cancelled: t.cancelled_at },

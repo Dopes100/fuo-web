@@ -23,6 +23,7 @@ import { useT } from '../i18n';
 import { SosPill } from '../sos';
 import { WomenOnlyNotice, isWoman } from '../women';
 import { ParcelSheet, ParcelContact, parcelReady } from '../parcel';
+import { VipPanel, VipOptions, VipQuote, defaultVip, cleanVip, ownCar } from '../vip';
 
 const JHB = { lat: -26.1076, lng: 28.0567 };
 const VEHICLE_SERVICES = ['dmc', 'exec', 'escort'];
@@ -83,6 +84,9 @@ export default function Book() {
   const [flight, setFlight] = useState('');
   const [dmc, setDmc] = useState({ car: '', registration: '', gearbox: 'automatic' as 'automatic' | 'manual' });
   const [escort, setEscort] = useState({ car: '', registration: '', vehicles: 1 });
+  const [vip, setVip] = useState<VipOptions>(defaultVip());
+  const [vipQuote, setVipQuote] = useState<(Quote & { vip?: VipQuote }) | null>(null);
+  const [vipErr, setVipErr] = useState('');
   const [q, setQ] = useState('');
   const nearRef = useRef<{ lat: number; lng: number } | null>(null);
   const [results, setResults] = useState<Found[]>([]);
@@ -152,6 +156,16 @@ export default function Book() {
     setErr('');
     api<Quote[]>('POST', '/v1/quotes/all', { stops: [pickup, ...stops, dest], options: { ...opt, escortVehicles: escort.vehicles } }).then(setQuotes).catch((e) => setErr(errMsg(e)));
   }, [pickup, dest, stops, opt, escort.vehicles]);
+  // FUO VIP: the server prices every choice in the panel (POST /v1/quotes with options.vip).
+  useEffect(() => {
+    if (sel !== 'escort' || !pickup || !dest) { setVipQuote(null); return; }
+    setVipErr('');
+    const id = setTimeout(() => {
+      api<Quote & { vip?: VipQuote }>('POST', '/v1/quotes', { rideClass: 'escort', stops: [pickup, ...stops, dest], options: { ...opt, vip: cleanVip(vip) } })
+        .then(setVipQuote).catch((e) => { setVipQuote(null); setVipErr(errMsg(e)); });
+    }, 250);
+    return () => clearTimeout(id);
+  }, [sel, pickup, dest, stops, opt, vip]);
 
   const sheetShown = { peek: 190, half: Math.round(mapH * 0.55), full: mapH - 48 }[snap];
   useEffect(() => {
@@ -235,23 +249,27 @@ export default function Book() {
     if (more) return quotes.filter((x) => !PARCEL.includes(x.rideClass));
     return by(RIDES.includes(sel) ? RIDES : [...RIDES, sel]);
   }, [quotes, service, parcel, more, sel]);
-  const chosen = useMemo(() => quotes.find((x) => x.rideClass === sel), [quotes, sel]);
+  const chosen = useMemo(() => (sel === 'escort' ? vipQuote ?? undefined : quotes.find((x) => x.rideClass === sel)), [quotes, sel, vipQuote]);
+  const vipNeed = vipQuote?.vip ? (vipQuote.vip.needsQuote.length ? 'quote' : vipQuote.vip.needsApproval.length ? 'approve' : '') : '';
+  const vipCarOk = !ownCar(vip) || (escort.car.length >= 2 && escort.registration.length >= 4);
   const cta = chosen ? `${when ? 'Schedule' : PARCEL.includes(sel) ? 'Choose' : "Let's go with"} ${chosen.name}` : '';
   const serviceName = { women: 'FUO Women · woman driver', assist: 'FUO Assist · help in and out', pets: 'FUO Pets · +R25' }[service as 'women'];
 
-  const book = async () => {
+  const book = async (vipMode?: 'now' | 'scheduled' | 'quote') => {
     if (!chosen) return;
+    if (vipMode === 'scheduled' && !when) { setShowOpts(true); setBookErr({ code: 'when', msg: 'Choose when you leave under Options, then tap Schedule for Later' }); return; }
     if (opt.womenOnly && !isWoman(me)) { setNoWomen(true); return; }
     const isParcel = PARCEL.includes(sel);
     if (isParcel && !parcelReady(pc)) { setPcOpen(true); return; }
     setBusy(true); setErr(''); setBookErr(null);
     try {
-      const scheduledFor = when ? new Date(Math.ceil((Date.now() + when * 60000) / 300000) * 300000).toISOString() : null;
+      const scheduledFor = (vipMode === 'now' ? 0 : when) ? new Date(Math.ceil((Date.now() + when * 60000) / 300000) * 300000).toISOString() : null;
       const fl = flight.trim().replace(/\s/g, '').toUpperCase();
       const t = await api('POST', '/v1/trips', {
         quoteId: chosen.quoteId, scheduledFor, bookedFor: forWho?.name && forWho.phone ? forWho : null, orgId,
         splitWith: split?.filter((x) => x.replace(/\D/g, '').length >= 9), dmc: sel === 'dmc' ? dmc : null,
-        escort: sel === 'escort' ? { car: escort.car, registration: escort.registration } : null,
+        escort: sel === 'escort' && ownCar(vip) ? { car: escort.car, registration: escort.registration } : null,
+        ...(sel === 'escort' && vipMode ? { vipMode } : {}),
         flight: atAirport && fl ? { number: fl, date: new Date().toISOString().slice(0, 10) } : null,
         parcel: isParcel ? pc : null,
       });
@@ -353,7 +371,7 @@ export default function Book() {
             <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{x.name}</Text>
             <Text style={{ color: c.mut, fontFamily: font.regular, fontSize: 12 }}>{`${mins(x.durationS)} trip${x.fixed ? ' · fixed fare' : ''}`}</Text>
           </View>
-          <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{R(x.totalCents)}</Text>
+          <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{R(x.rideClass === 'escort' && sel === 'escort' && vipQuote ? vipQuote.totalCents : x.totalCents)}</Text>
         </Pressable>
       ))}
       {!service && !parcel && quotes.length ? (
@@ -437,13 +455,7 @@ export default function Book() {
         </Card>
       ) : null}
       {sel === 'escort' ? (
-        <Card>
-          <T v="h3">FUO VIP Escort</T>
-          <T v="xs">You travel in your own car. A FUO escort vehicle follows close behind, from pickup to your door. R2,000 base per booking plus R45/km for each escort vehicle.</T>
-          <Row>{[1, 2, 3].map((n) => <Chip key={n} label={`${n} escort${n > 1 ? 's' : ''}`} on={escort.vehicles === n} onPress={() => setEscort({ ...escort, vehicles: n })} />)}</Row>
-          <Input placeholder="Car we are escorting (make and model)" value={escort.car} onChangeText={(x) => setEscort({ ...escort, car: x })} />
-          <Input placeholder="Registration" autoCapitalize="characters" value={escort.registration} onChangeText={(x) => setEscort({ ...escort, registration: x })} />
-        </Card>
+        <VipPanel v={vip} set={setVip} car={escort} setCar={(x) => setEscort({ ...escort, ...x })} quote={vipQuote?.vip ?? null} err={vipErr} />
       ) : null}
     </>
   );
@@ -463,8 +475,16 @@ export default function Book() {
                 {bookErr.code === 'verify_first' ? <Chip label="Verify my ID" onPress={() => router.push('/verify')} /> : null}
               </View>
             ) : null}
-            <Button title={cta} right={R(chosen.totalCents)} onPress={book} busy={busy}
-              disabled={(sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)) || (sel === 'escort' && (escort.car.length < 2 || escort.registration.length < 4))} />
+            {sel === 'escort' ? (
+              <>
+                {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}
+                {vipNeed === 'quote' ? null : <Button title="Schedule for Later" kind="ghost" onPress={() => book('scheduled')} busy={busy} disabled={!vipCarOk} />}
+                <Button title="Request Custom Quotation" kind={vipNeed === 'quote' ? 'pri' : 'ghost'} onPress={() => book('quote')} busy={busy} disabled={!vipCarOk} />
+              </>
+            ) : (
+            <Button title={cta} right={R(chosen.totalCents)} onPress={() => book()} busy={busy}
+              disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
+            )}
             </View>
           ) : null}
           map={

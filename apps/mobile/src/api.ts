@@ -75,12 +75,14 @@ export interface Quote {
   commission: { platformFeeBps: number; platformFeeCents: number; driverCents: number };
   safety: { pickupZone: 'red' | 'amber' | 'green'; pickupZoneLabel?: string; routeCrossesHotspots: string[] };
 }
-export type TripStatus = 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
+export type TripStatus = 'pending_provider' | 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
 export interface Trip {
   id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;
   pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;
   driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string } | null;
   rider?: { name: string };
+  /** FUO VIP Escort & Protection: the choices, the provider's decision and the approving company. */
+  vip?: any;
   /** Deliveries: the receiver (rider sending) or sender (rider receiving). */
   parcel?: { role: 'sending' | 'receiving'; name: string; phone: string; share: ('sms' | 'whatsapp')[] } | null;
   bookedFor?: { name: string; phone: string } | null;
