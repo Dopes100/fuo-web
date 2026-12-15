@@ -8,7 +8,8 @@
 import type { Ctx } from '../../context.js';
 import { ch } from '../../context.js';
 import { one, many } from '../../db/pool.js';
-import { pointWkt, LatLng } from '../../lib/geo.js';
+import { pointWkt, LatLng, haversine } from '../../lib/geo.js';
+import { getSetting } from '../../lib/settings.js';
 import { zoneAt } from '../hotspots/service.js';
 import { position as routeWatch } from '../trips/routelock.js';
 
@@ -33,8 +34,40 @@ export async function setOffline(ctx: Ctx, driverId: string) {
   await ctx.db.query(`INSERT INTO driver_status_log (driver_id, status) VALUES ($1,'offline')`, [driverId]);
 }
 
+const badKey = (id: string) => `driver:${id}:gpsbad`;
+
+/**
+ * GPS errors. A fix is not used (car not moved, no route check) when the phone says it is less accurate than
+ * gps_max_accuracy_m (100 m), or when it jumps further than a car can drive since the last good fix (over
+ * gps_max_kmh, 220 km/h, and more than 300 m). This stops a bad fix from moving the car on the rider's map or
+ * starting a false "the car left the route" alarm. If a trip gets no good fix for gps_poor_after_s (60 s),
+ * the rider is told the car's position is approximate; when good fixes come back, they are told again.
+ * Jump checks need the phone's accuracy figure (every phone sends it), so tools that send bare positions are not filtered.
+ */
+async function judgeFix(ctx: Ctx, driverId: string, f: Fix): Promise<'ok' | 'low_accuracy' | 'jump'> {
+  const maxAcc = Number(await getSetting(ctx.db, 'gps_max_accuracy_m', 100));
+  if (f.accuracyM != null && f.accuracyM > maxAcc) return 'low_accuracy';
+  if (f.accuracyM == null) return 'ok';
+  const prev = await ctx.redis.hgetall(stateKey(driverId));
+  if (!prev?.at || prev.lat == null || prev.lat === '') return 'ok';
+  const dist = haversine({ lat: Number(prev.lat), lng: Number(prev.lng) }, f);
+  const dt = Math.max(1, (ctx.now().getTime() - Number(prev.at)) / 1000);
+  const maxKmh = Number(await getSetting(ctx.db, 'gps_max_kmh', 220));
+  return dist > 300 && (dist / dt) * 3.6 > maxKmh ? 'jump' : 'ok';
+}
+
 /** Called for every GPS fix from the driver app (HTTP or WebSocket), every 3-5 s on a trip. */
 export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
+  const verdict = await judgeFix(ctx, driverId, f);
+  if (verdict !== 'ok') return badFix(ctx, driverId, verdict);
+  if (await ctx.redis.exists(badKey(driverId))) {
+    const was = await ctx.redis.hget(badKey(driverId), 'told');
+    await ctx.redis.del(badKey(driverId));
+    if (was) {
+      const t = await one(ctx.db, `SELECT id, rider_id FROM trips WHERE driver_id = $1 AND status IN ('accepted','arrived','in_progress')`, [driverId]);
+      if (t) await ctx.publish(ch.user(t.rider_id), { type: 'gps_ok', tripId: t.id });
+    }
+  }
   const online = await ctx.redis.exists(stateKey(driverId));
   if (online) {
     await ctx.redis.multi()
@@ -57,17 +90,34 @@ export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
   return { trip: trip.id, zone };
 }
 
+async function badFix(ctx: Ctx, driverId: string, why: 'low_accuracy' | 'jump') {
+  const k = badKey(driverId), now = ctx.now().getTime();
+  await ctx.redis.hsetnx(k, 'since', now); await ctx.redis.hincrby(k, 'n', 1); await ctx.redis.expire(k, 3600);
+  const st = await ctx.redis.hgetall(k);
+  const trip = await one(ctx.db, `SELECT id, rider_id FROM trips WHERE driver_id = $1 AND status IN ('accepted','arrived','in_progress')`, [driverId]);
+  const afterS = Number(await getSetting(ctx.db, 'gps_poor_after_s', 60));
+  if (trip && !st.told && now - Number(st.since) >= afterS * 1000) {
+    await ctx.redis.hset(k, 'told', 1);
+    await ctx.db.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1, 'gps_poor', $2, $3)`, [trip.id, driverId, { why, fixes: Number(st.n) }]);
+    await ctx.publish(ch.user(trip.rider_id), { type: 'gps_poor', tripId: trip.id });
+  }
+  return { trip: trip?.id ?? null, accepted: false, reason: why };
+}
+
 export interface Nearby { driverId: string; distanceM: number; ageS: number }
 
 export async function nearby(ctx: Ctx, p: LatLng, radiusM: number, count = 50): Promise<Nearby[]> {
   const res = (await ctx.redis.geosearch(GEO_KEY, 'FROMLONLAT', p.lng, p.lat, 'BYRADIUS', radiusM, 'm', 'ASC', 'COUNT', count, 'WITHDIST')) as [string, string][];
   const now = ctx.now().getTime();
-  const out: Nearby[] = [];
-  for (const [id, dist] of res) {
-    const at = Number(await ctx.redis.hget(stateKey(id), 'at'));
-    out.push({ driverId: id, distanceM: Math.round(Number(dist)), ageS: at ? Math.round((now - at) / 1000) : 99999 });
-  }
-  return out;
+  if (!res.length) return [];
+  // One round trip for every driver's last-fix time (not one per driver).
+  const pipe = ctx.redis.pipeline();
+  for (const [id] of res) pipe.hget(stateKey(id), 'at');
+  const ats = (await pipe.exec()) ?? [];
+  return res.map(([id, dist], i) => {
+    const at = Number(ats[i]?.[1] ?? 0);
+    return { driverId: id, distanceM: Math.round(Number(dist)), ageS: at ? Math.round((now - at) / 1000) : 99999 };
+  });
 }
 
 /** Rebuild Redis from Postgres after a Redis restart (called at API start-up). */

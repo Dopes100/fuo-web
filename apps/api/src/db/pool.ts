@@ -9,7 +9,8 @@ export type Tx = pg.PoolClient;
 export type Q = pg.Pool | pg.PoolClient;
 
 export function createPool(url: string): Db {
-  return new pg.Pool({ connectionString: url, max: 20, idleTimeoutMillis: 30000 });
+  // PG_POOL_MAX: connections per API copy (default 20). Keep copies × pool below Postgres max_connections.
+  return new pg.Pool({ connectionString: url, max: Number(process.env.PG_POOL_MAX ?? 20), idleTimeoutMillis: 30000 });
 }
 
 /** Run fn inside a transaction; rolls back on any error. */

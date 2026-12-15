@@ -120,7 +120,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
       }
       if (m.type === 'ping') return socket.send(JSON.stringify({ type: 'pong' }));
       if (m.type === 'location' && user.roles.includes('driver') && Number.isFinite(m.lat) && Number.isFinite(m.lng)) {
-        await ingest(ctx, user.id, { lat: m.lat, lng: m.lng, heading: m.heading, speedKmh: m.speedKmh }).catch((e) => ctx.log.warn(e.message));
+        await ingest(ctx, user.id, { lat: m.lat, lng: m.lng, heading: m.heading, speedKmh: m.speedKmh, accuracyM: typeof m.accuracyM === 'number' ? m.accuracyM : undefined }).catch((e) => ctx.log.warn(e.message));
       }
     });
     socket.on('close', () => { clearTimeout(t); for (const c of joined) void leave(c, socket); });

@@ -70,9 +70,10 @@ export function MapSheet({ map, overlay, header, footer, children, snap, onSnap,
               accessibilityLabel={lowered ? 'Show details' : 'Lower to see the full map'} hitSlop={8}
               style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 6 }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: c.line }} />
-              <T v="xs" style={{ marginTop: 6, fontFamily: font.medium, userSelect: 'none' }}>{lowered ? 'Swipe up for details' : 'Swipe down to see the map'}</T>
+              {/* With a title bar the hint is left out when raised, so the fixed top bar stays thin. */}
+              {lowered || !header ? <T v="xs" style={{ marginTop: 6, fontFamily: font.medium, userSelect: 'none' }}>{lowered ? 'Swipe up for details' : 'Swipe down to see the map'}</T> : null}
             </Pressable>
-            {header ? <View style={{ paddingHorizontal: space(5), paddingBottom: space(2), gap: space(3) }}>{header}</View> : null}
+            {header ? <View style={{ paddingHorizontal: space(5), paddingBottom: space(2), gap: space(3), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }}>{header}</View> : null}
           </View>
           <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" scrollEnabled={!lowered}
             contentContainerStyle={{ paddingHorizontal: space(5), paddingTop: space(1), gap: space(4), paddingBottom: space(6) }}>

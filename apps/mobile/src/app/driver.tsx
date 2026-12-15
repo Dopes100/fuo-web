@@ -62,8 +62,10 @@ export default function Driver() {
   useEffect(() => {
     if (!online) { watch.current?.remove(); watch.current = null; return; }
     Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 20 }, (p) => {
-      const fix = { lat: p.coords.latitude, lng: p.coords.longitude, heading: p.coords.heading ?? undefined, speedKmh: p.coords.speed != null ? p.coords.speed * 3.6 : undefined };
-      send({ type: 'location', ...fix });
+      const fix = { lat: p.coords.latitude, lng: p.coords.longitude, heading: p.coords.heading ?? undefined,
+        speedKmh: p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : undefined,
+        accuracyM: p.coords.accuracy ?? undefined };   // the server ignores fixes that are too rough or jump impossibly
+      if (!send({ type: 'location', ...fix })) api('POST', '/v1/driver/location', fix).catch(() => {});
     }).then((s) => { watch.current = s; }).catch(() => {});
     return () => { watch.current?.remove(); watch.current = null; };
   }, [online]);

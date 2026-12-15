@@ -25,6 +25,7 @@ import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance } from '
 import { getSetting } from '../../lib/settings.js';
 import { raiseIncident } from '../safety/service.js';
 import { audit } from '../../lib/audit.js';
+import { lateness, paymentView, unpaidTrip } from './reliability.js';
 
 export interface Stop extends LatLng { address: string }
 export interface QuoteRequest { rideClass: string; stops: Stop[]; pax?: number; options?: TripOptions; hire?: HireRequest | null }
@@ -89,6 +90,10 @@ export interface TripRequest {
 }
 
 export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
+  // A trip that was not paid (card declined, wallet empty) is settled first, as on other ride-hailing apps.
+  const owing = await unpaidTrip(ctx.db, user.id);
+  if (owing) throw badRequest('unpaid_trip', `Your trip ${owing.ref} was not paid. Pay it with another card or your wallet, then book again.`, { tripId: owing.id });
+  let demandAt: { lat: number; lng: number } | null = null;   // counted after commit (heat map)
   const trip = await tx(ctx.db, async (c) => {
     const q = await one(c, 'SELECT * FROM quotes WHERE id = $1 FOR UPDATE', [r.quoteId]);
     if (!q || q.rider_id !== user.id) throw notFound('Quote');
@@ -141,6 +146,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
 
     const stops = q.stops as Stop[];
     const pickup = stops[0], drop = stops[stops.length - 1];
+    demandAt = pickup;
     let flight: any = null, flightPickup: Date | null = null;
     if (r.flight) {
       const f = await ctx.flights.status(r.flight.number, r.flight.date);
@@ -174,9 +180,9 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     }
     await c.query('UPDATE quotes SET used_at = now() WHERE id = $1', [q.id]);
     await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,$2,$3,$4)`, [t.id, pendingProvider ? 'pending_provider' : scheduled ? 'scheduled' : 'requested', user.id, { quoteId: q.id }]);
-    if (!scheduled && !pendingProvider) await recordDemand(c, pickup, ctx.now());
     return t;
   });
+  if (trip.status === 'requested' && demandAt) await recordDemand(ctx, demandAt, ctx.now());
   if (trip.status === 'requested') await dispatchTrip(ctx, trip.id);
   return getTrip(ctx, user, trip.id);
 }
@@ -245,6 +251,10 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     routeLock: ['admin', 'security'].includes(who) ? routeLockView(t, true) : routeLockView(t, who === 'rider'),
     // Only the rider sees the PIN.
     pin: who === 'rider' && ['accepted', 'arrived'].includes(t.status) ? t.pin : undefined,
+    // Reliability: how late the driver is (rider can swap them once canSwap), and whether the trip was paid.
+    late: who === 'rider' || who === 'admin' ? await lateness(ctx, t) : null,
+    payment: t.status === 'completed' && who !== 'driver' ? await paymentView(ctx, t.id) : null,
+    gpsPoor: t.driver_id && ['accepted', 'arrived', 'in_progress'].includes(t.status) ? !!(await ctx.redis.hget(`driver:${t.driver_id}:gpsbad`, 'told')) : false,
     timestamps: { requested: t.requested_at, accepted: t.accepted_at, arrived: t.arrived_at, started: t.started_at, completed: t.completed_at, cancelled: t.cancelled_at },
   };
 }
@@ -264,7 +274,8 @@ async function move(ctx: Ctx, user: AuthUser, tripId: string, to: TripStatus, ex
     const col = { arrived: 'arrived_at', in_progress: 'started_at', completed: 'completed_at', cancelled: 'cancelled_at' }[to as string];
     await c.query(`UPDATE trips SET status = $2 ${col ? `, ${col} = now()` : ''} WHERE id = $1`, [tripId, to]);
     await c.query('INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,$2,$3,$4)', [tripId, to, user.id, data]);
-    if (to === 'cancelled' && ['offered'].includes(t.status)) await c.query(`UPDATE trip_offers SET status = 'cancelled' WHERE trip_id = $1 AND status = 'pending'`, [tripId]);
+    // Any offer still open on a cancelled trip is withdrawn, so the driver is free for the next trip.
+    if (to === 'cancelled' && ['offered', 'requested'].includes(t.status)) await c.query(`UPDATE trip_offers SET status = 'cancelled' WHERE trip_id = $1 AND status = 'pending'`, [tripId]);
     return { t, data };
   });
   const ev = { type: 'trip_status', tripId, status: to };
@@ -389,6 +400,7 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
   if (actor === 'rider' && (t0.status === 'arrived' || (t0.status === 'accepted' && now - new Date(t0.accepted_at).getTime() > rules.freeS * 1000))) {
     feeCents = rules.feeCents; feeKind = 'late_cancellation_fee';
     if (reasonCode === 'safety') { feeCents = 0; feeNote = 'No fee: you told us you felt unsafe.'; }
+    if (reasonCode === 'too_long' && (await lateness(ctx, t0))?.canSwap) { feeCents = 0; feeNote = 'No fee: your driver was late.'; }
     if (reasonCode === 'driver_asked') {
       const n = Number((await one(ctx.db, `SELECT count(*) n FROM trips WHERE rider_id = $1 AND cancel_reason = 'driver_asked' AND requested_at > $2::timestamptz - interval '30 days'`, [user.id, ctx.now()]))!.n);
       if (n < 2) { feeCents = 0; feeNote = 'No fee: drivers must not ask riders to cancel. Our team will look into it.'; }

@@ -45,12 +45,12 @@ export function receipt(trip: any, extra: { method: string }) {
 }
 
 /** Charge a completed trip. Idempotent: calling twice charges once. */
-export async function chargeTrip(ctx: Ctx, tripId: string) {
+export async function chargeTrip(ctx: Ctx, tripId: string, keyOverride?: string) {
   const trip = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [tripId]);
   if (!trip) throw notFound('Trip');
   if (trip.status !== 'completed') throw badRequest('not_completed', 'Only completed trips are charged');
   const amount = trip.fare_cents + trip.waiting_fee_cents;
-  const key = `trip:${trip.id}`;
+  const key = keyOverride ?? `trip:${trip.id}`;   // a new key when the rider pays again after a failed payment
   // Split fare: the booker pays their own share now; the rest is requested from the others.
   const bookerShare = await tx(ctx.db, (c) => finaliseShares(c, trip, amount));
   const split = bookerShare === null ? undefined : { tripId: trip.id, othersCents: amount - bookerShare };

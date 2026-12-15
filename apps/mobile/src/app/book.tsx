@@ -110,7 +110,7 @@ export default function Book() {
   const [routeChoice, setRouteChoice] = useState<RouteChoice>('fastest');   // route lock
   const [err, setErr] = useState('');
   const [heard, setHeard] = useState('');
-  const [bookErr, setBookErr] = useState<{ code: string; msg: string } | null>(null);   // shown right above the button
+  const [bookErr, setBookErr] = useState<{ code: string; msg: string; tripId?: string } | null>(null);   // shown right above the button
   const [pm, setPm] = useState<PayMethods>(null);   // the card or wallet shown on the payment line
   useFocusEffect(useCallback(() => { api<any>('GET', '/v1/me/payment-methods').then(setPm).catch(() => {}); }, []));
   useEffect(() => { setBookErr(null); }, [sel, when, opt]);
@@ -291,7 +291,7 @@ export default function Book() {
       });
       router.replace(`/trip/${t.id}`);
     }
-    catch (e) { setBookErr({ code: (e as any)?.code ?? 'error', msg: errMsg(e) }); } finally { setBusy(false); }
+    catch (e) { setBookErr({ code: (e as any)?.code ?? 'error', msg: errMsg(e), tripId: (e as any)?.details?.tripId }); } finally { setBusy(false); }
   };
 
   const start = pickup ?? here ?? JHB;
@@ -392,9 +392,19 @@ export default function Book() {
         </Pressable>
       ))}
       {!service && !parcel && quotes.length ? (
-        <Pressable onPress={() => setMore(!more)} accessibilityRole="button" style={{ alignSelf: 'center', padding: 6 }}>
+        <Pressable onPress={() => { if (!more) setSnap('full'); setMore(!more); }} accessibilityRole="button" style={{ alignSelf: 'center', padding: 6 }}>
           <T v="sm">{more ? 'Show fewer' : 'More rides'}</T>
         </Pressable>
+      ) : null}
+      {!service && !parcel && quotes.length ? (
+        <SpecialStrip
+          on={{ dmc: sel === 'dmc', exec: sel === 'exec', escort: sel === 'escort', women: opt.womenOnly, assist: opt.assist, pets: opt.pet }}
+          onPick={(k) => {
+            if (VEHICLE_SERVICES.includes(k)) { if (quotes.some((x) => x.rideClass === k)) { setSel(sel === k ? 'saver' : k); setMore(true); } else router.push(`/book?service=${k}`); }
+            else if (k === 'women') toggleWomen();
+            else if (k === 'assist') setOpt({ ...opt, assist: !opt.assist });
+            else setOpt({ ...opt, pet: !opt.pet });
+          }} />
       ) : null}
       {chosen && (chosen.safety.pickupZone !== 'green' || chosen.safety.routeCrossesHotspots.length) ? (
         <Alert tone="warn" title={chosen.safety.pickupZone === 'red' ? `Pickup is in a high-risk area: ${chosen.safety.pickupZoneLabel}` : 'Your route passes a reported hotspot'}>
@@ -492,6 +502,7 @@ export default function Book() {
                 <T v="sm" color={c.ink}>{bookErr.msg}</T>
                 {bookErr.code === 'no_payment_method' ? <Chip label="Add a card" onPress={() => router.push('/account')} /> : null}
                 {bookErr.code === 'verify_first' ? <Chip label="Verify my ID" onPress={() => router.push('/verify')} /> : null}
+                {bookErr.code === 'unpaid_trip' && bookErr.tripId ? <Chip label="Pay that trip" onPress={() => router.push(`/trip/${bookErr.tripId}`)} /> : null}
               </View>
             ) : null}
             <PayLine pm={pm} />
@@ -504,7 +515,7 @@ export default function Book() {
             ) : (
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
               {/* The price is on the chosen row above; the button keeps it only when a promo changes it. */}
-              <Button style={{ flex: 1, paddingVertical: 13 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
+              <Button style={{ flex: 1, paddingVertical: 11 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
                 disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
               <Pressable onPress={() => { setShowOpts(true); setSnap('full'); }} accessibilityRole="button" accessibilityLabel={when ? 'Change pickup time' : 'Book for later'}
                 style={({ pressed }) => ({ width: 50, borderRadius: 999, backgroundColor: when ? c.acc : c.pan2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
@@ -537,7 +548,7 @@ export default function Book() {
               ) : null}
             </>
           }
-          header={picking ? pickingHeader : null}>
+          header={picking ? pickingHeader : onCars && snap === 'full' ? <Text style={{ textAlign: 'center', color: c.ink, fontFamily: font.semibold, fontSize: 15 }}>Choose a ride</Text> : null}>
           {editing ? searchPanel : picking ? null : cars}
           {err ? <Alert tone="sos" title={err} /> : null}
         </MapSheet>
@@ -579,5 +590,26 @@ function PayLine({ pm }: { pm: PayMethods }) {
       <Text numberOfLines={1} style={{ flex: 1, color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
       <Text style={{ color: c.mut, fontFamily: font.medium, fontSize: 13 }}>Change</Text>
     </Pressable>
+  );
+}
+
+/** The special-services shortcut, also on the ride list: all six in a 3 x 2 grid, each the same picture size. */
+const SPECIAL: [string, string][] = [['dmc', 'Drive My Car'], ['exec', 'Exec Shuttle'], ['escort', 'VIP Escort'], ['women', 'FUO Women'], ['assist', 'FUO Assist'], ['pets', 'FUO Pets']];
+function SpecialStrip({ on, onPick }: { on: Record<string, boolean>; onPick: (k: string) => void }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <T v="ey">Special services</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {SPECIAL.map(([k, n]) => (
+          <Pressable key={k} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: on[k] }}
+            accessibilityLabel={k === 'exec' ? 'Executive Shuttle' : n}
+            style={({ pressed }) => ({ width: '31.5%', backgroundColor: c.pan, borderRadius: 14, borderWidth: 1.5, borderColor: on[k] ? c.acc : 'transparent', padding: 6, opacity: pressed ? 0.85 : 1 })}>
+            <Image source={homeImages[k as 'dmc']} style={{ width: '100%', height: 62 }} resizeMode="contain" />
+            <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.medium, fontSize: 12, marginTop: 2 }}>{n}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }

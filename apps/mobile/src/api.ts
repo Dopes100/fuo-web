@@ -48,12 +48,25 @@ async function refresh(): Promise<boolean> {
   return true;
 }
 
+/** Network state seen by API calls: a request that cannot reach the server at all means the phone is offline. */
+let netOk = true;
+const netListeners = new Set<(ok: boolean) => void>();
+export function onNetwork(f: (ok: boolean) => void) { netListeners.add(f); f(netOk); return () => { netListeners.delete(f); }; }
+function setNet(ok: boolean) { if (ok !== netOk) { netOk = ok; netListeners.forEach((f) => f(ok)); } }
+
 export async function api<T = any>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(access ? { authorization: `Bearer ${access}` } : {}) },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(access ? { authorization: `Bearer ${access}` } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    setNet(false);
+    throw new ApiError(0, 'offline', 'No connection. Check your signal and try again.');
+  }
+  setNet(true);
   if (res.status === 401 && retry && path !== '/v1/auth/refresh') {
     refreshing ??= refresh().finally(() => { refreshing = null; });
     if (await refreshing) return api<T>(method, path, body, false);
@@ -89,6 +102,12 @@ export interface RouteLock {
   warning?: string;
 }
 export interface Trip {
+  /** Driver lateness (rider only, while the driver is on the way). canSwap: the rider may ask for another driver. */
+  late?: { dueAt: string; lateByS: number; canSwap: boolean; graceS: number; autoS: number } | null;
+  /** Payment of a finished trip; status 'failed' means the rider must pay again with another card or the wallet. */
+  payment?: { status: string; reason: string | null; failedMethodId?: string | null } | null;
+  /** The driver's GPS has been poor for a while: their dot on the map is approximate. */
+  gpsPoor?: boolean;
   routeLock?: RouteLock | null;
   riderNeeds?: RiderNeeds | null; languages?: { rider: string; driver: string | null };
   id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;

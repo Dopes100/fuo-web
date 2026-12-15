@@ -20,7 +20,7 @@ const T: Record<TripStatus, Partial<Record<TripStatus, Actor[]>>> = {
   requested:   { offered: ['system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },
   offered:     { accepted: ['driver'], requested: ['driver', 'system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },
   // A driver who drops a trip sends it back to the search (the rider is not left without a car).
-  accepted:    { arrived: ['driver'], requested: ['driver'], cancelled: ['rider', 'driver', 'admin', 'security'] },
+  accepted:    { arrived: ['driver'], requested: ['driver', 'rider', 'system'], cancelled: ['rider', 'driver', 'admin', 'security'] },
   arrived:     { in_progress: ['driver'], requested: ['driver'], cancelled: ['rider', 'driver', 'admin', 'security'] },
   in_progress: { completed: ['driver', 'admin'], cancelled: ['admin', 'security'] },
   completed:   {},

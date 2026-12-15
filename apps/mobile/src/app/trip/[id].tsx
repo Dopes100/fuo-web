@@ -18,6 +18,7 @@ import { VipTripCard } from '../../vip';
 import { say, useReadAloud } from '../../speech';
 import { DriverCard } from '../../vehiclephoto';
 import { RouteCheck, RouteLockCard, useRiderPing } from '../../routelock';
+import { ConnectionBanner, LateDriverCard, GpsNote, PayAgainCard } from '../../reliability';
 
 /** Plates and PINs read one character at a time: "HX 42 KL GP" -> "H X 4 2 K L G P". */
 const spell = (s: string) => s.replace(/\s+/g, '').split('').join(' ');
@@ -73,7 +74,8 @@ export default function TripScreen() {
   const map = useRef<MapView>(null);
   const moving = useRef(false);
 
-  const load = useCallback(() => api<Trip>('GET', `/v1/trips/${id}`).then(setT).catch((e) => setErr(errMsg(e))), [id]);
+  // While offline the banner says so; the last known trip stays on screen and the next poll catches up.
+  const load = useCallback(() => api<Trip>('GET', `/v1/trips/${id}`).then(setT).catch((e) => { if ((e as any)?.code !== 'offline') setErr(errMsg(e)); }), [id]);
   const readAloud = useReadAloud();
   const said = useRef<string | null>(null);
   // Read-aloud riders hear each change of status once (driver on the way, arrived, started, done).
@@ -87,8 +89,9 @@ export default function TripScreen() {
   // Route lock: this phone reports in every 10 s; a change in the watch (e.g. "Is everything OK?") reloads the trip.
   useRiderPing(t, () => load());
   useEffect(() => subscribe((ev) => {
+    if (ev.type === 'reconnected') { load(); return; }   // back online: catch up on anything missed
     if (ev.tripId !== id) return;
-    if (['trip_status', 'payment', 'parcel_photo', 'route_check', 'route_sos', 'route_changed', 'destination_changed'].includes(ev.type)) load();
+    if (['trip_status', 'payment', 'gps_poor', 'gps_ok', 'parcel_photo', 'route_check', 'route_sos', 'route_changed', 'destination_changed'].includes(ev.type)) load();
     if (ev.type === 'driver_location') {
       setCar((prev) => { if (typeof ev.heading === 'number') heading.current = ev.heading; else if (prev) heading.current = bearing(prev, ev); return { lat: ev.lat, lng: ev.lng }; }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
   }), [id, load]);
@@ -109,6 +112,7 @@ export default function TripScreen() {
 
   const header = (
     <>
+      <ConnectionBanner />
       <T v="ey">{t.ref}</T>
       <T v="h1">{h}</T>
       {sub ? <T v="sm">{sub}</T> : null}
@@ -120,6 +124,9 @@ export default function TripScreen() {
   );
   const body = (
     <>
+      <PayAgainCard t={t} onDone={load} />
+      <LateDriverCard t={t} onDone={load} />
+      <GpsNote t={t} />
       <RouteCheck t={t} onDone={load} />
       {t.vip ? <VipTripCard trip={t} onChange={load} /> : null}
       <RouteLockCard t={t} onChange={load} />

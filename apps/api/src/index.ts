@@ -18,6 +18,7 @@ import type { Ctx } from './context.js';
 import { sweep } from './modules/dispatch/service.js';
 import { deliverQueued } from './modules/notifications/worker.js';
 import { rehydrate } from './modules/location/service.js';
+import { flushDemand } from './modules/hotspots/service.js';
 import { migrate } from './db/migrate.js';
 
 const cfg = loadConfig();
@@ -56,7 +57,10 @@ async function main() {
     if (busy) return; busy = true;
     try { await sweep(ctx); } catch (e) { log.error(e, 'dispatch sweep failed'); } finally { busy = false; }
   }, 2000);
-  const notifyLoop = setInterval(() => deliverQueued(ctx).catch((e) => log.error(e, 'notifications failed')), 3000);
+  const notifyLoop = setInterval(() => {
+    deliverQueued(ctx).catch((e) => log.error(e, 'notifications failed'));
+    flushDemand(ctx).catch((e) => log.error(e, 'demand flush failed'));   // heat-map counts from Redis into Postgres
+  }, 3000);
   // Every minute: flight updates, unpaid split fares, data retention (POPIA). Safe on several instances (advisory lock).
   // Route lock deadlines (20 s answer, silent phones) must not wait for the 60 s jobs loop.
   const routeLoop = setInterval(() => routeWatchTick(ctx).catch((e) => log.error(e, 'route watch failed')), 5000);

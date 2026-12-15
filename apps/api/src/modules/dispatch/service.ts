@@ -30,22 +30,37 @@ export function rings(ctx: Ctx) {
 const maxRadius = (ctx: Ctx) => rings(ctx)[rings(ctx).length - 1];
 
 async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> {
-  const near = await nearby(ctx, { lat: trip.plat, lng: trip.plng }, maxRadius(ctx), 100);
+  // Look past busy drivers: in a busy area the nearest 100 may all be on a trip or holding an offer, while free
+  // drivers wait a little further out. Take up to 400 from Redis, drop the busy ones, then check the nearest 100 fully.
+  let near = await nearby(ctx, { lat: trip.plat, lng: trip.plng }, maxRadius(ctx), 400);
   if (!near.length) return [];
+  if (near.length > 100) {
+    const busy = new Set((await many(c, `SELECT driver_id FROM trips WHERE driver_id = ANY($1::uuid[]) AND status IN ('accepted','arrived','in_progress')
+      UNION SELECT driver_id FROM trip_offers WHERE driver_id = ANY($1::uuid[]) AND status = 'pending'`, [near.map((n) => n.driverId)])).map((r) => r.driver_id));
+    near = near.filter((n) => !busy.has(n.driverId)).slice(0, 100);
+    if (!near.length) return [];
+  }
+  // Busy drivers and approved documents are read once for the whole list (not once per driver), so the search stays
+  // fast even when the tables have just grown and Postgres has no fresh statistics yet.
   const rows = await many(c, `
+    WITH busy AS (
+      SELECT driver_id FROM trips WHERE driver_id = ANY($1::uuid[]) AND status IN ('accepted','arrived','in_progress')
+      UNION SELECT driver_id FROM trip_offers WHERE driver_id = ANY($1::uuid[]) AND status = 'pending'
+    ), docs AS (
+      SELECT driver_id, array_agg(DISTINCT kind) AS kinds FROM driver_documents
+      WHERE driver_id = ANY($1::uuid[]) AND status = 'approved' AND (expires_on IS NULL OR expires_on >= current_date) GROUP BY driver_id
+    )
     SELECT u.id, u.status, u.gender, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
            dp.offers_child_seat, dp.accepts_pets, dp.wheelchair_accessible, v.ride_class, v.seats,
-           dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref, ${ESCORT_OK_SQL} AS escort_ok, dp.escort_company_id,
+           dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref,
+           CASE WHEN dp.escort_status = 'approved' THEN ${ESCORT_OK_SQL} ELSE false END AS escort_ok, dp.escort_company_id,
            CASE WHEN dp.heading_home IS NULL THEN NULL ELSE (SELECT ST_Distance(dp.heading_home, t.dropoff) < ST_Distance(dp.heading_home, t.pickup) FROM trips t WHERE t.id = $2) END AS towards_home,
-           NOT EXISTS (
-             SELECT 1 FROM jsonb_array_elements_text(${REQUIRED_DOCS}) k(kind)
-             WHERE NOT EXISTS (SELECT 1 FROM driver_documents d WHERE d.driver_id = u.id AND d.kind = k.kind
-                               AND d.status = 'approved' AND (d.expires_on IS NULL OR d.expires_on >= current_date))
-           ) AS docs_ok,
-           EXISTS (SELECT 1 FROM trips t WHERE t.driver_id = u.id AND t.status IN ('accepted','arrived','in_progress'))
-             OR EXISTS (SELECT 1 FROM trip_offers o WHERE o.driver_id = u.id AND o.status = 'pending') AS busy
+           coalesce(docs.kinds, '{}') @> ARRAY(SELECT jsonb_array_elements_text(${REQUIRED_DOCS})) AS docs_ok,
+           busy.driver_id IS NOT NULL AS busy
     FROM users u JOIN driver_profiles dp ON dp.user_id = u.id
     LEFT JOIN vehicles v ON v.driver_id = u.id AND v.active
+    LEFT JOIN docs ON docs.driver_id = u.id
+    LEFT JOIN busy ON busy.driver_id = u.id
     WHERE u.id = ANY($1::uuid[])`, [near.map((n) => n.driverId), trip.id]);
   return rows.map((r) => {
     const n = near.find((x) => x.driverId === r.id)!;
@@ -62,6 +77,17 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
 
 /** Try to offer a 'requested' trip to the best driver. Returns the offer, or null. */
 export async function dispatchTrip(ctx: Ctx, tripId: string) {
+  // Drivers this booking is offering right now. A short Redis claim lets other bookings skip a driver who is being
+  // offered a trip, instead of queueing on the database's one-pending-offer rule (which still has the final say).
+  const claims: string[] = [];
+  try {
+    return await offerOnce(ctx, tripId, claims);
+  } finally {
+    if (claims.length) await ctx.redis.del(...claims).catch(() => {});
+  }
+}
+
+async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
   const res = await tx(ctx.db, async (c) => {
     const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, u.gender AS rider_gender, u.access_needs AS rider_needs
       FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.id = $1 FOR UPDATE OF t SKIP LOCKED`, [tripId]);
@@ -91,13 +117,16 @@ export async function dispatchTrip(ctx: Ctx, tripId: string) {
         assertTransition('requested', 'no_driver', 'system');
         await c.query(`UPDATE trips SET status = 'no_driver', dispatch_attempts = $2 WHERE id = $1`, [tripId, attempts]);
         await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'no_driver',$2)`, [tripId, { skipped: skipped.slice(0, 20) }]);
-        await recordDemand(c, { lat: trip.plat, lng: trip.plng }, ctx.now(), true);
+        await recordDemand(ctx, { lat: trip.plat, lng: trip.plng }, ctx.now(), true);
         return { kind: 'no_driver' as const, trip };
       }
       await c.query('UPDATE trips SET dispatch_attempts = $2 WHERE id = $1', [tripId, attempts]);
       return null;
     }
     for (const d of eligible) {
+      const key = `dispatch:claim:${d.driverId}`;
+      if (!(await ctx.redis.set(key, tripId, 'PX', 5000, 'NX'))) continue;   // another booking is offering this driver
+      claims.push(key);
       try {
         await c.query('SAVEPOINT offer');
         const offer = await one(c, `INSERT INTO trip_offers (trip_id, driver_id, distance_m, eta_s, expires_at)
@@ -154,7 +183,9 @@ export async function respond(ctx: Ctx, driverId: string, offerId: string, accep
     const v = await one(c, 'SELECT id FROM vehicles WHERE driver_id = $1 AND active', [driverId]);
     await c.query(`UPDATE trip_offers SET status = 'accepted', responded_at = now() WHERE id = $1`, [offerId]);
     await c.query(`UPDATE trips SET status = 'accepted', driver_id = $2, vehicle_id = $3, accepted_at = now() WHERE id = $1`, [t.id, driverId, v?.id ?? null]);
-    await c.query('INSERT INTO pins (trip_id, pin) VALUES ($1,$2)', [t.id, newPin(randomInt)]);
+    // A trip that moved to a new driver (the first one cancelled or was late) gets a fresh PIN.
+    await c.query(`INSERT INTO pins (trip_id, pin) VALUES ($1,$2)
+      ON CONFLICT (trip_id) DO UPDATE SET pin = EXCLUDED.pin, attempts = 0, verified_at = NULL, duress_at = NULL`, [t.id, newPin(randomInt)]);
     await c.query(`INSERT INTO trip_events (trip_id, type, actor_id) VALUES ($1,'accepted',$2)`, [t.id, driverId]);
     return { accepted: true as const, trip: t };
   });

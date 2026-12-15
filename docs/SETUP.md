@@ -62,6 +62,16 @@ node apps/api/scripts/load-test.mjs http://localhost:8080
 
 It signs in as the demo rider and runs four endpoints for 15 seconds each, then prints requests per second, latency and errors. Results from the last run are in [STATUS.md](STATUS.md#proof).
 
+**Booking rush** (many riders booking at once, with drivers online). Never run it against production data:
+
+```bash
+cd apps/api
+# riders, API address(es), bookings a second (0 = all at the same instant), drivers online
+DATABASE_URL=postgres://fuo:fuo@localhost:5432/fuo npx tsx scripts/booking-load-test.ts 3000 http://localhost:8080 100 1000
+```
+
+It creates test riders with a test card and test drivers (copies of an approved demo driver), puts the drivers online, books, then checks that every booking was stored once and no driver holds two offers or two trips, and removes everything it made. Several API copies: give their addresses separated by commas. Each API copy opens up to `PG_POOL_MAX` database connections (default 20); keep copies × `PG_POOL_MAX` below PostgreSQL's `max_connections`.
+
 To use other databases: `TEST_DATABASE_URL=... TEST_REDIS_URL=... npm test`.
 
 ## Demo accounts (development only)

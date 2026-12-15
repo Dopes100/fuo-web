@@ -88,10 +88,36 @@ export async function report(ctx: Ctx, user: AuthUser, r: { category: string; no
     [user.id, r.category, r.note ?? null, pointWkt(r.location)]);
 }
 
-/** Count a ride request in its ~600 m cell and 15-min window (demand heat map). */
-export async function recordDemand(q: Q, p: LatLng, at: Date, unfulfilled = false) {
-  const w = new Date(Math.floor(at.getTime() / 900000) * 900000);
-  await q.query(`INSERT INTO demand_cells (cell, window_start, requests, unfulfilled) VALUES ($1,$2,$3,$4)
-    ON CONFLICT (cell, window_start) DO UPDATE SET requests = demand_cells.requests + EXCLUDED.requests,
-      unfulfilled = demand_cells.unfulfilled + EXCLUDED.unfulfilled`, [geohash(p, 6), w, unfulfilled ? 0 : 1, unfulfilled ? 1 : 0]);
+/**
+ * Count a ride request in its ~600 m cell and 15-min window (demand heat map).
+ * Counted in Redis first: many bookings from one place (a stadium, the airport) would otherwise all queue on the
+ * same database row. flushDemand() moves the counts into demand_cells every few seconds and before the map is read.
+ */
+export async function recordDemand(ctx: Ctx, p: LatLng, at: Date, unfulfilled = false) {
+  const w = new Date(Math.floor(at.getTime() / 900000) * 900000).toISOString();
+  await ctx.redis.hincrby(DEMAND_BUF, `${geohash(p, 6)}|${w}|${unfulfilled ? 'u' : 'r'}`, 1);
+}
+const DEMAND_BUF = 'demand:buf';
+
+export async function flushDemand(ctx: Ctx): Promise<number> {
+  const key = `demand:flush:${process.pid}:${Date.now()}`;
+  try { await ctx.redis.rename(DEMAND_BUF, key); } catch { return 0; }   // nothing counted since the last flush
+  const all = await ctx.redis.hgetall(key);
+  const rows = new Map<string, { cell: string; w: string; r: number; u: number }>();
+  for (const [f, v] of Object.entries(all)) {
+    const [cell, w, kind] = f.split('|');
+    const row = rows.get(cell + w) ?? { cell, w, r: 0, u: 0 };
+    if (kind === 'u') row.u += Number(v); else row.r += Number(v);
+    rows.set(cell + w, row);
+  }
+  const list = [...rows.values()];
+  if (list.length) {
+    await ctx.db.query(`INSERT INTO demand_cells (cell, window_start, requests, unfulfilled)
+        SELECT * FROM unnest($1::text[], $2::timestamptz[], $3::int[], $4::int[])
+      ON CONFLICT (cell, window_start) DO UPDATE SET requests = demand_cells.requests + EXCLUDED.requests,
+        unfulfilled = demand_cells.unfulfilled + EXCLUDED.unfulfilled`,
+      [list.map((x) => x.cell), list.map((x) => x.w), list.map((x) => x.r), list.map((x) => x.u)]);
+  }
+  await ctx.redis.del(key);
+  return list.length;
 }

@@ -147,8 +147,8 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
       return r;
     });
   route(app, ctx, { method: 'GET', url: '/v1/admin/demand', tags: zt, roles: zr, summary: 'Demand heat map: requests per cell, last N hours', query: z.object({ hours: z.coerce.number().int().min(1).max(168).default(24) }) },
-    ({ query }) => many(ctx.db, `SELECT cell, sum(requests)::int AS requests, sum(unfulfilled)::int AS unfulfilled FROM demand_cells
-      WHERE window_start > now() - $1 * interval '1 hour' GROUP BY cell ORDER BY requests DESC LIMIT 500`, [query.hours]));
+    async ({ query }) => { await hz.flushDemand(ctx); return many(ctx.db, `SELECT cell, sum(requests)::int AS requests, sum(unfulfilled)::int AS unfulfilled FROM demand_cells
+      WHERE window_start > now() - $1 * interval '1 hour' GROUP BY cell ORDER BY requests DESC LIMIT 500`, [query.hours]); });
 
   // Network moderation and broadcast alerts
   route(app, ctx, { method: 'POST', url: '/v1/admin/network/:id/moderate', tags, roles, summary: 'Hide, remove or restore a driver-network post', params: IdParam,

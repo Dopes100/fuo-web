@@ -100,6 +100,18 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `GET` | `/v1/trips/{id}/quick-replies` | One-tap replies for the rider or driver |
 | `POST` | `/v1/trips/{id}/call` | Call the other person through a FUO number (numbers stay hidden) |
 | `POST` | `/v1/trips/{id}/photos` | Drive My Car: photo of the car before pickup or after drop-off *(driver)* |
+| `POST` | `/v1/trips/{id}/new-driver` | Rider: the driver is late, find another one. Allowed once `late.canSwap` is true (more than `late_grace_s`, 5 min, past their arrival time). Same price; the old driver is told; a new PIN is made for the new driver. `400 not_late_yet` before that, `400 no_driver_to_replace` if no driver is on the way. |
+| `POST` | `/v1/trips/{id}/pay` | Rider: pay a finished trip again after the payment failed, with `{ paymentMethodId }` or `{ useWallet: true }`. Never charges twice: a paid trip answers `{ status: 'succeeded', alreadyPaid: true }`. |
+
+**When things go wrong (operational reliability).** `GET /v1/trips/{id}` also carries:
+
+- `late` (rider, while the driver is on the way): `{ dueAt, lateByS, canSwap, graceS, autoS }`. Due time = when the driver accepted + their estimated drive to the pickup. Past `late_grace_s` (300 s) the rider may ask for another driver or cancel with reason `too_long` free of charge. Past `late_auto_s` (900 s) the server finds another driver by itself (background job, every minute).
+- `payment` (finished trips): `{ status, reason, failedMethodId }`. With `status: 'failed'` the rider pays again with `POST /v1/trips/{id}/pay`. Until then `POST /v1/trips` answers `400 unpaid_trip` with `details.tripId`, so the app can open that trip.
+- `gpsPoor`: for `gps_poor_after_s` (60 s) the driver's phone has sent only rough or impossible GPS fixes. The rider is told the car's position is approximate; the trip gets a `gps_poor` event. Realtime events `gps_poor` and `gps_ok`.
+
+GPS fixes (`POST /v1/driver/location` or the WebSocket) may include `accuracyM`. A fix rougher than `gps_max_accuracy_m` (100 m), or a jump of more than 300 m that would need more than `gps_max_kmh` (220 km/h), is ignored and answered `{ accepted: false, reason }`, so a bad fix cannot set off a false route-lock alarm. If the WebSocket is down, the driver app sends fixes over HTTP instead.
+
+A driver who drops a trip (cancel with any reason but `no_show`) or is replaced for being late: the trip goes back to `requested` and is offered to the next driver at once.
 
 **Rider access needs on trips and offers.** `GET /v1/trips/{id}`, `GET /v1/driver/offer` and the realtime `offer` event carry `riderNeeds`: `null`, or `{ blind?, guideDog?, hearing?, tips: [...] }` with what the driver should do (come to the door and say their name; guide dogs always accepted; message instead of calling). Trips also carry `languages: { rider, driver }`, the language each side reads chat in.
 
@@ -115,7 +127,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `DELETE` | `/v1/driver/heading-home` | Stop heading home: get every trip again *(driver)* |
 | `POST` | `/v1/driver/online` | Go online (only if every check passes) *(driver)* |
 | `POST` | `/v1/driver/offline` | Go offline *(driver)* |
-| `POST` | `/v1/driver/location` | GPS fix (also accepted over the WebSocket) *(driver)* |
+| `POST` | `/v1/driver/location` | GPS fix (also accepted over the WebSocket); optional `accuracyM`. Rough or impossible fixes are ignored (see *When things go wrong*) *(driver)* |
 | `GET` | `/v1/driver/offer` | The trip currently offered to me, if any *(driver)* |
 | `POST` | `/v1/offers/{id}/accept` | Accept an offer *(driver)* |
 | `POST` | `/v1/offers/{id}/decline` | Decline an offer *(driver)* |
