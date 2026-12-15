@@ -771,7 +771,7 @@ const CK=Object.fromEntries(CLS.map(c=>[c.k,c])),CN=Object.fromEntries(CLS.map(c
 const OLDC={go:'saver',comfort:'economy',exec:'premium'};
 const IMGS0=new Set(["audi_a4_grey", "bmw_3_series_black", "bmw_3_series_blue", "bmw_x5_black", "byd_atto_3_blue", "ford_transit_custom_white", "honda_ace_125_red", "honda_ballade_white", "kia_picanto_grey", "mercedes_benz_c_class_black", "range_rover_sport_white", "renault_kwid_orange", "suzuki_swift_red", "toyota_corolla_silver", "toyota_hilux_silver", "toyota_quantum_white", "toyota_starlet_white", "toyota_vitz_silver", "vw_polo_vivo_white"]);
 const slug=x=>String(x).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
-function carImg(model,color,cls){return 'car/fuo/'+(CK[cls]?cls:'saver')+'.webp?v=3'}
+function carImg(model,color,cls){return 'car/fuo/'+(CK[cls]?cls:'saver')+'.webp?v=4'}
 const pic=(src,cl='')=>`<img class="cimg ${cl}" src="${src}" alt="" decoding="async">`;
 const isParcel=k=>CK[k]&&CK[k].g.startsWith('Deliver');
 
@@ -1272,7 +1272,7 @@ function pRide(){
   if(!ok)return `${map0}<div class="sheet"><div class="grab"></div>${LOGO}<h3 style="font-size:21px">${greet()}, ${esc(me.name.split(' ')[0])}</h3>${where}
   ${gwSoon()}
   <div class="rec"><p class="ey" style="margin:14px 2px 2px">${T('Recent')}</p>${['home','work','airport','rosebank'].map(id=>{const p=P(id);return `<button class="recb" data-a="goto" data-v="${p.id}"><span class="ic">${ic(p.id==='airport'?'plane':p.id==='home'?'home':p.id==='work'?'building':'clock')}</span><span><b>${esc(p.n)}</b><span class="xs mut">${esc(p.a)}</span></span></button>`}).join('')}</div>
-  <div class="promo2"><button data-a="cgo" data-v="dmc">${pic('car/fuo/dmc.webp?v=3')}<b>Drive My Car</b><span class="xs mut">Tired or had a drink? We drive your car home. A support car follows.</span></button><button data-a="cgo" data-v="exec">${pic('car/fuo/exec.webp?v=3')}<b>Executive Shuttle</b><span class="xs mut">Up to 5 people. Book a trip or hire by the day.</span></button></div></div>`;
+  <div class="promo2"><button data-a="cgo" data-v="dmc">${pic('car/fuo/dmc.webp?v=4')}<b>Drive My Car</b><span class="xs mut">Tired or had a drink? We drive your car home. A support car follows.</span></button><button data-a="cgo" data-v="exec">${pic('car/fuo/exec.webp?v=4')}<b>Executive Shuttle</b><span class="xs mut">Up to 5 people. Book a trip or hire by the day.</span></button></div></div>`;
   const n=optN(),sum=optSum(),pr=priceOf(r,ui.cls,paxOf(ui.cls)),sp=splitN();
   const chips=[`<button class="ochip" data-a="sh" data-v="when" aria-pressed="${!!ui.when}">${ic('clock')}${ui.when?esc(whenTxt(ui.when)):T('Now')}${ic('down')}</button>`,
    HIRE.includes(ui.cls)?`<button class="ochip" data-a="sh" data-v="hire" aria-pressed="${hireOn(ui.cls)}">${ic('cal')}${hireOn(ui.cls)?`${ui.hire.days} day${ui.hire.days>1?'s':''}`:'Multi-day'}${ic('down')}</button>`:'',
@@ -1727,7 +1727,7 @@ function xCard(t,k){const du=t.did&&U(t.did);if(!du)return '';const sp=(D(t.did)
  return h}
 function dmcPanel(){const m=ui.dmc=ui.dmc||{...(S.mycar||{car:'',reg:'',gear:'Automatic',why:''})};
  return `<div class="pax dmcp"><p class="ey">Drive my car</p><h3>Your car, driven home</h3>
- <div class="dmcw">${pic('car/fuo/dmc.webp?v=3')}<p class="sm mut">Two vetted FUO drivers come to you. One drives your car. The other follows in a FUO support car and takes your driver away after drop-off.</p></div>
+ <div class="dmcw">${pic('car/fuo/dmc.webp?v=4')}<p class="sm mut">Two vetted FUO drivers come to you. One drives your car. The other follows in a FUO support car and takes your driver away after drop-off.</p></div>
  <label for="dm-car">Your car (make and model)</label><input id="dm-car" data-m="dmc.car" value="${esc(m.car||'')}" placeholder="e.g. Toyota Fortuner" autocomplete="off">
  <div class="row nw" style="gap:8px"><div style="flex:1.2"><label for="dm-reg">Registration</label><input id="dm-reg" data-m="dmc.reg" value="${esc(m.reg||'')}" placeholder="e.g. CA 123-456" autocomplete="off"></div><div style="flex:1"><label for="dm-gear">Gearbox</label><select id="dm-gear" data-m="dmc.gear">${['Automatic','Manual'].map(x=>`<option${m.gear===x?' selected':''}>${x}</option>`).join('')}</select></div></div>
  <p class="xs mut" style="margin:12px 0 0;font-weight:700">Why tonight? Optional and private</p><div class="tips">${['Tired','Had a drink','Not well','Just relax'].map(x=>`<button type="button" data-a="dwhy" data-v="${x}" aria-pressed="${m.why===x}">${x}</button>`).join('')}</div>
