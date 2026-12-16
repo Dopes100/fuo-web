@@ -23,6 +23,8 @@ type Step = 'welcome' | 'home' | 'contact' | 'type' | 'code' | 'details';
 type Profile = { fullName?: string; email?: string };
 
 const WHEEL = require('../../assets/wheel.webp');
+// Welcome-screen cars without the soft floor shadow.
+const WELCOME_CARS = { economy: require('../../assets/cars/welcome_economy.webp'), premium: require('../../assets/cars/welcome_premium.webp') };
 const TERMS_VERSION = 'draft-2026';
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -66,8 +68,8 @@ function WelcomeScene() {
       {pins.map(([l, tp, col], i) => (
         <Animated.View key={i} style={{ position: 'absolute', left: l as any, top: tp as any, width: 16, height: 16, borderRadius: 8, backgroundColor: c.pan, borderWidth: 4, borderColor: col, transform: [{ scale: pulse }] }} />
       ))}
-      <Animated.Image source={carImages.premium} resizeMode="contain" style={{ position: 'absolute', right: '-6%', bottom: '36%', width: '50%', height: 100, transform: [{ translateX: slideR }, { translateY: bob }] }} />
-      <Animated.Image source={carImages.economy} resizeMode="contain" style={{ position: 'absolute', left: '2%', bottom: '6%', width: '68%', height: 150, transform: [{ translateX: slideL }, { translateY: bob }] }} />
+      <Animated.Image source={WELCOME_CARS.premium} resizeMode="contain" style={{ position: 'absolute', right: '-6%', bottom: '36%', width: '50%', height: 100, transform: [{ translateX: slideR }, { translateY: bob }] }} />
+      <Animated.Image source={WELCOME_CARS.economy} resizeMode="contain" style={{ position: 'absolute', left: '2%', bottom: '6%', width: '68%', height: 150, transform: [{ translateX: slideL }, { translateY: bob }] }} />
     </View>
   );
 }
