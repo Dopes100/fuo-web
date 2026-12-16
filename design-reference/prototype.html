@@ -542,6 +542,10 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .aus{position:relative;margin:-24px -16px 0;padding:22px 18px 4px;background:var(--pan);border-radius:26px 26px 0 0}.aus h3{font-size:calc(17.5px*var(--fs));font-weight:560;letter-spacing:-.015em}
 .aus .btn.pri svg{width:18px;height:18px}.aus .secl{margin-top:14px}.auterms{text-align:center;margin-top:14px}
 .phone:has(.auh) .sbar{color:#fff;position:absolute;inset:0 0 auto;background:none}
+.au1{padding:20px 2px 22px;display:flex;flex-direction:column;min-height:100%}.aut{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 34px}.auth .aut .logo{width:92px;margin:0}
+.auw{font-size:calc(30px*var(--fs));line-height:1.1;letter-spacing:-.03em;font-weight:640}.aust{margin-top:8px;color:var(--mut);font-size:calc(14px*var(--fs))}
+.aurole{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:24px;padding:4px;background:var(--pan2);border-radius:16px}.aurole button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border:0;border-radius:12px;background:none;color:var(--mut);font-weight:540;font-size:calc(13.5px*var(--fs))}.aurole button svg{width:17px;height:17px}.aurole button[aria-pressed=true]{background:var(--pan);color:var(--ink);box-shadow:0 1px 3px #0000001f}
+.au1 label{margin-top:22px}.au1 .btn.pri{border-radius:999px}.audemo{display:block;margin:14px auto 0;font-size:calc(12.5px*var(--fs))}.aunew{margin-top:auto;padding-top:40px;text-align:center;font-size:calc(13.5px*var(--fs));color:var(--mut)}.aunew .lnkb{display:inline;font-weight:620;color:var(--ink);margin:0}
 .secl{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}.secl .tag{font-size:calc(11.5px*var(--fs))}
 .otpi{font-size:calc(24.5px*var(--fs))!important;font-weight:480;letter-spacing:.45em;text-align:center;min-height:60px}
 .pww{position:relative}.pww input{padding-right:52px}.pwe{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mut);width:42px;height:42px;display:grid;place-items:center}
@@ -2031,7 +2035,7 @@ function phone(k){
  else if(k==='p'&&!S.trip&&ui.ptab==='ride'&&ui.sh)ov=shOverlay();
  if(!S.sess[k]||(ui.wiz&&ui.wiz.kind===k))ov='';
  const gwl=k==='p'&&S.sess.p&&ui.gwsoon&&!(ui.wiz&&ui.wiz.kind==='p')?gwSoonView():'';
- return `<div class="phone"><div class="in ${k==='d'?'drv':''} ${k==='d'&&!S.dDay?'night':''}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
+ return `<div class="phone"><div class="in ${k==='d'?'drv':''} ${k==='d'&&!S.dDay&&S.sess.d?'night':''}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
 }
 function side(k){
  const t=S.trip;
@@ -2481,15 +2485,15 @@ function sendOtp(k){const a=au(k);a.otp=String(100000+Math.floor(Math.random()*9
 function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.uid&&U(a.uid);
  const err=a.err?`<p class="sm" style="color:var(--sos);margin-top:10px;font-weight:520" role="alert">${esc(a.err)}</p>`:'';
  const back=`<button class="lnkb" data-a="auback" data-v="${k}">${ic('back')}Back</button>`;
- const foot=`<div class="secl">${[['lock','2-step sign-in'],['phone','SIM-swap check'],['eye','New-device alerts'],drv?['camera','Selfie every sign-in']:['shieldc','POPIA encrypted']].map(([i,x])=>`<span class="tag">${ic(i)}${x}</span>`).join('')}</div>`;
+ const foot='';
  if(sec.lock>now&&a.st!=='unlock'){const m=Math.ceil((sec.lock-now)/60000);return `<div class="auth">${LOGO}<div class="alert warn">${ic('lock')}<div><b>Account locked for your safety</b><div class="sm">${sec.lockWhy||'Too many wrong passwords.'} Try again in ${m>90?Math.ceil(m/60)+' hours':m+' min'}. We sent an alert by SMS and email.</div></div></div><button class="btn pri full xl" data-a="auunlock" data-v="${k}" style="margin-top:14px">${ic('camera')}Verify it's me: ID selfie</button>${foot}</div>`}
  if(a.st==='pw')return `<div class="auth">${back}<h3>Welcome back, ${esc(u.name.split(' ')[0])}</h3><p class="sm mut" style="margin-top:4px">${esc(a.via==='email'?mask(u).email:mask(u).sms)}</p>
-  <label for="au-pw">Password</label><div class="pww"><input id="au-pw" type="${a.show?'text':'password'}" autocomplete="current-password"><button type="button" class="pwe" data-a="aushow" data-v="${k}" aria-label="${a.show?'Hide':'Show'} password">${ic('eye')}</button></div>
+  <label for="au-pw">Password</label><div class="pww"><input id="au-pw" type="${a.show?'text':'password'}" autocomplete="current-password" placeholder="Password"><button type="button" class="pwe" data-a="aushow" data-v="${k}" aria-label="${a.show?'Hide':'Show'} password">${ic('eye')}</button></div>
   ${sec.fails?`<p class="xs" style="color:var(--warn);margin-top:6px;font-weight:580">${5-sec.fails} attempt${5-sec.fails>1?'s':''} left before we lock the account for 15 minutes</p>`:''}${err}
-  <button class="btn pri full xl" data-a="aupw" data-v="${k}" style="margin-top:16px">Continue</button><button class="lnkb" data-a="auforgot" data-v="${k}" style="margin-top:10px">Forgot password?</button>${foot}</div>`;
+  <button class="btn pri full xl" data-a="aupw" data-v="${k}" style="margin-top:16px">Continue</button><button class="lnkb" data-a="auforgot" data-v="${k}" style="margin-top:10px">Forgot password?</button><p class="xs mut" style="margin-top:14px">Demo password: <b>Fuo#2026</b></p></div>`;
  if(a.st==='otp'){const left=Math.max(0,Math.round((a.exp-now)/1000)),rs=Math.max(0,Math.ceil((a.rs-now)/1000)),em=a.via==='email';
   return `<div class="auth">${back}<h3>${em?'Check your email':'Check your phone'}</h3><p class="sm mut" style="margin-top:4px">We sent a 6-digit code to <b>${esc(em?mask(u).email:mask(u).sms)}</b>. ${a.otp?(left?`It expires in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}.`:'This code has expired.'):''}</p>
-  ${em?'':`<div class="alert ok" style="margin-top:12px">${ic('phone')}<div><b>SIM-swap check passed</b><div class="sm">Your network confirmed no recent SIM change on this number.</div></div></div>`}
+  
   ${a.otp?`<div class="sms">${ic(em?'msg':'phone')}<span><b>${em?'Email':'SMS'} (demo)</b> Your FUO code is ${a.otp}. FUO will never call you to ask for it.</span></div>`:''}
   <label for="au-otp">6-digit code</label><input id="au-otp" class="otpi" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">${err}
   <button class="btn pri full xl" data-a="auotp" data-v="${k}" style="margin-top:14px">Verify</button>
@@ -2504,16 +2508,15 @@ function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.u
   <p class="xs mut" style="margin-top:10px">${ic('msg')} We'll send a "New sign-in" alert by SMS and email. Not you? Tap the link in it to lock the account straight away.</p>
   <button class="btn pri full xl" data-a="audone" data-v="${k}" style="margin-top:14px">Finish sign-in</button></div>`;
  const lu=sec.last&&U(sec.last),fid=lu&&sec.bio&&sec.devs.some(x=>x.me);
- return `<div class="auth au0"><div class="auh"><img class="auhbg" src="car/hero_coast.webp" alt="" decoding="async"><div class="auhsh"></div>
-  <div class="auht">${LOGO}<div class="langs sm">${LANGS.map(([k,n])=>`<button data-a="lang" data-v="${k}" aria-pressed="${(S.lang||'en')===k}">${k.toUpperCase()}</button>`).join('')}</div></div>
-  <div class="auhc"><p class="auk">${drv?'FUO DRIVER':T('Welcome to FUO')}</p><h2>${drv?'Drive fair.<br>Keep 80%.':'Ride safe.<br>Arrive in style.'}</h2><p class="aul">${drv?'Plus 100% of tips · 90% on your first 20 rides':'Rides · Shuttles · Parcels · VIP'}</p></div></div>
- <div class="aus"><h3>${drv?'Sign in to start driving':'Sign in or create an account'}</h3>
-  ${fid?`<button class="btn full xl fidb" data-a="aufid" data-v="${k}" style="margin-top:14px">${ic('eye')}${a.fid?'Scanning…':`Continue as ${esc(lu.name.split(' ')[0])} with Face ID`}</button><div class="or">or</div>`:''}
-  <label for="au-id">Mobile number or email</label><input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" autocomplete="username" inputmode="email" placeholder="082 000 0000">${err}
-  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:12px">${T('Continue')}${ic('arrow')}</button>
-  <div class="or">New to FUO?</div><button class="btn ghost full" data-a="wiz" data-v="${k}">${drv?'Apply to drive with FUO':'Create an account'}</button>
-  <div class="sms">${ic('lock')}<span><b>Demo sign-in</b> ${drv?'079 555 0111 or thabo@example.com':'082 555 0101 or amahle@example.com'} · password <b>Fuo#2026</b></span></div>${foot}
-  <p class="xs mut auterms">By continuing you agree to FUO's Terms and Privacy Policy.</p></div></div>`}
+ return `<div class="auth au1"><div class="aut">${LOGO}<div class="langs sm">${LANGS.map(([k,n])=>`<button data-a="lang" data-v="${k}" aria-pressed="${(S.lang||'en')===k}">${k.toUpperCase()}</button>`).join('')}</div></div>
+  <h2 class="auw">${T('Welcome to FUO')}</h2><p class="aust">${drv?'Sign in to start driving.':'Sign in to continue your journey.'}</p>
+  <div class="aurole" role="group" aria-label="How do you want to use FUO?"><button data-a="aurole" data-v="p" aria-pressed="${!drv}">${ic('user')}I want to ride</button><button data-a="aurole" data-v="d" aria-pressed="${drv}">${ic('car')}I want to drive</button></div>
+  ${fid?`<button class="btn full xl fidb" data-a="aufid" data-v="${k}" style="margin-top:18px">${ic('eye')}${a.fid?'Scanning…':`Continue as ${esc(lu.name.split(' ')[0])} with Face ID`}</button><div class="or">or</div>`:''}
+  <label for="au-id">Phone number or email</label><input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" autocomplete="username" inputmode="email" placeholder="Phone number or email">${err}
+  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:16px">${T('Continue')}</button>
+  <button class="lnkb audemo" data-a="audemo" data-v="${k}">Use the demo account</button>
+  <p class="aunew">${drv?'Not driving with FUO yet?':'Don\'t have an account?'} <button class="lnkb" data-a="wiz" data-v="${k}">${drv?'Apply to drive':'Sign up'}</button></p>
+  <p class="xs mut auterms">By continuing you agree to FUO's Terms and Privacy Policy.</p></div>`}
 function signIn(k){const a=au(k),sec=S.sec[k],u=U(a.uid);S.sess[k]=true;S.me[k]=a.uid;sec.last=a.uid;sec.fails=0;if(a.bio!=null)sec.bio=!!a.bio;
  if(a.trust!==false&&!a.quick){sec.devs=sec.devs.filter(x=>!x.me);sec.devs.unshift({id:nid('v'),nm:k==='d'?'iPhone 15 · FUO Driver':'iPhone 15 · FUO',where:'Johannesburg',t:Date.now(),me:true})}
  if(!a.quick)feed(`New sign-in for ${u.name} on this device (Johannesburg). Alert sent by SMS and email`,'k');audit(u.name,a.quick?'Signed in with Face ID':'Signed in: password + one-time code'+(k==='d'?' + selfie':''));
@@ -3330,6 +3333,8 @@ const A={
  famb:v=>{const m=S.fam.find(x=>x.id===v);if(!m)return;ui.rider={n:m.n,ph:m.ph};ui.ptab='ride';if(!P(ui.to))ui.wto='to';toast(`Booking for ${m.n.split(' ')[0]}`)},
  fmteen:()=>{const f=ui.fm=ui.fm||{};f.teen=!f.teen},
  famadd:()=>{const f=ui.fm=ui.fm||{};f.err='';if(!String(f.n||'').trim()){f.err='Add their name.';return}if(!/^0\d{9}$/.test(String(f.p||'').replace(/\s/g,''))){f.err='Enter a 10-digit mobile number.';return}S.fam.push({id:nid('f'),n:f.n.trim(),rel:f.r||'Son',teen:!!f.teen,ph:f.p,last:'Invite sent by SMS'});feed(`Family invite sent to ${f.n.trim()}`,'k');ui.fm={};ui.psh=null},
+ aurole:v=>{go(v==='d'?'driver':'passenger')},
+ audemo:k=>{ui.auf=ui.auf||{};ui.auf[k]=k==='d'?'079 555 0111':'082 555 0101'},
  lang:v=>{S.lang=v;toast(LANGS.find(x=>x[0]===v)[1])},
  pass:()=>{if(S.pass.on){S.pass.on=false;feed('FUO Pass cancelled. Benefits last until the end of the month','');return}S.pass.on=true;const p=S.pay;if(p.def==='wallet'&&p.wallet>=99)p.wallet-=99;p.tx.unshift({t:Date.now(),d:'FUO Pass · first month',a:-99,how:pmTxt()});feed('Joined FUO Pass: 10% off every ride','k');toast('FUO Pass active')},
  redeem:()=>{if((S.pts||0)<500)return;S.pts-=500;S.pay.vouch+=50;feed('500 points redeemed for R50 ride credit','k');toast('R50 credit added')},
