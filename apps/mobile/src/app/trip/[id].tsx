@@ -282,7 +282,7 @@ export default function TripScreen() {
         {t.status === 'cancelled' && t.cancelReason ? <T v="sm">{`Cancelled: ${({ no_show: 'the driver waited 5 minutes at pickup (no-show)', mistake: 'requested by mistake', too_long: 'driver taking too long', driver_asked: 'driver asked you to cancel', plans_changed: 'plans changed', wrong_pickup: 'wrong pickup', other_ride: 'found another ride', safety: 'you felt unsafe', other: 'other' } as Record<string, string>)[t.cancelReason] ?? t.cancelReason}`}</T> : null}
         {t.status === 'cancelled' && t.cancelFeeCents ? <Alert tone="warn" title={`Cancellation fee ${R(t.cancelFeeCents)}`}><T v="xs">Charged to your payment method and paid to your driver for their time. Think it was unfair? Get help below.</T></Alert> : null}
         {t.status === 'cancelled' && t.cancelFeeCents ? <Button title="Dispute this fee" kind="ghost" onPress={() => router.push(`/help/new?category=fare&tripId=${t.id}`)} /> : null}
-        {['completed', 'cancelled', 'no_driver'].includes(t.status) ? <Button title="Done" onPress={() => router.replace('/ride')} /> : null}
+        {['completed', 'cancelled', 'no_driver'].includes(t.status) ? <Button title={t.status === 'completed' ? 'Done' : 'Back to home'} onPress={() => router.replace('/ride')} /> : null}
         {err ? <Alert tone="sos" title={err} /> : null}
     </>
   );
