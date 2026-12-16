@@ -429,7 +429,6 @@ sec('14', 'Open questions for FUO', table(['#', 'Question', 'Why it matters'], [
     ['Q8', 'In-car GPS trackers: yes or no?', 'Route Lock when phones are taken'],
     ['Q9', 'Armed-response and insurance partners', 'SOS response; Drive My Car cover'],
     ['Q10', 'Rights to the demo car photos, or replacements', 'Vehicle library'],
-    ['Q11', 'Driver share in marketing material: 80% (system) vs 82% shown on one slide', 'Consistent public claims'],
 ]))
 
 # ---------------------------------------------------------------- 15
