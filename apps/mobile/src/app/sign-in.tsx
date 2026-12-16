@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { api, device } from '../api';
 import { useSession } from '../session';
 import { Screen, T, Input, Button, Alert, Chip, Row, errMsg } from '../ui';
+import { AppDownloadCard } from '../app-download';
 import { useTheme } from '../theme';
 
 export default function SignIn() {
@@ -55,6 +56,7 @@ export default function SignIn() {
       )}
       {err ? <Alert tone="sos" title={err} /> : null}
       <T v="xs">FUO will never ask you for this code.</T>
+      <AppDownloadCard />
     </Screen>
   );
 }
