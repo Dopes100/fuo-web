@@ -53,7 +53,7 @@ export function Input(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ gap: 6 }}>
       {p.label ? <T v="ey">{p.label}</T> : null}
-      <TextInput placeholderTextColor={c.mut} {...p}
+      <TextInput placeholderTextColor={c.ph} {...p}
         style={[{ backgroundColor: c.pan, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15.5, color: c.ink, fontFamily: font.regular }, p.style]} />
     </View>
   );

@@ -75,8 +75,8 @@ export default function SignIn() {
         {!challenge ? (
           <>
             <Row><Chip label="I want to ride" on={as === 'rider'} onPress={() => setAs('rider')} /><Chip label="I want to drive" on={as === 'driver'} onPress={() => setAs('driver')} /></Row>
-            <Input label="Phone number" placeholder="082 555 0101" keyboardType="phone-pad" value={phone} onChangeText={setPhone} autoComplete="tel" />
-            <Input label="Your name (new accounts)" placeholder="Amahle Zulu" value={name} onChangeText={setName} autoComplete="name" />
+            <Input label="Phone number" placeholder="e.g. 082 000 0000" keyboardType="phone-pad" value={phone} onChangeText={setPhone} autoComplete="tel" />
+            <Input label="Your name (new accounts)" placeholder="First and last name" value={name} onChangeText={setName} autoComplete="name" />
             <Button title="Send code" right="→" onPress={send} busy={busy} disabled={phone.replace(/\D/g, '').length < 9} />
           </>
         ) : (
