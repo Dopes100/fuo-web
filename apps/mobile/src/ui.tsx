@@ -28,10 +28,10 @@ export function T({ children, v = 'body', style, color, numberOfLines }: { child
   return <Text numberOfLines={numberOfLines} style={[s, { color: color ?? (v === 'sm' || v === 'xs' || v === 'ey' ? c.mut : c.ink) }, style]}>{children}</Text>;
 }
 
-export function Button({ title, onPress, kind = 'pri', busy, disabled, right, style }: { title: string; onPress: () => void; kind?: 'pri' | 'ghost' | 'sos' | 'acc'; busy?: boolean; disabled?: boolean; right?: string; style?: ViewStyle }) {
+export function Button({ title, onPress, kind = 'pri', busy, disabled, right, style }: { title: string; onPress: () => void; kind?: 'pri' | 'ghost' | 'sos' | 'acc' | 'soft' | 'softSos'; busy?: boolean; disabled?: boolean; right?: string; style?: ViewStyle }) {
   const { c } = useTheme();
-  const bg = { pri: c.pri, ghost: 'transparent', sos: c.sos, acc: c.acc }[kind];
-  const fg = { pri: c.onPri, ghost: c.ink, sos: '#fff', acc: c.onAcc }[kind];
+  const bg = { pri: c.pri, ghost: 'transparent', sos: c.sos, acc: c.acc, soft: c.pan2, softSos: c.pan2 }[kind];
+  const fg = { pri: c.onPri, ghost: c.ink, sos: '#fff', acc: c.onAcc, soft: c.ink, softSos: c.sos }[kind];
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || busy}
       style={({ pressed }) => [{ backgroundColor: bg, borderRadius: radius.pill, paddingVertical: 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center',

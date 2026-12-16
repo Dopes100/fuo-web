@@ -136,9 +136,7 @@ export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; 
         </View>
         {acc ? null : <T v="xs" style={{ marginTop: 12 }}>You can change the drop-off or add a stop once a driver is on the way.</T>}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-          {canCancel ? <Pressable onPress={onCancel} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, borderRadius: radius.pill, paddingVertical: 15, justifyContent: 'center', alignItems: 'center', backgroundColor: c.pan2, opacity: pressed ? 0.85 : 1 })}>
-            <Text style={{ color: c.sos, fontFamily: font.semibold, fontSize: 15 }}>Cancel ride</Text>
-          </Pressable> : null}
+          {canCancel ? <Button title="Cancel ride" kind="softSos" onPress={onCancel} style={{ flex: 1 }} /> : null}
           <Button title="Done" onPress={onClose} style={{ flex: 1 }} />
         </View>
       </View>
