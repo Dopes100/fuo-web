@@ -220,25 +220,6 @@ dialog .row.end{justify-content:flex-end;margin-top:18px}
 .wrap{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:600px){table{font-size:13px}.wm small{display:none}.who-top .nm{display:none}}
 
-/* Get the FUO app (download.js) */
-.getapp{max-width:440px;margin:18px auto 0}
-.getapp .ga-title{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:8px;text-align:center}
-.stores{display:grid;gap:8px}
-.storebtn{display:flex;align-items:center;gap:11px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-decoration:none;color:var(--ink);transition:background-color .15s}
-.storebtn:hover{background:var(--pan2)}
-.storebtn .si{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--pan2);flex:none}
-.storebtn .si svg{width:19px;height:19px}
-.storebtn .sl{display:grid;line-height:1.25;min-width:0;flex:1}
-.storebtn .sl b{font-size:14px}
-.storebtn .sl span{font-size:12px;color:var(--mut)}
-.storebtn .soon{font-size:11px;font-weight:700;color:var(--mut);background:var(--pan2);border-radius:99px;padding:3px 8px;white-space:nowrap}
-.storebtn.off{opacity:.6}
-.getapp-mini{display:flex;gap:2px;background:#ffffff12;border-radius:12px;padding:3px}
-.getapp-mini a,.getapp-mini span{display:grid;place-items:center;width:34px;height:30px;border-radius:9px;color:#ffffffb0;text-decoration:none}
-.getapp-mini a:hover{background:#ffffff1a;color:#fff}
-.getapp-mini span{opacity:.45}
-.getapp-mini svg{width:17px;height:17px}
-
 /* Vehicle library */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
 .chip{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:99px;font-size:13px;font-weight:500;cursor:pointer;background:var(--pan)}

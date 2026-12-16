@@ -53,9 +53,6 @@ const IP = {
   share: 'M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
   plus: 'M12 5v14M5 12h14',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
-  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
-  android: 'M6 10a6 6 0 0 1 12 0v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM8 5l1 2M16 5l-1 2M9.5 8h.01M14.5 8h.01M3.5 11v5M20.5 11v5M6 14h12',
-  play: 'M5 3.5v17a1 1 0 0 0 1.5.9l12.5-8.5a1 1 0 0 0 0-1.8L6.5 2.6A1 1 0 0 0 5 3.5z',
 };
 export const ic = (n, c = '') => raw(`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IP[n] || IP.list}"/></svg>`);
 export const tag = (kind, text, icon) => html`<span class="tag ${kind || ''}">${icon ? ic(icon) : ''}${text}</span>`;
