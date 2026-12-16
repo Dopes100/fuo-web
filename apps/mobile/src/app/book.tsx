@@ -629,7 +629,7 @@ function PayLine({ pm }: { pm: PayMethods }) {
           : null}
         <View style={{ flex: 1, gap: 3 }}>
           <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>{label}</Text>
-          {card ? <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5 }}>Personal payment method</Text> : null}
+          {card ? <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5, fontFamily: font.regular }}>Personal payment method</Text> : null}
         </View>
         <Text style={{ color: c.mut, fontSize: 22, lineHeight: 24 }}>›</Text>
       </Pressable>

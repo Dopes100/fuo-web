@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { api, refreshNow } from '../api';
 import { useSession } from '../session';
-import { useTheme } from '../theme';
+import { font, useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
 import { setAppearance, useAppearance } from '../appearance';
 import { NavBar } from '../nav';
@@ -89,7 +89,7 @@ export default function Account() {
         {pay?.methods ? <CardList methods={pay.methods} onChange={load} /> : null}
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingTop: 4 }}>
           <Text style={{ color: c.mut, fontSize: 15, lineHeight: 19 }}>ⓘ</Text>
-          <Text style={{ flex: 1, color: c.mut, fontSize: 13, lineHeight: 19 }}>
+          <Text style={{ flex: 1, color: c.mut, fontSize: 13, lineHeight: 19, fontFamily: font.regular }}>
             {'When you book, your estimated fare may be temporarily reserved on this card. '}
             <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
           </Text>

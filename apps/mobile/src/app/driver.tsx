@@ -10,7 +10,7 @@ import { View, Switch, Text, Image } from 'react-native';
 import * as Location from 'expo-location';
 import { api, Offer, Trip, type RiderCard } from '../api';
 import { subscribe, send } from '../realtime';
-import { useTheme } from '../theme';
+import { font, useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Input, Alert, Chip, errMsg } from '../ui';
 import { SosButton } from '../sos';
 import { TripChat } from '../chat';
@@ -188,14 +188,14 @@ function LaunchOfferCard({ o }: { o: { driverPercent: number; rides: number; use
     <View accessibilityLabel={`Launch offer: keep ${o.driverPercent}% on your first ${o.rides} rides. ${o.left} left.`}
       style={{ backgroundColor: '#201E19', borderRadius: 18, padding: 16, gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Text style={{ color: '#D9BE86', fontSize: 11, letterSpacing: 1.4, fontWeight: '700' }}>LAUNCH OFFER</Text>
-        <Text style={{ color: '#ffffffb3', fontSize: 12.5 }}>{`${o.left} of ${o.rides} rides left`}</Text>
+        <Text style={{ color: '#D9BE86', fontSize: 11, letterSpacing: 1.4, fontFamily: font.bold }}>LAUNCH OFFER</Text>
+        <Text style={{ color: '#ffffffb3', fontSize: 12.5, fontFamily: font.regular }}>{`${o.left} of ${o.rides} rides left`}</Text>
       </View>
-      <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>{`Keep ${o.driverPercent}%`}<Text style={{ color: '#ffffffb3', fontSize: 15, fontWeight: '500' }}>{` on your first ${o.rides} rides`}</Text></Text>
+      <Text style={{ color: '#fff', fontSize: 22, fontFamily: font.bold }}>{`Keep ${o.driverPercent}%`}<Text style={{ color: '#ffffffb3', fontSize: 15, fontFamily: font.medium }}>{` on your first ${o.rides} rides`}</Text></Text>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: '#ffffff26', overflow: 'hidden' }}>
         <View style={{ width: `${Math.min(100, (o.used / o.rides) * 100)}%`, height: 6, backgroundColor: '#D9BE86' }} />
       </View>
-      <Text style={{ color: '#ffffff99', fontSize: 12 }}>{'Then the standard FUO fee of 20% applies. Tips and waiting fees are always 100% yours.'}</Text>
+      <Text style={{ color: '#ffffff99', fontSize: 12, fontFamily: font.regular }}>{'Then the standard FUO fee of 20% applies. Tips and waiting fees are always 100% yours.'}</Text>
     </View>
   );
 }

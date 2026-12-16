@@ -5,6 +5,7 @@
  */
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { View, Text } from 'react-native';
+import { font } from './theme';
 
 export const Marker = (_: any) => null;
 export const Polyline = (_: any) => null;
@@ -20,7 +21,7 @@ const MapView = forwardRef(function MapView({ style, initialRegion, onRegionChan
   useEffect(() => { onRegionChangeComplete?.(region.current, {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={[{ backgroundColor: '#E4E1D9', alignItems: 'center', justifyContent: 'center' }, style]}>
-      <Text style={{ color: '#6A6555', fontSize: 13 }}>Map (shown on Android and iOS)</Text>
+      <Text style={{ color: '#6A6555', fontSize: 13, fontFamily: font.regular }}>Map (shown on Android and iOS)</Text>
     </View>
   );
 });
