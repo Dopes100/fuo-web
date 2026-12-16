@@ -51,10 +51,13 @@ export default function Account() {
         <ReferralCard />
         <T v="h3">Cards</T>
         {pay?.methods ? <CardList methods={pay.methods} onChange={load} /> : null}
-        <Text style={{ color: c.mut, fontSize: 11.5, lineHeight: 16 }}>
-          {'ⓘ  When you book, your estimated fare may be temporarily reserved on this card. '}
-          <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
-        </Text>
+        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingTop: 4 }}>
+          <Text style={{ color: c.mut, fontSize: 15, lineHeight: 19 }}>ⓘ</Text>
+          <Text style={{ flex: 1, color: c.mut, fontSize: 13, lineHeight: 19 }}>
+            {'When you book, your estimated fare may be temporarily reserved on this card. '}
+            <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
+          </Text>
+        </View>
         <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />
         <T v="xs">{pay?.cashAvailable ? 'Cash is accepted on some trips. ' : ''}Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO.</T>
         {info ? <HoldInfoSheet onClose={() => setInfo(false)} /> : null}

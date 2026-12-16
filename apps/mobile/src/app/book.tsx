@@ -517,10 +517,10 @@ export default function Book() {
             ) : (
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
               {/* The price is on the chosen row above; the button keeps it only when a promo changes it. */}
-              <Button style={{ flex: 1, paddingVertical: 11 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
+              <Button style={{ flex: 1, paddingVertical: 9 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
                 disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
               <Pressable onPress={() => { setShowOpts(true); setSnap('full'); }} accessibilityRole="button" accessibilityLabel={when ? 'Change pickup time' : 'Book for later'}
-                style={({ pressed }) => ({ width: 50, borderRadius: 999, backgroundColor: when ? c.acc : c.pan2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+                style={({ pressed }) => ({ width: 44, borderRadius: 999, backgroundColor: when ? c.acc : c.pan2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
                 <CalIcon color={when ? c.onAcc : c.ink} />
               </Pressable>
             </View>
@@ -587,15 +587,18 @@ function PayLine({ pm }: { pm: PayMethods }) {
   const label = card?.last4 ? `•••• ${card.last4}` : pm && pm.walletCents > 0 ? `FUO Wallet · ${R(pm.walletCents)}` : 'Add a payment method';
   const isVisa = (card?.brand ?? '').toLowerCase() === 'visa';
   return (
-    <View style={{ gap: 3 }}>
+    <View>
       <Pressable onPress={() => router.push('/account')} accessibilityRole="button"
         accessibilityLabel={`Payment: ${card ? `${card.brand ?? 'Card'} ending ${card.last4}` : label}. Change`}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, opacity: pressed ? 0.7 : 1 })}>
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 6, paddingBottom: 8, opacity: pressed ? 0.7 : 1 })}>
         {card && isVisa ? <Image source={homeImages.visa} style={{ width: 37, height: 16, borderRadius: 3 }} accessibilityIgnoresInvertColors />
           : card ? <View style={{ borderRadius: 3, paddingHorizontal: 5, height: 16, justifyContent: 'center', backgroundColor: c.pan2 }}><Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 10 }}>{card.brand ?? 'Card'}</Text></View>
           : null}
-        <Text numberOfLines={1} style={{ flex: 1, color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
-        <Text style={{ color: c.mut, fontFamily: font.medium, fontSize: 13 }}>Change</Text>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>{label}</Text>
+          {card ? <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5 }}>Personal payment method</Text> : null}
+        </View>
+        <Text style={{ color: c.mut, fontSize: 22, lineHeight: 24 }}>›</Text>
       </Pressable>
     </View>
   );
