@@ -534,6 +534,14 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .npost .btn[aria-pressed=true]{color:var(--ok);border-color:var(--ok)}
 .auth{padding:24px 2px 24px}.auth .logo{width:112px;color:var(--acc);display:block;margin:22px 0 22px}.auth h3{font-size:calc(23.5px*var(--fs));letter-spacing:-.02em;margin-top:6px}
 .auth .or{display:flex;align-items:center;gap:10px;margin:16px 0 10px;color:var(--mut);font-size:calc(12px*var(--fs));font-weight:480}.auth .or::before,.auth .or::after{content:'';flex:1;height:1px;background:var(--line)}
+.au0{padding:0 0 18px}.auh{position:relative;margin:0 -16px;height:372px;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:58px 22px 40px}
+.auhbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 34%}.auhsh{position:absolute;inset:0;background:linear-gradient(#000a 0,#0000 30%,#0000 45%,#000c 100%)}
+.auh>*:not(.auhbg):not(.auhsh){position:relative}.auht{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.auth .auh .logo{width:86px;color:#fff;margin:0}.auh .langs.sm button{background:#ffffff26;border-color:#ffffff3d;color:#fff;backdrop-filter:blur(8px)}.auh .langs.sm button[aria-pressed=true]{background:#fff;color:#25221B;border-color:#fff}
+.auk{font-size:calc(11px*var(--fs));font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#F3E3BE}.auh h2{margin:6px 0 0;font-size:calc(31px*var(--fs));line-height:1.05;letter-spacing:-.03em;font-weight:640;color:#fff}.aul{margin-top:8px;font-size:calc(12.5px*var(--fs));color:#ffffffd9;font-weight:480}
+.aus{position:relative;margin:-24px -16px 0;padding:22px 18px 4px;background:var(--pan);border-radius:26px 26px 0 0}.aus h3{font-size:calc(17.5px*var(--fs));font-weight:560;letter-spacing:-.015em}
+.aus .btn.pri svg{width:18px;height:18px}.aus .secl{margin-top:14px}.auterms{text-align:center;margin-top:14px}
+.phone:has(.auh) .sbar{color:#fff;position:absolute;inset:0 0 auto;background:none}
 .secl{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}.secl .tag{font-size:calc(11.5px*var(--fs))}
 .otpi{font-size:calc(24.5px*var(--fs))!important;font-weight:480;letter-spacing:.45em;text-align:center;min-height:60px}
 .pww{position:relative}.pww input{padding-right:52px}.pwe{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mut);width:42px;height:42px;display:grid;place-items:center}
@@ -789,7 +797,7 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .locard{background:#201E19;color:#fff;border:1px solid #D9BE8640;border-radius:18px;padding:14px 16px;margin:0 0 12px;display:grid;gap:8px}.loey{color:#D9BE86;font-size:calc(10.5px*var(--fs));letter-spacing:.14em;font-weight:700;text-transform:uppercase}.lobig{font-size:calc(21px*var(--fs));font-weight:650;letter-spacing:-.01em}.lobig span{font-size:calc(14px*var(--fs));font-weight:450;opacity:.72}.lobar{height:5px;border-radius:3px;background:#ffffff26;overflow:hidden}.lobar i{display:block;height:100%;background:#D9BE86}.tpmini{margin-left:auto;color:var(--ink);opacity:.85;display:flex}.tpmini svg{width:46px;height:20px;fill:currentColor;display:block}.tpbtn>span:nth-child(2){flex:1;min-width:0}.tpbtn>span:nth-child(2) .xs{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tpbtn{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;border:1px dashed var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.tpbtn .ic{width:34px;height:34px;border-radius:10px;background:var(--pan2);display:grid;place-items:center;flex:none}.tpbtn .ic svg{width:18px;height:18px}.tpbtn>span:nth-child(2){flex:1;min-width:0}.tpbtn b{display:block;font-size:calc(14px*var(--fs));font-weight:560}.tpbtn .xs{display:block}.tpbtn>svg{width:16px;height:16px;opacity:.6}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'dark'</script>
+<script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'auto'</script>
 <script>/* Same painter as the staff console (apps/console/js/paint.js). */
 /* FUO blueprint painter.
  * Takes one photo of a WHITE car and repaints the body panels in another colour.
@@ -2496,12 +2504,16 @@ function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.u
   <p class="xs mut" style="margin-top:10px">${ic('msg')} We'll send a "New sign-in" alert by SMS and email. Not you? Tap the link in it to lock the account straight away.</p>
   <button class="btn pri full xl" data-a="audone" data-v="${k}" style="margin-top:14px">Finish sign-in</button></div>`;
  const lu=sec.last&&U(sec.last),fid=lu&&sec.bio&&sec.devs.some(x=>x.me);
- return `<div class="auth">${LOGO}<div class="langs sm">${LANGS.map(([k,n])=>`<button data-a="lang" data-v="${k}" aria-pressed="${(S.lang||'en')===k}">${k.toUpperCase()}</button>`).join('')}</div><h3>${drv?'FUO Driver':T('Welcome to FUO')}</h3><p class="sm mut" style="margin-top:4px">${drv?'Sign in to start driving. Ride safe. Drive fair.':'Ride safe. Drive fair.'}</p>
-  ${fid?`<button class="btn full xl fidb" data-a="aufid" data-v="${k}" style="margin-top:16px">${ic('eye')}${a.fid?'Scanning…':`Continue as ${esc(lu.name.split(' ')[0])} with Face ID`}</button><div class="or">or</div>`:''}
+ return `<div class="auth au0"><div class="auh"><img class="auhbg" src="car/hero_coast.webp" alt="" decoding="async"><div class="auhsh"></div>
+  <div class="auht">${LOGO}<div class="langs sm">${LANGS.map(([k,n])=>`<button data-a="lang" data-v="${k}" aria-pressed="${(S.lang||'en')===k}">${k.toUpperCase()}</button>`).join('')}</div></div>
+  <div class="auhc"><p class="auk">${drv?'FUO DRIVER':T('Welcome to FUO')}</p><h2>${drv?'Drive fair.<br>Keep 80%.':'Ride safe.<br>Arrive in style.'}</h2><p class="aul">${drv?'Plus 100% of tips · 90% on your first 20 rides':'Rides · Shuttles · Parcels · VIP'}</p></div></div>
+ <div class="aus"><h3>${drv?'Sign in to start driving':'Sign in or create an account'}</h3>
+  ${fid?`<button class="btn full xl fidb" data-a="aufid" data-v="${k}" style="margin-top:14px">${ic('eye')}${a.fid?'Scanning…':`Continue as ${esc(lu.name.split(' ')[0])} with Face ID`}</button><div class="or">or</div>`:''}
   <label for="au-id">Mobile number or email</label><input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" autocomplete="username" inputmode="email" placeholder="082 000 0000">${err}
-  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:14px">${T('Continue')}</button>
+  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:12px">${T('Continue')}${ic('arrow')}</button>
   <div class="or">New to FUO?</div><button class="btn ghost full" data-a="wiz" data-v="${k}">${drv?'Apply to drive with FUO':'Create an account'}</button>
-  <div class="sms">${ic('lock')}<span><b>Demo sign-in</b> ${drv?'079 555 0111 or thabo@example.com':'082 555 0101 or amahle@example.com'} · password <b>Fuo#2026</b></span></div>${foot}</div>`}
+  <div class="sms">${ic('lock')}<span><b>Demo sign-in</b> ${drv?'079 555 0111 or thabo@example.com':'082 555 0101 or amahle@example.com'} · password <b>Fuo#2026</b></span></div>${foot}
+  <p class="xs mut auterms">By continuing you agree to FUO's Terms and Privacy Policy.</p></div></div>`}
 function signIn(k){const a=au(k),sec=S.sec[k],u=U(a.uid);S.sess[k]=true;S.me[k]=a.uid;sec.last=a.uid;sec.fails=0;if(a.bio!=null)sec.bio=!!a.bio;
  if(a.trust!==false&&!a.quick){sec.devs=sec.devs.filter(x=>!x.me);sec.devs.unshift({id:nid('v'),nm:k==='d'?'iPhone 15 · FUO Driver':'iPhone 15 · FUO',where:'Johannesburg',t:Date.now(),me:true})}
  if(!a.quick)feed(`New sign-in for ${u.name} on this device (Johannesburg). Alert sent by SMS and email`,'k');audit(u.name,a.quick?'Signed in with Face ID':'Signed in: password + one-time code'+(k==='d'?' + selfie':''));
