@@ -757,10 +757,11 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .rdl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.rdl .o{width:8px;height:8px;border-radius:50%;background:var(--ink)}.rdl .ln{width:1.5px;height:14px;background:var(--mut);opacity:.6}.rdl .s{width:8px;height:8px;background:var(--ink)}
 .rdt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.rdt b{font-size:calc(13px*var(--fs));font-weight:520;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rdm{display:inline-flex;align-items:center;gap:2px;font-size:calc(12px*var(--fs));color:var(--mut)}.rdm svg{width:15px;height:15px}
-.refb{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:11px 12px 11px 14px;border-radius:14px;border:0;background:#7A5C3E;color:#fff;font:inherit;text-align:left;cursor:pointer}
-.night .refb,.dark .refb{background:#8A6A48}
-.refb .ic{width:30px;height:30px;border-radius:9px;background:#ffffff26;display:grid;place-items:center;flex:none}.refb .ic svg{width:17px;height:17px}
-.refb>span:nth-child(2){flex:1;min-width:0}.refb b{display:block;font-size:calc(13px*var(--fs));font-weight:580}.refb span span{display:block;font-size:calc(11.5px*var(--fs));opacity:.85;margin-top:1px;line-height:1.3}.refb>svg{width:16px;height:16px;opacity:.8;flex:none}
+.refb{display:block;width:100%;margin-top:10px;padding:14px 14px 0;border-radius:16px;border:0;background:#201E19;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.night .refb,.dark .refb{background:#332D25;box-shadow:inset 0 0 0 1px #ffffff1a}
+.rft{display:flex;align-items:center;gap:12px}.refb .ic{width:40px;height:40px;border-radius:11px;background:#7A5C3E;display:grid;place-items:center;flex:none;color:#fff}.refb .ic svg{width:20px;height:20px}
+.rfx{flex:1;min-width:0}.refb b{display:block;font-size:calc(15px*var(--fs));font-weight:640;letter-spacing:-.01em}.rfx span{display:block;font-size:calc(12px*var(--fs));color:#E7DDCF;opacity:.85;margin-top:3px;line-height:1.4}.rft>svg{width:16px;height:16px;opacity:.85;flex:none}
+.rff{display:block;margin-top:12px;padding:10px 0 11px;border-top:1px solid #ffffff1f;text-align:center;font-size:calc(11.5px*var(--fs));color:#ffffff99}
 .fnd .btn.ghost{margin-top:10px}
 .rdet h3{text-align:center;margin-bottom:10px}
 .rdps{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 0}
@@ -1778,7 +1779,7 @@ function pRide(){
  if(t.state==='searching'||t.state==='offer'){const pk=P(t.from).p,rr=RINGS[t.ring||0];return `<div class="mapbox tall">${map({drivers:t.cls,from:pk,key:'p',px:fmW(),radar:{c:pk,r:rr},view:fmView([[pk[0]-rr,pk[1]-rr],[pk[0]+rr,pk[1]+rr]],24,'T'+t.id+'s')})}</div>
   <div class="sheet fnd"><div class="grab"></div><div class="fndh"><div><h3>${isParcel(t.cls)?'Finding your courier…':'Finding your driver…'}</h3><p class="sm mut">${esc(CN[t.cls])} · ${R(t.fare)}</p></div>${pic(carImg(CK[t.cls].rep[0],CK[t.cls].rep[1],t.cls))}</div>
   <button class="fndr" data-a="rdet" aria-label="Ride details: ${esc(P(t.from).n)} to ${esc(P(t.to).n)}"><span class="rdl" aria-hidden="true"><i class="o"></i><i class="ln"></i><i class="s"></i></span><span class="rdt"><b>${esc(P(t.from).n)}</b><b>${esc(P(t.to).n)}</b></span><span class="rdm">Details${ic('chev')}</span></button>
-  <button class="refb" data-a="refshare"><span class="ic">${ic('gift')}</span><span><b>Give R50, get R50</b><span>Invite a friend: they get R50 off their first trip, you get R50.</span></span>${ic('chev')}</button>
+  <button class="refb" data-a="refshare" aria-label="Give R50. Get R50. Invite a friend"><span class="rft"><span class="ic">${ic('gift')}</span><span class="rfx"><b>Give R50. Get R50.</b><span>Invite a friend. You both save R50 when they complete their first eligible ride.</span></span>${ic('chev')}</span><span class="rff">Good rides are worth sharing.</span></button>
   ${t.note?`<p class="note">${esc(t.note)}</p>`:''}
   ${t.state==='offer'&&t.did===S.me.d?`<p class="note">This request is waiting in the Driver app tab. It auto-accepts after a few seconds if you stay here.</p>`:''}
   ${cxBox(t)}${ui.cxask===t.id?'':`<button class="btn ghost full" data-a="cancel">Cancel</button>`}</div>${ui.rdet?rideDet(t):''}`}

@@ -34,20 +34,40 @@ export function RouteSummary({ t, onOpen }: { t: Trip; onOpen: () => void }) {
   );
 }
 
-/** Refer a friend, in FUO brown. Shares the rider's own code. */
+/** A simple gift mark drawn with views (no icon font in the app). */
+function Gift() {
+  const w = '#fff';
+  return (
+    <View style={{ width: 20, height: 19 }}>
+      <View style={{ position: 'absolute', top: 1, left: 4, width: 6, height: 5, borderWidth: 1.8, borderColor: w, borderTopLeftRadius: 4, borderBottomLeftRadius: 1 }} />
+      <View style={{ position: 'absolute', top: 1, right: 4, width: 6, height: 5, borderWidth: 1.8, borderColor: w, borderTopRightRadius: 4, borderBottomRightRadius: 1 }} />
+      <View style={{ position: 'absolute', top: 6, left: 0, right: 0, height: 5, borderWidth: 1.8, borderColor: w, borderRadius: 2 }} />
+      <View style={{ position: 'absolute', top: 10, left: 2, right: 2, bottom: 0, borderWidth: 1.8, borderTopWidth: 0, borderColor: w, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 }} />
+      <View style={{ position: 'absolute', top: 6, bottom: 0, left: 9.1, width: 1.8, backgroundColor: w }} />
+    </View>
+  );
+}
+
+/** Refer a friend: dark card with the FUO-brown gift tile. Shares the rider's own code. */
 export function ReferralStrip() {
+  const { dark } = useTheme();
   const [r, setR] = useState<{ code: string; shareText: string; rewardCents?: number } | null>(null);
   useEffect(() => { api<any>('GET', '/v1/me/referral').then(setR).catch(() => {}); }, []);
   if (!r) return null;
   return (
-    <Pressable onPress={() => Share.share({ message: r.shareText }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Give R50, get R50. Invite a friend"
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingLeft: 14, paddingRight: 12, borderRadius: radius.md, backgroundColor: BROWN, opacity: pressed ? 0.9 : 1 })}>
-      <View style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: '#ffffff26', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 16 }}>🎁</Text></View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: '#fff', fontFamily: font.bold, fontSize: 14 }}>Give R50, get R50</Text>
-        <Text style={{ color: '#ffffffd9', fontSize: 12.5, lineHeight: 17, marginTop: 1 }}>Invite a friend: they get R50 off their first trip, you get R50.</Text>
+    <Pressable onPress={() => Share.share({ message: r.shareText }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Give R50. Get R50. Invite a friend"
+      style={({ pressed }) => ({ borderRadius: 16, paddingTop: 14, paddingHorizontal: 14, backgroundColor: dark ? '#332D25' : '#201E19', borderWidth: dark ? 1 : 0, borderColor: '#ffffff1a', opacity: pressed ? 0.92 : 1 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: BROWN, alignItems: 'center', justifyContent: 'center' }}><Gift /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: '#fff', fontFamily: font.bold, fontSize: 15.5 }}>Give R50. Get R50.</Text>
+          <Text style={{ color: '#E7DDCFd9', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>Invite a friend. You both save R50 when they complete their first eligible ride.</Text>
+        </View>
+        <Text style={{ color: '#ffffffd9', fontSize: 22 }}>›</Text>
       </View>
-      <Text style={{ color: '#ffffffcc', fontSize: 20 }}>›</Text>
+      <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: '#ffffff1f', paddingVertical: 10 }}>
+        <Text style={{ color: '#ffffff99', fontSize: 12, textAlign: 'center' }}>Good rides are worth sharing.</Text>
+      </View>
     </Pressable>
   );
 }
