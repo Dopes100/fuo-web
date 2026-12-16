@@ -769,6 +769,14 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .rdp b{display:block;font-size:calc(14px*var(--fs));font-weight:520}.rdp .xs{display:block;margin-top:1px}
 .rdrw{display:flex;gap:14px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}.rdrw .ic{width:36px;display:grid;place-items:center;flex:none}.rdrw .ic svg{width:20px;height:20px}.rdrw b{display:block;font-size:calc(14px*var(--fs));font-weight:540}.rdrw .xs{display:block;margin-top:2px}
 .btn.rdcx{background:var(--pan2);color:var(--sos);border:0}
+.tph{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 12px}.rdet .tph h3{text-align:left;margin:0}.tpid{font-size:calc(11.5px*var(--fs));letter-spacing:.06em;font-weight:600;color:var(--mut);background:var(--pan2);padding:4px 9px;border-radius:99px}
+.tpass{background:var(--pan2);border-radius:18px;position:relative;overflow:hidden}
+.tpt{padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px}.tpp{display:flex;flex-direction:column;gap:1px}.tpp b{font-size:calc(15px*var(--fs));font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpl{font-size:calc(11px*var(--fs));color:var(--mut);letter-spacing:.04em}
+.tpcut{position:relative;height:0;border-top:1.5px dashed var(--line);margin:0 14px}.tpcut::before,.tpcut::after{content:"";position:absolute;top:-10px;width:20px;height:20px;border-radius:50%;background:var(--pan)}.tpcut::before{left:-25px}.tpcut::after{right:-25px}
+.tpb{display:grid;grid-template-columns:1.15fr .85fr 1fr;gap:8px;padding:12px 16px 14px}.tpc{display:flex;flex-direction:column;gap:1px;min-width:0}.tpc b{font-size:calc(14px*var(--fs));font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tpc .visab{height:12px;width:auto}
+.tps{display:flex;gap:8px;margin-top:10px}.tpsi{flex:1;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--line);min-width:0}.tpsi>svg{width:18px;height:18px;flex:none;color:var(--route,#12A150)}.tpsi b{display:block;font-size:calc(13px*var(--fs));font-weight:560}.tpsi .xs{display:block}.tppin{letter-spacing:.12em;margin-left:2px}
+.tpf{display:flex;gap:8px;margin-top:14px}.tpf .btn{flex:1}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'dark'</script>
@@ -2549,15 +2557,17 @@ function pmTxt(m){m=m||S.pay.def;if(m==='wallet')return `FUO Wallet · ${R(S.pay
 const pmIc=m=>(m||S.pay.def)==='wallet'?'wallet':'card';
 // Ride details while FUO looks for a driver: the trip, the ride, the fare and how it is paid. Cancel or close.
 function rideDet(t){const st=(t.stops||[]).filter(x=>P(x));const c=cardOf(t.pm);const pay=t.pm==='wallet'?'FUO Wallet':c?`${c.brand} •••• ${c.l4}`:pmTxt(t.pm);
- const row=(k,n,sub)=>`<div class="rdp ${k}"><i></i><div><b>${esc(n)}</b>${sub?`<span class="xs mut">${sub}</span>`:''}</div></div>`;
- return `<div class="ovl hsov"><div class="sheet hinfo rdet" role="dialog" aria-labelledby="rdT"><div class="grab"></div><h3 id="rdT">Ride details</h3>
- <div class="rdps">${row('o',P(t.from).n,'Pickup')}${st.map((x,i)=>row('m',P(x).n,`Stop ${i+1}`)).join('')}${row('s',P(t.to).n,'Drop-off')}</div>
- <div class="rdrw"><span class="ic">${ic('car')}</span><div><b>${esc(CN[t.cls])}${t.pax>1?` · ${t.pax} people`:''}</b><span class="xs mut">${t.when?esc(whenTxt(t.when)):'Now'}</span></div></div>
- <div class="rdrw"><span class="ic">${c&&c.brand==='Visa'?cardBadge('Visa'):ic(t.pm==='wallet'?'wallet':'card')}</span><div><b>${R(t.fare)}</b><span class="xs mut">${esc(pay)} · estimated fare</span></div></div>
- ${t.split&&t.split.length?`<div class="rdrw"><span class="ic">${ic('users')}</span><div><b>Split ${t.split.length+1} ways</b><span class="xs mut">You pay ${R(t.fare/(t.split.length+1))}</span></div></div>`:''}
- <p class="xs mut" style="margin:10px 2px 0">You can change the drop-off or add a stop once a driver is on the way.</p>
- <button class="btn full xl rdcx" data-a="rdcx" style="margin-top:14px">Cancel ride</button>
- <button class="btn pri full xl" data-a="rdetx" style="margin-top:8px">Close</button></div></div>`}
+ const pl=(lb,n)=>`<div class="tpp"><span class="tpl">${lb}</span><b>${esc(n)}</b></div>`;
+ const cell=(lb,v,sub)=>`<div class="tpc"><span class="tpl">${lb}</span><b>${v}</b>${sub?`<span class="xs mut">${sub}</span>`:''}</div>`;
+ const split=t.split&&t.split.length;
+ return `<div class="ovl hsov"><div class="sheet hinfo rdet" role="dialog" aria-labelledby="rdT"><div class="grab"></div>
+ <div class="tph"><h3 id="rdT">Your trip pass</h3><span class="tpid">${esc(t.id)}</span></div>
+ <div class="tpass"><div class="tpt">${pl('From',P(t.from).n)}${st.map((x,i)=>pl(`Stop ${i+1}`,P(x).n)).join('')}${pl('To',P(t.to).n)}</div>
+ <div class="tpcut" aria-hidden="true"></div>
+ <div class="tpb">${cell('Ride',esc(CN[t.cls]),t.when?esc(whenTxt(t.when)):`Now${t.pax>1?` · ${t.pax} people`:''}`)}${cell(split?'Your share':'Fare',R(split?t.fare/(split+1):t.fare),split?`of ${R(t.fare)}`:'estimate')}${cell('Paid with',c&&c.brand==='Visa'?`${cardBadge('Visa')} ${c.l4}`:esc(pay),c&&c.brand==='Visa'?'':'')}</div></div>
+ <div class="tps">${t.rl?`<div class="tpsi">${ic('lock')}<div><b>Route lock on</b><span class="xs mut">${rlMK(t.route)}</span></div></div>`:''}${t.pc?'':`<div class="tpsi">${ic('shieldc')}<div><b>Trip PIN</b><span class="xs mut">Yours once a driver accepts</span></div></div>`}</div>
+ <p class="xs mut" style="margin:12px 2px 0">You can change the drop-off or add a stop once a driver is on the way.</p>
+ <div class="tpf"><button class="btn xl rdcx" data-a="rdcx">Cancel ride</button><button class="btn pri xl" data-a="rdetx">Done</button></div></div></div>`}
 function holdInfo(){const row=(i,t,d)=>`<div class="hsr"><span class="ic">${ic(i)}</span><div><b>${t}</b><span class="xs mut">${d}</span></div></div>`;
  return `<div class="ovl hsov"><div class="sheet hinfo" role="dialog" aria-labelledby="hiT"><div class="grab"></div><h3 id="hiT">About card reservations</h3>
  ${row('lock','A temporary reservation','When you request a ride, your bank reserves the estimated fare on your card. It is not a charge, and FUO only finds a driver once your bank approves it.')}

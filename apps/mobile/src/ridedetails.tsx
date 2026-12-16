@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, Share, Text, View } from 'react-native';
 import { api, Trip } from './api';
-import { font, homeImages, listCarImages, radius, useTheme } from './theme';
+import { font, homeImages, radius, useTheme } from './theme';
 import { Button, T } from './ui';
 import { R } from './money';
 
@@ -52,50 +52,63 @@ export function ReferralStrip() {
   );
 }
 
-/** Ride details: route, ride, fare and payment. Cancel ride hands over to the normal cancel step (reasons and any fee). */
+/** Trip pass: FUO's own trip card (from/to, ride, fare, paid with), Route lock and the trip PIN, Cancel ride and Done.
+ *  Cancel ride hands over to the normal cancel step (reasons and any fee). The PIN itself only comes once a driver accepts. */
 export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; rideName: string; onClose: () => void; onCancel: () => void }) {
   const { c } = useTheme();
-  const stop = (kind: 'o' | 'm' | 's', name: string, sub: string, last = false) => (
-    <View key={sub + name} style={{ flexDirection: 'row', gap: 14 }}>
-      <View style={{ alignItems: 'center', width: 12, paddingTop: 5 }}>
-        <Dot square={kind === 's'} small={kind === 'm'} />
-        {!last ? <View style={{ flex: 1, width: 1.5, backgroundColor: c.line, marginTop: 3 }} /> : null}
-      </View>
-      <View style={{ flex: 1, paddingBottom: last ? 4 : 14 }}>
-        <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>{name}</Text>
-        <Text style={{ color: c.mut, fontSize: 12.5, marginTop: 1 }}>{sub}</Text>
-      </View>
-    </View>
+  const label = (x: string) => <Text style={{ color: c.mut, fontSize: 11.5, letterSpacing: 0.4 }}>{x}</Text>;
+  const place = (lb: string, name: string) => (
+    <View key={lb + name}>{label(lb)}<Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.semibold, fontSize: 15.5, marginTop: 1 }}>{name}</Text></View>
   );
-  const row = (icon: React.ReactNode, title: string, sub: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line }}>
-      <View style={{ width: 38, alignItems: 'center' }}>{icon}</View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>{title}</Text>
-        <Text style={{ color: c.mut, fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
-      </View>
-    </View>
+  const cell = (lb: string, v: React.ReactNode, sub: string, flex = 1) => (
+    <View style={{ flex, minWidth: 0 }}>{label(lb)}<View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 }}>{v}</View>
+      {sub ? <Text style={{ color: c.mut, fontSize: 12 }}>{sub}</Text> : null}</View>
   );
+  const big = (x: string) => <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5, flexShrink: 1 }}>{x}</Text>;
   const pay = t.paidWith ?? 'Card';
   const visa = /^visa/i.test(pay);
+  const l4 = /(\d{4})$/.exec(pay)?.[1];
+  const rl = t.routeLock;
+  const tile = (icon: React.ReactNode, title: string, sub: string) => (
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.line }}>
+      {icon}
+      <View style={{ flex: 1 }}><Text style={{ color: c.ink, fontFamily: font.semibold, fontSize: 13.5 }}>{title}</Text><Text style={{ color: c.mut, fontSize: 12 }}>{sub}</Text></View>
+    </View>
+  );
+  const notch = (side: 'left' | 'right') => <View style={{ position: 'absolute', top: -10, [side]: -25, width: 20, height: 20, borderRadius: 10, backgroundColor: c.pan }} />;
   return (
     <Modal transparent visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable onPress={onClose} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: '#0008' }} />
       <View accessibilityViewIsModal style={{ backgroundColor: c.pan, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 30 }}>
-        <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.line, marginBottom: 12 }} />
-        <T v="h3" style={{ textAlign: 'center', marginBottom: 12 }}>Ride details</T>
-        <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.line, paddingVertical: 12 }}>
-          {stop('o', t.pickup.address, 'Pickup')}
-          {middle(t).map((a, i) => stop('m', a, `Stop ${i + 1}`))}
-          {stop('s', t.dropoff.address ?? '', 'Drop-off', true)}
+        <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.line, marginBottom: 14 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <T v="h3">Your trip pass</T>
+          <Text style={{ color: c.mut, fontFamily: font.semibold, fontSize: 11.5, letterSpacing: 0.7, backgroundColor: c.pan2, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99, overflow: 'hidden' }}>{t.ref}</Text>
         </View>
-        {row(listCarImages[t.rideClass] ? <Image source={listCarImages[t.rideClass]} style={{ width: 46, height: 28 }} resizeMode="contain" /> : <Text style={{ color: c.mut, fontSize: 12 }}>Ride</Text>, rideName, t.status === 'requested' || t.status === 'offered' ? 'Now' : '')}
-        {row(visa ? <Image source={homeImages.visa} style={{ width: 37, height: 16, borderRadius: 3 }} /> : <View style={{ borderRadius: 3, paddingHorizontal: 5, height: 16, justifyContent: 'center', backgroundColor: c.pan2 }}><Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 10 }}>{pay.split(' ')[0]}</Text></View>, R(t.fareCents), `${pay} · estimated fare`)}
-        <T v="xs" style={{ marginTop: 10 }}>You can change the drop-off or add a stop once a driver is on the way.</T>
-        <Pressable onPress={onCancel} accessibilityRole="button" style={({ pressed }) => ({ marginTop: 14, borderRadius: radius.pill, paddingVertical: 14, alignItems: 'center', backgroundColor: c.pan2, opacity: pressed ? 0.85 : 1 })}>
-          <Text style={{ color: c.sos, fontFamily: font.semibold, fontSize: 15 }}>Cancel ride</Text>
-        </Pressable>
-        <Button title="Close" onPress={onClose} style={{ marginTop: 8 }} />
+        <View style={{ backgroundColor: c.pan2, borderRadius: 18, overflow: 'hidden' }}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 10 }}>
+            {place('From', t.pickup.address)}
+            {middle(t).map((a, i) => place(`Stop ${i + 1}`, a))}
+            {place('To', t.dropoff.address ?? '')}
+          </View>
+          <View style={{ marginHorizontal: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: c.line }}>{notch('left')}{notch('right')}</View>
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14 }}>
+            {cell('Ride', big(rideName), 'Now', 1.15)}
+            {cell('Fare', big(R(t.fareCents)), 'estimate', 0.85)}
+            {cell('Paid with', <>{visa ? <Image source={homeImages.visa} accessibilityLabel="Visa" style={{ width: 28, height: 12, borderRadius: 2 }} /> : null}{big(visa && l4 ? l4 : pay)}</>, '')}
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {rl ? tile(<View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.route }} />, 'Route lock on', rl.durationS && rl.distanceM ? `${Math.max(1, Math.round(rl.durationS / 60))} min · ${(rl.distanceM / 1000).toFixed(1)} km` : 'Your route is saved') : null}
+          {t.parcel ? null : tile(<Text style={{ color: c.mut, fontFamily: font.bold, fontSize: 13, letterSpacing: 1 }}>••••</Text>, 'Trip PIN', 'Yours once a driver accepts')}
+        </View>
+        <T v="xs" style={{ marginTop: 12 }}>You can change the drop-off or add a stop once a driver is on the way.</T>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+          <Pressable onPress={onCancel} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, borderRadius: radius.pill, paddingVertical: 15, justifyContent: 'center', alignItems: 'center', backgroundColor: c.pan2, opacity: pressed ? 0.85 : 1 })}>
+            <Text style={{ color: c.sos, fontFamily: font.semibold, fontSize: 15 }}>Cancel ride</Text>
+          </Pressable>
+          <Button title="Done" onPress={onClose} style={{ flex: 1 }} />
+        </View>
       </View>
     </Modal>
   );
