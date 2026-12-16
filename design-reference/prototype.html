@@ -86,6 +86,7 @@ main{max-width:1320px;margin:0 auto;padding:28px max(3vw,16px) 56px}
 .scr.fm .grab::before{content:"";position:absolute;left:50%;top:10px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--line)}
 .scr.fm .grab:focus-visible{outline:2px solid var(--brand2);outline-offset:-4px}
 .mrc{position:absolute;right:14px;bottom:calc(var(--shh,55%) + 12px);z-index:4;transition:bottom .28s}
+.fm .attr{bottom:calc(var(--shh,55%) + 4px);transition:bottom .28s}
 .msos{position:absolute;left:14px;bottom:calc(var(--shh,55%) + 12px);z-index:4;display:flex;align-items:center;gap:6px;height:44px;padding:0 18px 0 14px;border:0;border-radius:99px;background:var(--sos);color:#fff;font-weight:480;font-size:calc(13px*var(--fs));box-shadow:0 8px 20px -8px #000a;transition:bottom .28s}.msos svg{width:20px;height:20px}
 .pinc{position:absolute;left:50%;top:31%;width:40px;height:52px;transform:translate(-50%,-100%);z-index:4;pointer-events:none;filter:drop-shadow(0 6px 6px #0005)}
 .pinc+i{position:absolute;left:50%;top:31%;width:12px;height:5px;margin:-2px 0 0 -6px;border-radius:50%;background:#0006;z-index:3;pointer-events:none}
@@ -173,7 +174,7 @@ button.rlh{cursor:pointer}button.rlh:disabled{cursor:default}
 .zbar .btn{margin-top:8px;min-height:34px;padding:0 12px;font-size:calc(12px*var(--fs));background:#1d1405;color:#fff;border:0}
 .zpill{position:absolute;left:12px;top:50px;z-index:21;display:flex;align-items:center;gap:6px;background:#178a55;color:#fff;font-size:calc(11.5px*var(--fs));font-weight:480;padding:5px 10px 5px 8px;border-radius:99px;box-shadow:0 6px 18px -8px #0008}
 .zpill .i{width:15px;height:15px}
-.night .zpill{top:182px;bottom:auto;left:auto;right:12px}
+.drv .zpill{top:190px;bottom:auto;left:auto;right:12px}
 .zdot{animation:zamb 1s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.zfx{animation:none!important}.zfx.red{opacity:.3}.zfx.red.calm{opacity:.7}.zfx.green{opacity:.6}.zdot{animation:none}}
 .sheet{background:var(--pan);border-radius:26px 26px 0 0;margin:-26px -16px 0;padding:10px 16px 6px;position:relative;z-index:2;box-shadow:0 -10px 30px -18px #0005}
@@ -1497,13 +1498,19 @@ function map(o={}){
  if(o.approach&&o.approach.length>1)s+=`<polyline class="m-app" points="${pts(o.approach)}" stroke-dasharray="${f(1)} ${f(8)}"/>`;
  const used=[];
  const side=p=>{const w=p.n.length*7.4*k;let r=p.p[0]>v[0]+v[2]*.62;if(!r&&p.p[0]+7*k+w>v[0]+v[2])r=true;if(r&&p.p[0]-7*k-w<v[0])r=false;return r};
- for(const p of PLV()){const r=side(p),x=p.p[0]+(r?-7:7)*k,y=p.p[1]-7*k,w=p.n.length*7*k;used.push(r?[x-w,y-11*k,x,y+3*k]:[x,y-11*k,x+w,y+3*k])}
- for(const h of S.hotspots){const t=h.label.split(' ')[0]+' risk';const ww=t.length*6.3*k+16*k;used.push([h.pos[0]-ww/2,h.pos[1]-9*k,h.pos[0]+ww/2,h.pos[1]+9*k])}
- for(const z of LO){const t='No power · Stage '+lsStage(),ww=t.length*6*k+26*k;used.push([z.p[0]-ww/2,z.p[1]-z.r-9*k,z.p[0]+ww/2,z.p[1]-z.r+9*k])}
+ for(const p of PLV()){const r=side(p),x=p.p[0]+(r?-7:7)*k,y=p.p[1]-7*k,w=p.n.length*7*k;used.push(r?[x-w,y-11*k,x,y+3*k]:[x,y-11*k,x+w,y+3*k]);used.push([p.p[0]-5*k,p.p[1]-5*k,p.p[0]+5*k,p.p[1]+5*k])}
+ for(const q of [o.from,o.to])if(q)used.push([q[0]-11*k,q[1]-11*k,q[0]+11*k,q[1]+11*k]);
+ // Hazard pills (power cuts, crime hotspots) move to the nearest clear spot instead of covering place names, and stay fully on screen.
+ const ov=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+ const pill=(cx,cy,ww,hh)=>{const inX=cx>v[0]&&cx<v[0]+v[2],lo=v[0]+6*k+ww/2,hi=v[0]+v[2]-6*k-ww/2;let best=[cx,cy],bo=Infinity;
+  for(const dy of [0,-1.2,1.2,-2.4,2.4])for(const dx of [0,-.55,.55]){let x=cx+dx*ww,y=cy+dy*hh;if(inX&&hi>lo)x=Math.min(Math.max(x,lo),hi);const b=[x-ww/2,y-hh/2,x+ww/2,y+hh/2];let o2=0;for(const u of used)o2+=ov(b,u);o2+=(Math.abs(dx)+Math.abs(dy))*.01*ww*hh;if(o2<bo){bo=o2;best=[x,y]}}
+  used.push([best[0]-ww/2,best[1]-hh/2,best[0]+ww/2,best[1]+hh/2]);return best};
+ const LP=LO.map(z=>{const t='No power · Stage '+lsStage(),ww=t.length*6*k+26*k;return [t,ww,pill(z.p[0],z.p[1]-z.r,ww,18*k)]});
+ const HP=S.hotspots.map(h=>{const t=h.label.split(' ')[0]+' risk',ww=t.length*6.3*k+16*k;return [t,ww,pill(h.pos[0],h.pos[1],ww,18*k)]});
  s+=labels(v,k,used);
  for(const z of LO){for(const q of z.L)if(q[0]>v[0]&&q[0]<v[0]+v[2]&&q[1]>v[1]&&q[1]<v[1]+v[3])s+=`<g class="m-tl" transform="translate(${F(q[0])} ${F(q[1])}) scale(${k.toFixed(4)})"><rect x="-4.5" y="-8" width="9" height="16" rx="3"/><circle cy="-4" r="1.7"/><circle r="1.7"/><circle cy="4" r="1.7"/><path d="M-6.5 6.5 6.5-6.5"/></g>`;
-  const t='No power · Stage '+lsStage(),ww=t.length*6*k+26*k,y=z.p[1]-z.r;s+=`<rect x="${F(z.p[0]-ww/2)}" y="${F(y-9*k)}" width="${F(ww)}" height="${f(18)}" rx="${f(9)}" class="m-lsp"/><path transform="translate(${F(z.p[0]-ww/2+11*k)} ${F(y)}) scale(${(k*.5).toFixed(4)})" d="M2-10-6 2h6l-2 8 8-12H0z" fill="#f2b54b"/><text class="m-lst" transform="translate(${F(z.p[0]+7*k)} ${F(y)}) scale(${k.toFixed(4)})" y="4" text-anchor="middle" font-size="10.5">${t}</text>`}
- for(const h of S.hotspots){const t=h.label.split(' ')[0]+' risk';const ww=t.length*6.3*k+16*k;s+=`<rect x="${F(h.pos[0]-ww/2)}" y="${F(h.pos[1]-9*k)}" width="${F(ww)}" height="${f(18)}" rx="${f(9)}" fill="#e3342f"/><text class="m-hotl" transform="translate(${F(h.pos[0])} ${F(h.pos[1])}) scale(${k.toFixed(4)})" y="4" text-anchor="middle" font-size="11">${esc(t)}</text>`}
+  const [t,ww,[px,y]]=LP[LO.indexOf(z)];s+=`<rect x="${F(px-ww/2)}" y="${F(y-9*k)}" width="${F(ww)}" height="${f(18)}" rx="${f(9)}" class="m-lsp"/><path transform="translate(${F(px-ww/2+11*k)} ${F(y)}) scale(${(k*.5).toFixed(4)})" d="M2-10-6 2h6l-2 8 8-12H0z" fill="#f2b54b"/><text class="m-lst" transform="translate(${F(px+7*k)} ${F(y)}) scale(${k.toFixed(4)})" y="4" text-anchor="middle" font-size="10.5">${t}</text>`}
+ S.hotspots.forEach((h,i)=>{const [t,ww,[px,py]]=HP[i];s+=`<rect x="${F(px-ww/2)}" y="${F(py-9*k)}" width="${F(ww)}" height="${f(18)}" rx="${f(9)}" fill="#e3342f"/><text class="m-hotl" transform="translate(${F(px)} ${F(py)}) scale(${k.toFixed(4)})" y="4" text-anchor="middle" font-size="11">${esc(t)}</text>`});
  if(o.drivers)for(const d of S.drivers)if(d.online&&(o.drivers===true||d.cls===o.drivers||d.uid===o.drivers)&&!(S.trip&&S.trip.did===d.uid&&(S.trip.pos||o.trip)))s+=car(d.pos,d.dir||0,d.cls,d.color,false,k);
  if(o.trip&&S.trip&&!S.trip.pos&&S.trip.did&&['enroute','arrived','ontrip','dropoff'].includes(S.trip.state)){const d=D(S.trip.did);s+=car(d.pos,d.dir||0,d.cls,d.color,true,k)}
  if(o.trip&&S.trip&&S.trip.pos){const d=D(S.trip.did);s+=car(S.trip.pos,S.trip.hd||0,d.cls,d.color,true,k)}
@@ -2016,7 +2023,7 @@ function phone(k){
  else if(k==='p'&&!S.trip&&ui.ptab==='ride'&&ui.sh)ov=shOverlay();
  if(!S.sess[k]||(ui.wiz&&ui.wiz.kind===k))ov='';
  const gwl=k==='p'&&S.sess.p&&ui.gwsoon&&!(ui.wiz&&ui.wiz.kind==='p')?gwSoonView():'';
- return `<div class="phone"><div class="in ${k==='d'&&!S.dDay?'night':''}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
+ return `<div class="phone"><div class="in ${k==='d'?'drv':''} ${k==='d'&&!S.dDay?'night':''}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
 }
 function side(k){
  const t=S.trip;
@@ -3018,7 +3025,7 @@ function gwMy(){const g=gwG(ui.gw.id);if(!g)return gwIntro();const d=g.d,D=GWDI[
  ${['confirmed','pending','replacing'].includes(g.status)&&left>0?`<div class="gwcd" style="margin-top:10px">${cd.map(([v,n])=>`<div><b>${v}</b><span>${n}</span></div>`).join('')}</div>`:''}</div>
  ${g.status==='pending'||g.status==='replacing'?`<button class="alert warn" data-a="${s.out>0?'gwto5':'gwto6'}" style="width:100%;text-align:left;border:0">${ic('alert')}<div><b>Not confirmed yet</b><div class="sm">${esc(gwStTxt(g))}. Tap to finish.</div></div></button>`:''}
  <p class="ey" style="margin-top:16px">Live tracking</p>${gwMap(d,{prog:live?g.prog||0:null})}<p class="xs mut" style="margin-top:4px">${g.status==='live'?`${esc(dv.n.split(' ')[0])} is driving. ${Math.round((1-(g.prog||0))*gwKm(d).out)} km to go · next break in ${(2-((g.prog||0)*10)%2).toFixed(1)} h. Shared with your emergency contacts.`:g.status==='holiday'?'You have arrived. Tracking resumes whenever your driver is driving you.':'Tracking starts when your driver sets off.'}</p>
- ${dv?`<p class="ey" style="margin-top:16px">Your driver</p>${gwDrvCard(g)}<div class="pair" style="margin-top:8px"><button class="btn" data-a="gwmsgopen">${ic('chat')}Message</button><button class="btn" data-a="callsh" data-v="p" disabled title="Calls connect from 48 h before departure">${ic('phone')}Call</button></div>
+ ${dv?`<p class="ey" style="margin-top:16px">Your driver</p>${gwDrvCard(g)}<div class="pair" style="margin-top:8px"><button class="btn" data-a="gwmsgopen">${ic('chat')}Message</button><button class="btn" data-a="call" data-v="p" disabled title="Calls connect from 48 h before departure">${ic('phone')}Call</button></div>
  ${ui.gwmsg?`<div class="card gwchat">${(g.msgs||[]).map(m=>`<div class="${m.me?'me':''}"><span>${esc(m.t)}</span><time>${hm(m.at)}</time></div>`).join('')||'<p class="xs mut">Say hello, share your gate code or ask about stops.</p>'}<div class="row nw" style="margin-top:8px"><input id="gw-msg" placeholder="Message ${esc(dv.n.split(' ')[0])}" style="flex:1"><button class="btn sm pri" data-a="gwmsg">Send</button></div></div>`:''}`:''}
  <p class="ey" style="margin-top:16px">Schedule</p><div class="card"><div class="gwtl"><div><b>${gwDT(d.dep)}</b><div class="xs mut">Pickup at ${esc(P(d.from).n)}</div></div>${d.stops.map(x=>`<div><b>${esc(GWSI[x].n)}</b><div class="xs mut">Stopover and break</div></div>`).join('')}<div><b>${esc(D.n)}</b><div class="xs mut">${g.arr==='dedicated'?`Driver available ${d.hs}–${d.he} every day`:g.arr==='stay_park'?'Driver on standby nearby':g.arr==='drop_collect'?'Driver goes home and comes back for you':'Drop-off'}</div></div>${g.arr==='one_way'?'':`<div><b>${gwDT(d.ret)}</b><div class="xs mut">${g.arr==='drop_collect'?'Collection':'Return'} home</div></div>`}</div></div>
  <div class="gwgrid"><div class="card"><p class="ey">Arrangement</p><b>${a.L} · ${esc(a.n)}</b></div><div class="card"><p class="ey">Accommodation</p><b>${d.acc==='own'?'You provide the room':`Included · ${g.q.acc} night${g.q.acc===1?'':'s'}`}</b><div class="xs mut">${g.allow?'Allowance paid to driver':'Allowance paid 24 h before departure'}</div></div>
