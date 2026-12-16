@@ -85,6 +85,10 @@ export interface HireRequest { days: number; hoursPerDay: number; overnight: boo
 export interface QuoteInput {
   cls: RideClass; distanceM: number; pax: number; options: TripOptions;
   isAirport: boolean; passActive: boolean; hire?: HireRequest | null; platformFeeBps: number;
+  /** Dynamic pricing (dynamic.ts): the trip fare before extras, replacing the plain distance fare. */
+  core?: { cents: Cents; label: string } | null;
+  /** Dynamic pricing: the fare (before the waiting fee) never ends below this (minimum fare, driver earnings, cost). */
+  floorCents?: Cents;
 }
 
 export interface Line { code: string; label: string; cents: Cents }
@@ -152,8 +156,8 @@ export function quote(i: QuoteInput, rules = DEFAULT_RULES): QuoteResult {
     if (hire.nights) lines.push({ code: 'overnight', label: `Driver overnight · ${hire.nights} × R${rules.hire.overnightCents / 100}`, cents: hire.accommodationCents });
     if (hire.discountCents) lines.push({ code: 'hire_discount', label: `Multi-day discount ${hire.discountBps / 100}%`, cents: -hire.discountCents });
   } else {
-    const base = distanceFare(i.cls, i.distanceM, pax, rules);
-    lines.push({ code: 'distance', label: `${i.cls.name} · ${(i.distanceM / 1000).toFixed(1)} km${pax > 1 ? ` · ${pax} people` : ''}`, cents: base });
+    const base = i.core ? i.core.cents : distanceFare(i.cls, i.distanceM, pax, rules);
+    lines.push({ code: 'distance', label: i.core?.label ?? `${i.cls.name} · ${(i.distanceM / 1000).toFixed(1)} km${pax > 1 ? ` · ${pax} people` : ''}`, cents: base });
     let f = base;
     if (!isDelivery) {
       const seats = Math.max(0, Math.min(3, Math.floor(i.options.childSeats ?? 0)));
@@ -171,6 +175,10 @@ export function quote(i: QuoteInput, rules = DEFAULT_RULES): QuoteResult {
       f = after;
     }
     fare = roundTo(f, rules.roundCents);
+    if (i.floorCents && fare < i.floorCents) {
+      lines.push({ code: 'minimum', label: 'Minimum fare', cents: i.floorCents - fare });
+      fare = i.floorCents;
+    }
   }
 
   const waiting = !isDelivery && i.cls.key !== ESCORT_CLASS && i.options.waitUntilInside ? rules.waitingFeeCents : 0;

@@ -92,6 +92,12 @@ export interface Quote {
   safety: { pickupZone: 'red' | 'amber' | 'green'; pickupZoneLabel?: string; routeCrossesHotspots: string[] };
   /** The temporary hold placed before a driver is found, and FUO's wording for it. */
   holdCents?: number; holdNotice?: string;
+  /** Upfront price from the server's pricing engine: valid until expiresAt (120 s), locked once booked. */
+  expiresAt?: string; currency?: string;
+  /** Set by the server only; the app shows demandNote as one quiet line, never a multiplier. */
+  highDemand?: boolean; demandNote?: string | null;
+  /** Pickup estimate from real, free drivers nearby; null when none is online near the pickup. */
+  pickupEtaS?: number | null;
 }
 export type TripStatus = 'pending_provider' | 'scheduled' | 'requested' | 'offered' | 'accepted' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_driver';
 /** What the rider told FUO the driver should know (blind, guide dog, deaf), with what to do. */
@@ -142,4 +148,6 @@ export interface Trip {
     dueAt: string | null; late: boolean; stillOkAsked: boolean; security: 'control_room' | 'recovery' | null;
   } | null;
 }
-export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null; launchOffer?: { feeBps: number; rideNumber: number; rides: number } | null }
+export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null; launchOffer?: { feeBps: number; rideNumber: number; rides: number } | null;
+  /** Worked out by the server before the driver accepts: fare minus commission, plus the waiting fee (tips and tolls come on top). */
+  earnings?: { estimatedCents: number; commissionBps: number; commissionCents: number } }

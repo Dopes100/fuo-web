@@ -1,3 +1,4 @@
+import { splitFare } from '../../lib/money.js';
 import { requireUpload } from '../uploads/service.js';
 import { driverLaunchOffer } from '../../lib/settings.js';
 import { driverEarnings } from '../payments/earnings.js';
@@ -127,5 +128,9 @@ export async function currentOffer(ctx: Ctx, user: AuthUser) {
   const lo = await driverLaunchOffer(ctx.db, user.id);
   const std = Number(o.platform_fee_bps);
   const launch = lo.active && lo.feeBps < std;
-  return { ...rest, platform_fee_bps: launch ? lo.feeBps : std, launchOffer: launch ? { feeBps: lo.feeBps, rideNumber: lo.used + 1, rides: lo.rides } : null, riderNeeds: riderNeedsView(rider_needs) };
+  const fee = launch ? lo.feeBps : std;
+  const split = splitFare(Number(o.fare_cents), fee, Number(o.waiting_fee_cents));
+  return { ...rest, platform_fee_bps: fee, launchOffer: launch ? { feeBps: lo.feeBps, rideNumber: lo.used + 1, rides: lo.rides } : null, riderNeeds: riderNeedsView(rider_needs),
+    // Shown before accepting: what the driver keeps from this trip (tips and tolls come on top, in full).
+    earnings: { estimatedCents: split.driverTotal, commissionBps: fee, commissionCents: split.platformFee, note: 'Tips and tolls go to you in full.' } };
 }

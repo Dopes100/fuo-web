@@ -106,7 +106,7 @@ export default function Driver() {
         {offer && !trip ? (
           <Card selected>
             <Row style={{ justifyContent: 'space-between' }}><T v="ey">New trip · {offer.ride_class}</T><T v="h3" color={left < 6 ? c.sos : c.ink}>{left}s</T></Row>
-            <T v="h2">{`You earn ${R(driverShare(offer.fare_cents, offer.platform_fee_bps) + offer.waiting_fee_cents)}`}</T>
+            <T v="h2">{`You earn ${R(offer.earnings?.estimatedCents ?? driverShare(offer.fare_cents, offer.platform_fee_bps) + offer.waiting_fee_cents)}`}</T>
             {offer.launchOffer ? <T v="sm" color={c.ok}>{`Launch ride ${offer.launchOffer.rideNumber} of ${offer.launchOffer.rides} · you keep ${100 - offer.launchOffer.feeBps / 100}%`}</T> : null}
             <T v="sm">{`Fare ${R(offer.fare_cents)} · FUO fee ${offer.platform_fee_bps / 100}%${offer.waiting_fee_cents ? ` · +${R(offer.waiting_fee_cents)} waiting fee (all yours)` : ''}`}</T>
             <T v="h3">{offer.pickup_address}</T>

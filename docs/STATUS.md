@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 15 December 2026. Read this before planning work.
+Last updated: 16 December 2026. Read this before planning work.
 
 **In one line:** all the features of the prototype now have server code, database tables, app screens and automated tests. What is left needs FUO itself: contracts and keys for the outside providers (card payments, SMS, road maps, ID checks, calls, WhatsApp, flights, bank payouts), app store accounts, legal documents and an outside security test. Until the keys are added, those providers run in **test mode**.
 
@@ -15,10 +15,10 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **301 / 301 pass** against PostgreSQL 16 + PostGIS and Redis 7 (18 test files, including the 17 payment tests (hold, capture lower / equal / higher, 3-D Secure, declines, refunds, receipts, webhooks, disputes, cash, admin finance, reconciliation, fraud flags), the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
+| Automated tests (`npm test`) | **345 / 345 pass** against PostgreSQL 16 + PostGIS and Redis 7 (23 test files, including the 18 dynamic-pricing tests, the 17 payment tests (hold, capture lower / equal / higher, 3-D Secure, declines, refunds, receipts, webhooks, disputes, cash, admin finance, reconciliation, fraud flags), the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
 | Every API endpoint has a test | Yes. The endpoints in [API.md](API.md), including the 6 added on 15 December (promos, referral, change destination, heading home), are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
-| Database | All 26 migrations apply to an empty database. Demo data loads, and loads again safely. |
+| Database | All 32 migrations apply to an empty database. Demo data loads, and loads again safely. |
 | API type-check and build | Clean |
 | Docker | **Verified.** The API image builds; in the container the migrations and demo data ran, `/health` was green, and a smoke test passed (sign-in, file upload, place search, voice match, 12 prices, `/docs`). This found and fixed one real bug (the container crashed looking for a development-only log formatter). Note: where this was made, the build needed the sandbox's proxy certificate added; on a normal machine `docker compose up --build` needs nothing extra. |
 | Booking load test (15 Dec) | `apps/api/scripts/booking-load-test.ts`: 6,000 bookings at 100 a second with 1,000 drivers online, p95 86 ms; 3,000 at the same instant, all booked; **0 errors, no double offers or double trips**. Found and fixed 4 real problems. See *Operational reliability* below. |
@@ -230,6 +230,31 @@ To switch it on (needs FUO's accounts, nothing in code):
 | Rider applies to drive on the same account | Server ✅ · App ✅ · Demo ✅ | Account > *Drive with FUO* > *Apply to drive* (`POST /v1/me/drive`) adds the driver role to the same account and opens the application. One identity; riding and driving keep separate screens and money. |
 | Tested | | Server: 327 tests pass. App: type check and lint clean; web preview run end to end against the real API (driver sign-up, 4 steps saved, review; email sign-in; rider sign-up; Apply to drive). **Not tested:** photo uploads (they need a phone's camera or gallery), Google and Apple on real devices, and nothing has been run on a real phone yet. |
 
+## Dynamic pricing engine (added 16 December 2026)
+
+All prices are worked out on the server. The app sends places, never amounts. Code: `apps/api/src/modules/pricing/dynamic.ts` (the calculation, no I/O), `engine.ts` (cities, rule versions, H3 demand zones, the 60-second job, quote signature), `admin.ts` (admin endpoints). Database: migration `032_dynamic_pricing.sql`. Tests: `test/dynamic-pricing.test.ts` (18 tests).
+
+| Item | Status |
+|---|---|
+| Price = category base + distance + time + traffic delay (capped) + booking fee, then competitor target, then demand level, then floors; extras (child seat, pet, airport fixed fare, FUO Pass, wait-until-inside) as before | ✅ Done and tested |
+| Demand levels 0.95 / 1.00 / 1.10 / 1.20 / 1.35 / 1.50 per H3 zone (resolution 8, with neighbouring zones), recalculated every 60 s from unique riders asking for prices, free drivers, average pickup time and requests that found no driver; rolling average, one level per change, at most every 5 minutes, hysteresis | ✅ Done and tested |
+| Peak hours feed only the forecast shown to admins; they never raise a price | ✅ Done and tested |
+| Competitor target 12% below a benchmark (range 10-15% is configurable), never more than 20% below FUO's standard fare, never below the minimum fare, minimum driver earnings or FUO's operating cost per trip | ✅ Done and tested. **No benchmarks are entered:** FUO must enter observed prices with their source and date; none were invented |
+| Upfront fare: unique quote, valid 120 s, signed (HMAC) and checked at booking; locked when booked; demand and ordinary traffic never change it afterwards; a new destination is priced with the rule version and demand level locked at booking | ✅ Done and tested |
+| Anti-manipulation: one count per rider per zone (and one zone at a time); online drivers never count as riders; impossible phone jumps and pickups far from the phone are not counted; fewer than 4 different riders cannot raise a zone above normal; "low" needs 4 free drivers; stale or bad-GPS drivers not counted | ✅ Done and tested |
+| Emergency surge suspension and manual demand levels (everywhere, a city or a zone), always with a reason and an end time, audited | ✅ Done and tested |
+| Versioned rules per city (country, currency, time zone, VAT): draft, publish by a different person, roll back; a commission change also needs the admin's step-up code | ✅ Done and tested |
+| Monitoring: demand heat map (H3 hexagons), free drivers, average fare per km, revenue, commission, driver earnings, cancelled and unfulfilled trips, estimated profitability per category and zone, competitor comparison | ✅ Done and tested (API). The staff web console screen for it is 🔴 not built |
+| Driver sees estimated earnings before accepting (launch offer 10% where it applies, else 20%; waiting fee 100%; tips and tolls on top) | ✅ Done and tested (API). The driver app's offer card ("You earn R…") now uses the server's figure; that card was ⚪ not re-checked in the browser this time |
+| App: one quiet line "Higher demand in your area." and "Pickup in about N min" (only from real free drivers nearby); prices refreshed before the 2 minutes run out; an expired price is refreshed instead of failing | ✅ Checked in the browser against the live API (screenshot `docs/screenshots/pricing_higher_demand_app.png`: the high level there was set by an admin override, not real demand) |
+| Demo prototype | Unchanged: it has no server, so it cannot show real demand. Nothing simulated was added |
+| Live traffic | 🟡 The traffic charge uses the routing provider's trip time. With the test-mode straight-line router (30 km/h) it is always zero; with OSRM or Google it follows their times. Not run against a real provider |
+| Tolls | As before: the driver adds tolls paid, at cost, 100% to the driver. No toll estimate in the upfront price (needs a toll data source) |
+| Taxes | VAT-inclusive pricing only (South Africa). Tax-exclusive countries are 🔴 outstanding |
+| Currencies | Each city has its currency and quotes carry it. Payments, wallets and payouts are still rand only: 🔴 outstanding for other countries |
+| Commission | Kept at **20% / 80%** (FUO's standing instruction). The pricing brief said 18%: not applied. Commission can now be set per city in the rules (with step-up) if FUO decides to change it |
+| Load test of the demand job at city scale | 🔴 Not done |
+
 ## Mobile app (`apps/mobile`)
 
 Prototype home screen: a **Special services** section (Drive My Car, Executive Shuttle, VIP Escort, FUO Women, FUO Assist, FUO Pets) and the Inter font bundled with the page. ✅ The mobile app now has the Special services page too (apps/mobile/src/app/services.tsx).
@@ -298,6 +323,7 @@ Not done here: a map view (the console links to a map instead); payout bank file
 - **Production hosting:** managed PostgreSQL with backups, Redis, HTTPS, log storage, alerts on `/metrics`.
 - **External security test (pen test)**, a production-size load test (run `booking-load-test.ts` on the production servers), and a backup restore test.
 - **Offline maps** (to build, if wanted).
+- **Pricing:** enter competitor benchmarks per city and category (with source and date); approve the minimum driver earnings and FUO's operating cost per trip (defaults: R15 per trip, R3 cost); confirm the minimum fares and the demand thresholds after a pilot; decide on 18% vs 20% commission (20% is live).
 - **Promo budget:** decide the welcome and referral amounts (settings `referral_friend_cents`, `referral_reward_cents`) and who may create promo codes.
 
 ## Pre-launch website

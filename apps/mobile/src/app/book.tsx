@@ -162,11 +162,20 @@ export default function Book() {
     return () => clearTimeout(id);
   }, [q, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Upfront prices are valid for 2 minutes on the server: ask again quietly before they run out.
+  const [priceRound, setPriceRound] = useState(0);
   useEffect(() => {
     if (!pickup || !dest) { setQuotes([]); return; }
     setErr('');
-    api<Quote[]>('POST', '/v1/quotes/all', { stops: [pickup, ...stops, dest], options: { ...opt, escortVehicles: escort.vehicles } }).then(setQuotes).catch((e) => setErr(errMsg(e)));
-  }, [pickup, dest, stops, opt, escort.vehicles]);
+    api<Quote[]>('POST', '/v1/quotes/all', { stops: [pickup, ...stops, dest], options: { ...opt, escortVehicles: escort.vehicles }, deviceLocation: here ? { lat: here.lat, lng: here.lng } : null })
+      .then(setQuotes).catch((e) => setErr(errMsg(e)));
+  }, [pickup, dest, stops, opt, escort.vehicles, priceRound]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const exp = quotes[0]?.expiresAt ? Date.parse(quotes[0].expiresAt) : 0;
+    if (!exp) return;
+    const id = setTimeout(() => setPriceRound((n) => n + 1), Math.max(5000, exp - Date.now() - 15000));
+    return () => clearTimeout(id);
+  }, [quotes]);
   // FUO VIP: the server prices every choice in the panel (POST /v1/quotes with options.vip).
   useEffect(() => {
     if (sel !== 'escort' || !pickup || !dest) { setVipQuote(null); return; }
@@ -276,6 +285,12 @@ export default function Book() {
     if (opt.womenOnly && !isWoman(me)) { setNoWomen(true); return; }
     const isParcel = PARCEL.includes(sel);
     if (isParcel && !parcelReady(pc)) { setPcOpen(true); return; }
+    // A price that is about to run out is refreshed first: the rider confirms the price they see.
+    if (chosen.expiresAt && Date.parse(chosen.expiresAt) - Date.now() < 5000) {
+      setPriceRound((n) => n + 1);
+      setBookErr({ code: 'quote_expired', msg: 'Prices were updated. Check the price and tap again.' });
+      return;
+    }
     setBusy(true); setErr(''); setBookErr(null);
     try {
       const scheduledFor = (vipMode === 'now' ? 0 : when) ? new Date(Math.ceil((Date.now() + when * 60000) / 300000) * 300000).toISOString() : null;
@@ -292,7 +307,11 @@ export default function Book() {
       });
       router.replace(`/trip/${t.id}`);
     }
-    catch (e) { setBookErr({ code: (e as any)?.code ?? 'error', msg: errMsg(e), tripId: (e as any)?.details?.tripId }); } finally { setBusy(false); }
+    catch (e) {
+      const code = (e as any)?.code ?? 'error';
+      if (code === 'quote_expired' || code === 'quote_invalid') setPriceRound((n) => n + 1);
+      setBookErr({ code, msg: code === 'quote_expired' || code === 'quote_invalid' ? 'Prices were updated. Check the price and tap again.' : errMsg(e), tripId: (e as any)?.details?.tripId });
+    } finally { setBusy(false); }
   };
 
   const start = pickup ?? here ?? JHB;
@@ -380,6 +399,11 @@ export default function Book() {
     <>
       {serviceName && !parcel ? <T v="ey" color={c.acc}>{serviceName}</T> : null}
       {pickup && dest && !quotes.length && !err ? <T v="sm">Getting prices…</T> : null}
+      {quotes.length && (quotes[0].pickupEtaS != null || quotes.some((x) => x.highDemand)) ? (
+        <Text style={{ color: c.mut, fontFamily: font.regular, fontSize: 12, paddingHorizontal: 10 }}>
+          {[quotes[0].pickupEtaS != null ? `Pickup in about ${Math.max(1, Math.round(quotes[0].pickupEtaS / 60))} min` : '', quotes.find((x) => x.demandNote)?.demandNote ?? ''].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
       {shown.map((x) => (
         <Pressable key={x.rideClass} onPress={() => setSel(x.rideClass)} accessibilityRole="radio" accessibilityState={{ selected: sel === x.rideClass }}
           accessibilityLabel={`${x.name}, ${R(x.totalCents)}`}

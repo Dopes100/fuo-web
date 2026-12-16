@@ -10,7 +10,9 @@ import type { Ctx } from '../../context.js';
 import { driverLaunchOffer } from '../../lib/settings.js';
 import { riderNeedsView } from '../trips/access.js';
 import { ch } from '../../context.js';
-import { one, many, tx, Tx } from '../../db/pool.js';
+import { one, many, tx, Tx, type Q } from '../../db/pool.js';
+import { splitFare } from '../../lib/money.js';
+import { recordUnfulfilled } from '../pricing/engine.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { ESCORT_OK_SQL } from '../escort/service.js';
 import { rankCandidates, isNight, etaSeconds, Candidate } from './eligibility.js';
@@ -122,6 +124,7 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
         await c.query(`UPDATE trips SET status = 'no_driver', dispatch_attempts = $2 WHERE id = $1`, [tripId, attempts]);
         await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'no_driver',$2)`, [tripId, { skipped: skipped.slice(0, 20) }]);
         await recordDemand(ctx, { lat: trip.plat, lng: trip.plng }, ctx.now(), true);
+        await recordUnfulfilled(ctx, { lat: trip.plat, lng: trip.plng }, tripId);
         return { kind: 'no_driver' as const, trip };
       }
       await c.query('UPDATE trips SET dispatch_attempts = $2 WHERE id = $1', [tripId, attempts]);
@@ -154,6 +157,7 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
       type: 'offer', offerId: res.offer.id, tripId, expiresAt: res.offer.expires_at, distanceM: res.offer.distance_m, etaS: res.offer.eta_s,
       pickup: { lat: t.plat, lng: t.plng, address: t.pickup_address }, rideClass: t.ride_class, pax: t.pax,
       fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, platformFeeBps: t.platform_fee_bps, options: t.options,
+      earnings: await offerEarnings(ctx.db, res.offer.driver_id, t),
       riderNeeds: riderNeedsView(t.rider_needs),
       ...(t.dmc ? { dmc: { car: t.dmc.car, registration: t.dmc.registration, gearbox: t.dmc.gearbox } } : {}),
     });
@@ -226,4 +230,16 @@ export async function sweep(ctx: Ctx) {
   let offers = 0;
   for (const w of waiting) if (await dispatchTrip(ctx, w.id)) offers++;
   return { expired: expired.length, waiting: waiting.length, offers };
+}
+
+/**
+ * What the driver will earn, shown before they accept: the fare minus FUO's commission (the launch offer's 10%
+ * where it applies, else the standard 20%), plus 100% of the waiting fee. Tips and tolls are added in full later.
+ */
+export async function offerEarnings(q: Q, driverId: string, t: { fare_cents: number | string; waiting_fee_cents: number | string; platform_fee_bps: number | string; standard_fee_bps?: number | string | null }) {
+  const std = Number(t.standard_fee_bps ?? t.platform_fee_bps);
+  const lo = await driverLaunchOffer(q, driverId);
+  const fee = lo.active && lo.feeBps < std ? lo.feeBps : std;
+  const s = splitFare(Number(t.fare_cents), fee, Number(t.waiting_fee_cents));
+  return { estimatedCents: s.driverTotal, commissionBps: fee, commissionCents: s.platformFee, launchOffer: fee < std, note: 'Tips and tolls go to you in full.' };
 }

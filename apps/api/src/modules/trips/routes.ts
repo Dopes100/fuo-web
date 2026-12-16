@@ -14,6 +14,8 @@ import { tip } from '../payments/service.js';
 import { many, one } from '../../db/pool.js';
 
 const Stop = LatLng.extend({ address: z.string().trim().min(1).max(200) });
+/** The phone's own position, if the rider allows it: only used to judge real demand at the pickup (anti-spoofing). */
+const DeviceLoc = LatLng.extend({ accuracyM: z.number().min(0).max(100000).optional() });
 const Options = z.object({
   childSeats: z.number().int().min(0).max(3).optional(), pet: z.boolean().optional(), wheelchair: z.boolean().optional(), assist: z.boolean().optional(),
   womenOnly: z.boolean().optional(), waitUntilInside: z.boolean().optional(), recordAudio: z.boolean().optional(),
@@ -55,11 +57,11 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       ORDER BY featured DESC, name LIMIT 10`, [words]);
   });
 
-  route(app, ctx, { method: 'POST', url: '/v1/quotes', tags, summary: 'Price for one class. Locked for 10 minutes; shows the 20% / 80% split',
-    body: z.object({ rideClass: z.string(), stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options, hire: Hire.nullish() }) },
+  route(app, ctx, { method: 'POST', url: '/v1/quotes', tags, summary: 'Upfront price for one class, worked out on the server (dynamic pricing). Valid for 120 seconds; locked when booked',
+    body: z.object({ rideClass: z.string(), stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options, hire: Hire.nullish(), deviceLocation: DeviceLoc.nullish() }) },
   ({ user, body }) => trips.createQuote(ctx, user, body));
   route(app, ctx, { method: 'POST', url: '/v1/quotes/all', tags, summary: 'Prices for every class (booking screen list)',
-    body: z.object({ stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options }) },
+    body: z.object({ stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options, deviceLocation: DeviceLoc.nullish() }) },
   ({ user, body }) => trips.quoteAll(ctx, user, body));
 
   route(app, ctx, { method: 'POST', url: '/v1/trips', tags, summary: 'Book a trip from a quote (now, scheduled, for someone else, company, split)',

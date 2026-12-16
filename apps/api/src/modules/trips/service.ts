@@ -13,7 +13,7 @@ import { one, many, tx } from '../../db/pool.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pointWkt, LatLng } from '../../lib/geo.js';
 import { allocate } from '../../lib/money.js';
-import { platformFeeBps, priceRules } from '../../lib/settings.js';
+import { priceRules } from '../../lib/settings.js';
 import { VipError } from '../pricing/vip.js';
 import { quote as priceQuote, clampPax, clampEscortVehicles, HireRequest, TripOptions } from '../pricing/rules.js';
 import { assertTransition, checkPin, TripStatus, Actor } from './stateMachine.js';
@@ -29,11 +29,31 @@ import { getSetting } from '../../lib/settings.js';
 import { raiseIncident } from '../safety/service.js';
 import { audit } from '../../lib/audit.js';
 import { lateness, paymentView, unpaidTrip } from './reliability.js';
+import { randomUUID } from 'node:crypto';
+import { nearby } from '../location/service.js';
+import { priceCore, taxIncluded } from '../pricing/dynamic.js';
+import { cityAt, liveRules, zoneLevel, recordRiderDemand, cityCommissionBps, signQuote, checkQuote, type Pricing, type ZoneLevel, type DeviceFix } from '../pricing/engine.js';
 
 export interface Stop extends LatLng { address: string }
-export interface QuoteRequest { rideClass: string; stops: Stop[]; pax?: number; options?: TripOptions; hire?: HireRequest | null }
+export interface QuoteRequest { rideClass: string; stops: Stop[]; pax?: number; options?: TripOptions; hire?: HireRequest | null;
+  /** Where the phone is (optional). Used only to judge whether this is real demand at the pickup, never to set the price directly. */
+  deviceLocation?: DeviceFix | null }
 
-export async function createQuote(ctx: Ctx, user: AuthUser, r: QuoteRequest) {
+/** Pickup estimate from real, free drivers near the pickup (null when none are online nearby). Never simulated. */
+async function pickupEstimate(ctx: Ctx, p: LatLng): Promise<{ etaS: number; driversNearby: number } | null> {
+  const near = await nearby(ctx, p, 8000, 20);
+  if (!near.length) return null;
+  const busy = new Set((await many(ctx.db, `SELECT driver_id FROM trips WHERE driver_id = ANY($1::uuid[]) AND status IN ('accepted','arrived','in_progress')
+    UNION SELECT driver_id FROM trip_offers WHERE driver_id = ANY($1::uuid[]) AND status = 'pending'`, [near.map((n) => n.driverId)])).map((r) => r.driver_id));
+  const free = near.filter((n) => !busy.has(n.driverId) && n.ageS <= ctx.cfg.LOCATION_STALE_S);
+  if (!free.length) return null;
+  // Road distance is about 1.3 × straight line; town speed about 25 km/h; one minute to set off.
+  return { etaS: Math.round(60 + (free[0].distanceM * 1.3) / (25 / 3.6)), driversNearby: free.length };
+}
+
+export const HIGH_DEMAND_NOTE = 'Higher demand in your area.';
+
+export async function createQuote(ctx: Ctx, user: AuthUser, r: QuoteRequest, shared?: { pricing: Pricing; level: ZoneLevel; demand: { counted: boolean; reason?: string }; pickup: Awaited<ReturnType<typeof pickupEstimate>> }) {
   if (r.stops.length < 2 || r.stops.length > 6) throw badRequest('stops', 'Give a pickup, a destination and up to 4 stops in between');
   const cls = await one(ctx.db, 'SELECT * FROM ride_classes WHERE key = $1 AND active', [r.rideClass]);
   if (!cls) throw badRequest('ride_class', 'Unknown ride class');
@@ -44,24 +64,47 @@ export async function createQuote(ctx: Ctx, user: AuthUser, r: QuoteRequest) {
   const airport = await one(ctx.db, `SELECT 1 FROM zones WHERE kind = 'airport' AND active AND (ST_Covers(area, $1::geography) OR ST_Covers(area, $2::geography))`, [pointWkt(pickup), pointWkt(drop)]);
   const rider = await one(ctx.db, 'SELECT pass_active_until FROM rider_profiles WHERE user_id = $1', [user.id]);
   const passActive = !!rider?.pass_active_until && new Date(rider.pass_active_until) > ctx.now();
-  const feeBps = await platformFeeBps(ctx.db);
+  // Dynamic pricing: city, published rule version, demand level of the pickup zone (all on the server).
+  const pr = shared?.pricing ?? (await liveRules(ctx.db, await cityAt(ctx.db, pickup)));
+  const level = shared?.level ?? (await zoneLevel(ctx.db, pr, pickup, ctx.now()));
+  const demand = shared?.demand ?? (await recordRiderDemand(ctx, user, pr, pickup, r.deviceLocation));
+  const pickupEta = shared ? shared.pickup : await pickupEstimate(ctx, pickup);
+  const feeBps = await cityCommissionBps(ctx.db, pr.rules);
   const pax = clampPax(cls.key, r.pax ?? 1, rules);
   if (r.options?.vip && cls.key !== 'escort') throw badRequest('vip', 'VIP protection options are only for FUO VIP Escort');
+  // VIP Escort is priced with the security provider and day hire by time: neither takes demand, traffic or competitor steps.
+  const dynamic = cls.key !== 'escort' && !r.hire;
+  const core = dynamic ? priceCore({ cls, rules: pr.rules, distanceM: route.distanceM, durationS: route.durationS, pax, multiplier: level.multiplier, commissionBps: feeBps }) : null;
   let q: ReturnType<typeof priceQuote>;
-  try { q = priceQuote({ cls, distanceM: route.distanceM, pax, options: r.options ?? {}, isAirport: !!airport, passActive, hire: r.hire ?? null, platformFeeBps: feeBps }, rules); }
-  catch (e) { if (e instanceof VipError) throw badRequest(e.code, e.message); throw e; }
+  try {
+    q = priceQuote({ cls, distanceM: route.distanceM, pax, options: r.options ?? {}, isAirport: !!airport, passActive, hire: r.hire ?? null, platformFeeBps: feeBps,
+      core: core ? { cents: core.cents, label: `${cls.name} · ${(route.distanceM / 1000).toFixed(1)} km${pax > 1 ? ` · ${pax} people` : ''}` } : null,
+      floorCents: core?.detail.floorCents }, rules);
+  } catch (e) { if (e instanceof VipError) throw badRequest(e.code, e.message); throw e; }
   const risks = await routeRisk(ctx.db, r.stops);
   const pickupZone = await zoneAt(ctx.db, pickup);
-  const row = await one(ctx.db, `INSERT INTO quotes (rider_id, ride_class, pax, stops, options, hire, distance_m, duration_s, route_polyline, breakdown, total_cents, platform_fee_bps, expires_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now() + interval '10 minutes') RETURNING id, expires_at`,
-    [user.id, cls.key, pax, JSON.stringify(r.stops), r.options ?? {}, r.hire ?? null, route.distanceM, route.durationS, route.polyline ?? null,
+  const highDemand = !!core?.highDemand;
+  const id = randomUUID();
+  const expiresAt = new Date(ctx.now().getTime() + pr.rules.quoteTtlS * 1000);
+  const detail = { city: pr.city.key, ruleVersion: pr.version, zone: level, demandSignal: demand, commissionBps: feeBps, core: core?.detail ?? null, multiplierApplied: core?.multiplierApplied ?? 1,
+    route: { distanceM: route.distanceM, durationS: route.durationS, provider: route.provider }, taxIncludedCents: taxIncluded(q.totalCents, pr.rules.taxBps) };
+  const sig = signQuote(ctx.cfg.JWT_SECRET, { id, totalCents: q.totalCents, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, platformFeeBps: feeBps, expiresAt });
+  const row = await one(ctx.db, `INSERT INTO quotes (id, rider_id, ride_class, pax, stops, options, hire, distance_m, duration_s, route_polyline, breakdown, total_cents, platform_fee_bps, expires_at,
+      city_key, rule_version_id, currency, h3_cell, demand_tier, demand_multiplier, price_detail, price_sig)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id, expires_at`,
+    [id, user.id, cls.key, pax, JSON.stringify(r.stops), r.options ?? {}, r.hire ?? null, route.distanceM, route.durationS, route.polyline ?? null,
      { lines: q.lines, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, fixed: q.fixed, hire: q.hire ?? null, commission: q.commission, routing: route.provider, vip: q.vip ?? null },
-     q.totalCents, feeBps]);
+     q.totalCents, feeBps, expiresAt, pr.city.key, pr.versionId, pr.city.currency, level.cell, level.tier, core?.multiplierApplied ?? 1, detail, sig]);
   return {
     quoteId: row.id, expiresAt: row.expires_at, rideClass: cls.key, name: cls.name, pax,
     distanceM: route.distanceM, durationS: route.durationS, routing: route.provider,
+    currency: pr.city.currency,
     totalCents: q.totalCents, fareCents: q.fareCents, waitingFeeCents: q.waitingFeeCents, fixed: q.fixed, lines: q.lines, hire: q.hire ?? null,
     commission: q.commission,
+    /** Upfront fare: locked when the rider books; demand and ordinary traffic never raise it afterwards. */
+    upfront: true,
+    highDemand, demandNote: highDemand ? HIGH_DEMAND_NOTE : null,
+    pickupEtaS: pickupEta?.etaS ?? null,
     vip: q.vip ? { ...q.vip, durationS: route.durationS * (r.options?.vip?.bookingType === 'return' ? 2 : 1) } : null,
     safety: { pickupZone: pickupZone.zone, pickupZoneLabel: pickupZone.label, routeCrossesHotspots: risks.map((z) => z.label) },
     ...(await holdPreview(ctx, q.fareCents, q.waitingFeeCents)),
@@ -77,8 +120,12 @@ async function holdPreview(ctx: Ctx, fareCents: number, waitingFeeCents: number)
 /** All classes at once for the booking screen (prototype: the class list with prices). */
 export async function quoteAll(ctx: Ctx, user: AuthUser, r: Omit<QuoteRequest, 'rideClass'>) {
   const classes = await many(ctx.db, 'SELECT key FROM ride_classes WHERE active ORDER BY sort');
+  if (r.stops.length < 2 || r.stops.length > 6) throw badRequest('stops', 'Give a pickup, a destination and up to 4 stops in between');
+  // One city, one demand level and one demand signal for the whole list (the rider is one request, not 13).
+  const pricing = await liveRules(ctx.db, await cityAt(ctx.db, r.stops[0]));
+  const shared = { pricing, level: await zoneLevel(ctx.db, pricing, r.stops[0], ctx.now()), demand: await recordRiderDemand(ctx, user, pricing, r.stops[0], r.deviceLocation), pickup: await pickupEstimate(ctx, r.stops[0]) };
   const out = [];
-  for (const c of classes) out.push(await createQuote(ctx, user, { ...r, rideClass: c.key, hire: null }));
+  for (const c of classes) out.push(await createQuote(ctx, user, { ...r, rideClass: c.key, hire: null }, shared));
   return out;
 }
 
@@ -109,6 +156,8 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     if (!q || q.rider_id !== user.id) throw notFound('Quote');
     if (q.used_at) throw conflict('quote_used', 'This price was already used. Get a new price.');
     if (new Date(q.expires_at) < ctx.now()) throw badRequest('quote_expired', 'This price has expired. Get a new price.');
+    // The amounts must be exactly what the server signed when it priced the trip.
+    if (q.price_sig && !checkQuote(ctx.cfg.JWT_SECRET, q)) throw conflict('quote_invalid', 'This price could not be confirmed. Get a new price.');
     const live = await one(c, `SELECT id FROM trips WHERE rider_id = $1 AND status IN ('requested','offered','accepted','arrived','in_progress')`, [user.id]);
     if (live && !r.scheduledFor && !q.hire && !(q.ride_class === 'escort' && r.vipMode === 'quote')) throw conflict('trip_in_progress', 'Finish your current trip first');
     const u = await one(c, 'SELECT status, gender, gender_verified FROM users WHERE id = $1', [user.id]);
@@ -177,6 +226,9 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
        pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort, r.parcel ?? null, trackToken]);
     if (r.payCash) await c.query('UPDATE trips SET pay_cash = true WHERE id = $1', [t.id]);
+    // The pricing that was locked at booking (for reports and for a new destination on the way).
+    await c.query('UPDATE trips SET city_key = $2, rule_version_id = $3, h3_cell = $4, demand_tier = $5, demand_multiplier = $6 WHERE id = $1',
+      [t.id, q.city_key, q.rule_version_id, q.h3_cell, q.demand_tier, q.demand_multiplier]);
     if (r.promoCode) {
       if (r.orgId || r.splitWith?.length) throw badRequest('promo_not_here', 'Promo codes are for trips you pay for yourself (not company or split trips)');
       await applyToTrip(c, user.id, t.id, r.promoCode, b.fareCents, ctx.now());

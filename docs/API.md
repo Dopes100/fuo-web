@@ -83,7 +83,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 |---|---|---|
 | `GET` | `/v1/ride-classes` | Ride classes with base fare and per-km rate (cents) *(no sign-in)* |
 | `GET` | `/v1/places` | Search known places *(no sign-in)* |
-| `POST` | `/v1/quotes` | Price for one class. Locked for 10 minutes; shows the 20% / 80% split |
+| `POST` | `/v1/quotes` | Upfront price for one class from the dynamic pricing engine. Valid 120 s, locked when booked; returns `highDemand`, `demandNote`, `pickupEtaS`, `currency`. Optional `deviceLocation` |
 | `POST` | `/v1/quotes/all` | Prices for every class (booking screen list) |
 | `POST` | `/v1/trips` | Book a trip from a quote (now, scheduled, for someone else, company, split) |
 | `GET` | `/v1/trips` | My trips (rider or driver) |
@@ -372,3 +372,24 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 | `GET /metrics` | Prometheus metrics. Off unless `METRICS_TOKEN` is set; send `Authorization: Bearer <token>` |
 | `PUT/GET /v1/uploads/local/*` | Development file storage behind the signed links (not present when `STORAGE_PROVIDER=s3`) |
 | `GET /v1/ws` | WebSocket for live events |
+
+## Dynamic pricing (admin, added 16 December 2026)
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/admin/pricing/cities` | Cities with currency, time zone and live rule version *(admin, analyst)* |
+| `PUT` | `/v1/admin/pricing/cities/:key` | Add or change a city *(admin)* |
+| `GET` | `/v1/admin/pricing/rules?city=` | Live rules (defaults filled in) and all versions *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/rules/drafts` | Save a checked draft *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/rules/:id/publish` | Publish (different person; step-up if the commission changes) *(admin)* |
+| `POST` | `/v1/admin/pricing/rules/rollback` | Publish a copy of an earlier version *(admin)* |
+| `GET` | `/v1/admin/pricing/overrides` | Suspensions and manual levels *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/overrides` | Suspend higher demand prices or set a level (all, city, zone), with reason and end time *(admin)* |
+| `POST` | `/v1/admin/pricing/overrides/:id/end` | End an override *(admin)* |
+| `GET` | `/v1/admin/pricing/monitor` | Heat map, drivers, fares, revenue, commission, driver earnings, benchmarks, cancelled and unfulfilled, profitability *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/recalculate` | Run the 60-second demand job now *(admin)* |
+| `POST` | `/v1/admin/pricing/preview` | A trip's price at each demand level under live or draft rules *(admin, analyst)* |
+| `GET` | `/v1/admin/pricing/zone?lat=&lng=` | The demand level a quote would use at a point *(admin, analyst)* |
+
+The driver's offer (`GET /v1/driver/offer` and the `offer` push) now includes `earnings: { estimatedCents, commissionBps, commissionCents }`.
+
