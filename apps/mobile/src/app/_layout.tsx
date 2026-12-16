@@ -6,6 +6,7 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../session';
 import { useTheme } from '../theme';
+import { InstallBanner } from '../install-banner';
 
 export default function RootLayout() {
   const [loaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
@@ -16,6 +17,7 @@ export default function RootLayout() {
       <SessionProvider>
         <StatusBar style={dark ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
+        <InstallBanner />
       </SessionProvider>
     </SafeAreaProvider>
   );
