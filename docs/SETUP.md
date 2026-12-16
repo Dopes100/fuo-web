@@ -50,7 +50,7 @@ npm test
 ```
 
 The tests run against a real PostgreSQL database (`fuo_test`) and Redis database 15. They never touch your `fuo` data.
-Expected result: **133 passed** in 4 files: `unit.test.ts` (money, prices, PIN, state machine, matching rules), `integration.test.ts` (the main rider, driver, safety, admin and company flows), `coverage.test.ts` (every other older endpoint) and `completion.test.ts` (uploads, ID checks, split fare, help desk, flights, voice matching, Drive My Car, recordings, payouts, push, POPIA, background jobs, metrics).
+Expected result: **306 passed** in 19 files under `apps/api/test` (unit, integration, coverage, payments, cancellation, Route Lock, parcels, Getaway, VIP Escort, launch offer and more).
 
 ## Load test
 

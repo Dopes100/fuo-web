@@ -1,7 +1,7 @@
 # FUO Rides platform
 
 The working code behind the FUO app: the server (API), the database, the automated tests, the mobile app for Android and iOS, and the staff web console.
-It follows the FUO prototype (`design-reference/prototype.html`). Outside providers run in test mode until FUO adds its own accounts and keys; see [docs/STATUS.md](docs/STATUS.md).
+It follows the FUO prototype (`apps/prototype`). Outside providers run in test mode until FUO adds its own accounts and keys; see [docs/STATUS.md](docs/STATUS.md).
 
 | Folder | What it is | Who works on it |
 |---|---|---|
@@ -10,7 +10,10 @@ It follows the FUO prototype (`design-reference/prototype.html`). Outside provid
 | `db/seed` | Demo data taken from the prototype (places, ride classes, drivers, hotspots) | Database team |
 | `apps/mobile` | Rider and driver app (Expo / React Native: one codebase for Android, iOS and web preview) | Mobile developers |
 | `apps/console` | Staff web console: admin, control room, risk analyst, support and finance (plain HTML/JS, no build step) | Web developers |
-| `design-reference` | The original prototype (open `prototype.html` in a browser) | Everyone |
+| `apps/prototype` | The complete clickable FUO prototype (all portals) with every asset it loads: car images, map tiles, road graph, fonts, 3D model. Same files as the published demo | Everyone |
+| `design-reference` | Design source: product specification PDF, logos, a copy of the prototype page and the car images | Everyone |
+| `assets` | Source vehicle images and 3D model notes | Design / mobile |
+| `scripts` | Image tools used to prepare vehicle photos | Design |
 | `docs` | Setup, architecture, database, API and **project status** | Everyone |
 
 ## Run it (one command)
@@ -24,6 +27,55 @@ docker compose up --build
 
 - API: http://localhost:8080/health
 - API documentation, where you can try every endpoint: http://localhost:8080/docs
+
+## Install without Docker
+
+You need Node.js 22 or newer, PostgreSQL 16 with PostGIS 3, and Redis 7.
+
+```bash
+git clone https://github.com/Takarima/fuo-platform.git
+cd fuo-platform
+
+# Database (once)
+createuser -s fuo
+createdb -O fuo fuo
+createdb -O fuo fuo_test
+
+# Server
+cp .env.example .env        # development values only; never commit .env
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev                 # http://localhost:8080/health and /docs
+```
+
+Run the tests (needs the `fuo_test` database and Redis): `npm test`. Expected: 306 passed.
+
+## Mobile app (riders and drivers)
+
+```bash
+cd apps/mobile
+npm install
+EXPO_PUBLIC_API_URL=http://localhost:8080 npx expo start   # press w for the browser, or scan with Expo Go
+```
+
+On a phone, use your computer's network IP instead of `localhost`.
+
+## Staff web console
+
+`apps/console` needs no build. Set the API address in `apps/console/config.js`, then serve the folder, for example `npx serve apps/console`. Add its address to `CORS_ORIGINS` in `.env`.
+
+## Prototype
+
+```bash
+npx serve apps/prototype     # then open the address it prints
+```
+
+Open it through a web server (not by double-clicking the file), because it loads its map data with `fetch`. Data stays in the browser; it is a design reference, not the real app.
+
+## Secrets
+
+`.env` is ignored by git and is never committed. `.env.example` lists every setting with safe development values. Before going live, every key, password and secret must be set in the server's environment, not in the code; the server refuses to start in production with development values. The demo staff password in [docs/SETUP.md](docs/SETUP.md) is for local development only.
 
 Full instructions, including running without Docker, tests and the mobile app: **[docs/SETUP.md](docs/SETUP.md)**.
 

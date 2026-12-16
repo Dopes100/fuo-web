@@ -1,6 +1,6 @@
 # Design reference
 
-- `prototype.html`: the original FUO prototype with all five portals (rider, driver, admin, security, corporate). Open it in Chrome. This is the **design source**: new screens must match its layout, colours (see `apps/mobile/src/theme.ts`), Inter font and wording.
+- `prototype.html`: a copy of the FUO prototype page. The runnable prototype, with its map tiles and data, is in `apps/prototype`. The original FUO prototype with all five portals (rider, driver, admin, security, corporate). Open it in Chrome. This is the **design source**: new screens must match its layout, colours (see `apps/mobile/src/theme.ts`), Inter font and wording.
 - `FUO-Product-Specification-v1.pdf`: the 22-page product specification.
 - `fuo-logo-*.svg`: the logo.
 - `car/`: the vehicle images used by the prototype and the app.
