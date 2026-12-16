@@ -12,7 +12,8 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "FUO uses your location to find your pickup, share your trip with trusted contacts and send help when you press SOS.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "In driver mode FUO shares your location during trips so riders and the FUO control room can see where you are."
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "africa.intellik.fuo",
@@ -39,7 +40,9 @@
         {
           "locationWhenInUsePermission": "FUO uses your location to find your pickup and to send help when you press SOS."
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "extra": {
       "apiUrl": "http://localhost:8080"

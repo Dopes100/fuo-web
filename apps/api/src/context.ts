@@ -8,6 +8,7 @@ import type { Storage } from './providers/storage.js';
 import type { PushSender, WhatsAppSender, CallBridge } from './providers/messaging.js';
 import type { FlightProvider, KycProvider, PayoutProvider } from './providers/services.js';
 import type { AiProvider } from './providers/ai.js';
+import type { IdTokenVerifier } from './providers/identity.js';
 
 /** Everything a module needs, passed explicitly (easy to swap in tests). */
 export interface Ctx {
@@ -27,6 +28,8 @@ export interface Ctx {
   kyc: KycProvider;
   payouts: PayoutProvider;
   ai: AiProvider;
+  /** Checks Apple / Google ID tokens. */
+  idp: IdTokenVerifier;
   log: { info: (...a: any[]) => void; warn: (...a: any[]) => void; error: (...a: any[]) => void };
   now: () => Date;
 }

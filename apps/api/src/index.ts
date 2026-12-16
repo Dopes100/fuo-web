@@ -11,6 +11,7 @@ import { createStorage } from './providers/storage.js';
 import { createPush, createWhatsApp, createCalls } from './providers/messaging.js';
 import { createFlights, createKyc, createPayouts } from './providers/services.js';
 import { createAi } from './providers/ai.js';
+import { createIdVerifier } from './providers/identity.js';
 import { backgroundTick } from './jobs.js';
 import { routeWatchTick } from './modules/trips/routelock.js';
 import { buildApp } from './app.js';
@@ -42,6 +43,7 @@ const ctx: Ctx = {
   kyc: createKyc(cfg),
   payouts: createPayouts(cfg),
   ai: createAi(cfg),
+  idp: createIdVerifier(cfg),
   now: () => new Date(),
 };
 

@@ -198,6 +198,26 @@ What a rider sees: no pop-ups and no extra confirmation step on the booking scre
 
 The demo prototype shows the hold notice, the *verified with the bank* message and the payment-success message. In the demo these are **simulated**: no money moves and no bank is contacted.
 
+## Welcome screen and Sign in with Apple / Google (added 16 December 2026)
+
+| Part | Status |
+|---|---|
+| Welcome screen ("Let's start your journey with FUO", Get started) in app and prototype | Done, checked in web build and prototype |
+| Server: `GET /v1/auth/providers`, `POST /v1/auth/social`, linking on `POST /v1/auth/otp/verify` (`linkToken`) | Done, tested (`test/social-sign-in.test.ts`, local test keys stand in for Apple/Google) |
+| Apple / Google token checks against the real Apple and Google keys | Code done; **untested until FUO's client IDs exist** |
+| App buttons (`src/social.tsx`): Apple on iPhones, Google on Android/iPhone/web | Code done; **untested on a phone**, hidden until set up |
+
+How it works: Apple or Google proves who the person is (signed ID token, checked on the server, audience must be FUO's own client ID).
+The first time, FUO still asks for the phone number and SMS code once, because every account needs a verified phone
+(driver contact, SOS, trip sharing). After that, the Apple/Google button signs straight in. One Apple ID or Google
+account can be linked to only one FUO account. The prototype simulates this flow (marked "demo").
+
+To switch it on (needs FUO's accounts, nothing in code):
+1. Apple: Apple Developer account → Identifiers → the app id `africa.intellik.fuo` → enable Sign in with Apple. Set `APPLE_CLIENT_IDS=africa.intellik.fuo` on the server. Rebuild the iOS app (app.json already has `usesAppleSignIn`).
+2. Google: Google Cloud Console → APIs & Services → Credentials → create OAuth client IDs for Android (package `africa.intellik.fuo` + the EAS signing SHA-1), iOS and Web.
+   Set them in the app build as `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, and all of them on the server as `GOOGLE_CLIENT_IDS` (comma-separated).
+3. Run migration `030_social_sign_in.sql`, then test on a real iPhone and Android phone before launch.
+
 ## Mobile app (`apps/mobile`)
 
 Prototype home screen: a **Special services** section (Drive My Car, Executive Shuttle, VIP Escort, FUO Women, FUO Assist, FUO Pets) and the Inter font bundled with the page. ✅ The mobile app now has the Special services page too (apps/mobile/src/app/services.tsx).

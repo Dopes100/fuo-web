@@ -13,11 +13,23 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'POST', url: '/v1/auth/otp/verify', auth: 'public', tags, summary: 'Check the code; creates the account on first sign-in',
     body: z.object({
       challengeId: z.string().uuid(), code: z.string().regex(/^\d{6}$/),
+      linkToken: z.string().max(4000).optional(),
       fullName: z.string().trim().min(2).max(80).optional(),
       signUpAs: z.enum(['rider', 'driver']).optional(),
       device: z.object({ platform: z.enum(['android', 'ios', 'web']), label: z.string().max(80).optional(), pushToken: z.string().max(400).optional() }).optional(),
     }) },
   ({ body, req }) => auth.verifyOtp(ctx, body, req.ip, req.headers['user-agent']));
+
+  route(app, ctx, { method: 'GET', url: '/v1/auth/providers', auth: 'public', tags, summary: 'Which of Apple / Google sign-in are switched on' },
+  async () => auth.providers(ctx));
+
+  route(app, ctx, { method: 'POST', url: '/v1/auth/social', auth: 'public', tags, summary: 'Sign in with an Apple or Google ID token; first time returns needsPhone + linkToken',
+    body: z.object({
+      provider: z.enum(['apple', 'google']), idToken: z.string().min(20).max(8000), nonce: z.string().max(200).optional(),
+      fullName: z.string().trim().min(2).max(80).optional(), signUpAs: z.enum(['rider', 'driver']).optional(),
+      device: z.object({ platform: z.enum(['android', 'ios', 'web']), label: z.string().max(80).optional(), pushToken: z.string().max(400).optional() }).optional(),
+    }), rateLimit: { max: 20, timeWindow: '1 minute' } },
+  ({ body, req }) => auth.socialSignIn(ctx, body, req.ip, req.headers['user-agent']));
 
   route(app, ctx, { method: 'POST', url: '/v1/auth/password/login', auth: 'public', tags, summary: 'Staff sign-in (admin, security, corporate)',
     body: z.object({ email: z.string().email(), password: z.string().min(1).max(200) }), rateLimit: { max: 10, timeWindow: '1 minute' } },

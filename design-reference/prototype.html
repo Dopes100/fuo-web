@@ -544,6 +544,11 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .phone:has(.auh) .sbar{color:#fff;position:absolute;inset:0 0 auto;background:none}
 .au1{padding:20px 2px 22px;display:flex;flex-direction:column;min-height:100%}.aut{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 34px}.auth .aut .logo{width:92px;margin:0}
 .auw{font-size:calc(30px*var(--fs));line-height:1.1;letter-spacing:-.03em;font-weight:640}.aust{margin-top:8px;color:var(--mut);font-size:calc(14px*var(--fs))}
+.auwel{padding:0 0 34px;display:flex;flex-direction:column;height:100%;box-sizing:border-box}.auwimg{margin:0 -16px;height:52%;min-height:300px;border-radius:0 0 30px 30px;overflow:hidden}.auwimg img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block}
+.auwtx{padding:26px 4px 0;display:flex;flex-direction:column;flex:1}.auth .auwtx .logo{width:74px;margin:0 0 16px}.auwtx h2{font-size:calc(28px*var(--fs));line-height:1.12;letter-spacing:-.03em;font-weight:640}.auwtx p{margin-top:10px;color:var(--mut);font-size:calc(14px*var(--fs))}.auwtx .btn{margin-top:auto;border-radius:999px}
+.phone:has(.auwel) .sbar{color:#fff;position:absolute;inset:0 0 auto;background:none;z-index:3}
+.ausoc{display:grid;gap:10px;margin-top:24px}.soc{border-radius:999px;font-weight:560;gap:10px}.soc .soci{width:19px;height:19px}.soc.apple{background:#000;color:#fff;border:0}.soc.google{background:#fff;color:#1f1f1f;border:1px solid #DADCE0}
+.au1 .or{margin:18px 0 12px}
 .aulw{position:relative}.aulb{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--pan);color:var(--ink);font-weight:520;font-size:calc(12.5px*var(--fs))}.aulb svg{width:15px;height:15px}.aulb svg:last-child{width:13px;height:13px;color:var(--mut);transform:rotate(90deg)}
 .aulm{position:absolute;right:0;top:42px;z-index:5;min-width:170px;padding:6px;background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0000002e}.aulm button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:10px 12px;border:0;border-radius:9px;background:none;color:var(--ink);font-size:calc(13.5px*var(--fs));text-align:left}.aulm button[aria-checked=true]{background:var(--pan2);font-weight:580}.aulm svg{width:15px;height:15px}
 .aulbl{margin-top:28px;font-size:calc(12px*var(--fs));font-weight:560;color:var(--mut)}
@@ -2481,6 +2486,8 @@ function shHire(){const k=HIRE.includes(ui.cls)?ui.cls:'exec',h=ui.hd,n=paxOf(k)
   <div class="li"><span><b>Total</b><br><span class="xs mut">Fuel for ${q.km} km included</span></span><b style="font-size:calc(16px*var(--fs))">${R(q.tot)}</b></div></div>
  <p class="xs mut" style="margin-top:8px">Extra hours R${q.xh}/h · extra km R${q.xkm}/km, settled in the app. Starts ${esc(whenTxt(ui.when)==='Now'?'in 30 min':whenTxt(ui.when))}: change it with When. Free cancellation up to 24 h before. Your driver keeps 80%.</p>
  <div class="row nw" style="gap:8px;margin-top:14px"><button class="btn ghost xl" data-a="hoff" style="flex:1">Single trip</button><button class="btn pri xl" data-a="huse" style="flex:2">Use ${h.days}-day hire</button></div>`}
+const APPLE_IC=`<svg viewBox="0 0 24 24" aria-hidden="true" class="soci"><path fill="currentColor" d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.72-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.63 1.11 8.8.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.31-.89-2.33-3.52zM14.17 6.13c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.59-2.57 1.32-.56.65-1.06 1.69-.93 2.69.98.08 1.98-.5 2.59-1.23z"/></svg>`;
+const GOOGLE_IC=`<svg viewBox="0 0 24 24" aria-hidden="true" class="soci"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.07H2.18A11 11 0 0 0 1 12c0 1.77.42 3.45 1.18 4.93l3.66-2.83z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.96 10.96 0 0 0 12 1 11 11 0 0 0 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>`;
 const LOGO=`<svg class="logo" viewBox="0 -12 1322 384" aria-hidden="true"><g fill="currentColor"><path d="M0 0h356v52H58v46H0zM0 145h266v51H58v164H0z"/><path d="M405 0h58v200a137 112 0 0 0 274 0V0h58v200a195 160 0 0 1-390 0z"/><path fill-rule="evenodd" d="M1027 -8a189 188 0 1 0 0.01 0zM1027 49a131 131 0 1 1-0.01 0z"/><path d="M1262 304h58v56h-58z"/></g></svg>`;
 const nrm=x=>String(x||'').toLowerCase().replace(/[\s-]/g,'').replace(/^\+27/,'0');
 const mask=u=>{const p=u.phone.replace(/\s/g,'');return {sms:`${p.slice(0,3)} ••• ${p.slice(-4)}`,email:u.email.replace(/^(.).*(@.*)$/,'$1•••$2')}};
@@ -2514,12 +2521,19 @@ function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.u
   <button class="btn pri full xl" data-a="audone" data-v="${k}" style="margin-top:14px">Finish sign-in</button></div>`;
  const lu=sec.last&&U(sec.last),fid=lu&&sec.bio&&sec.devs.some(x=>x.me);
  const ln=S.lang||'en';
+ if(!(ui.started||{})[k])return `<div class="auth auwel"><div class="auwimg"><img src="car/hero_coast.webp" alt="A FUO car on a coastal road" decoding="async"></div>
+  <div class="auwtx">${LOGO}<h2>Let's start your journey with FUO</h2><p>${drv?'Drive on your terms and keep 80% of every fare.':'Rides, shuttles, parcels and VIP, all in one app.'}</p>
+  <button class="btn pri full xl" data-a="austart" data-v="${k}">Get started</button></div></div>`;
+ if(a.st==='link'){return `<div class="auth">${back}<h3>Confirm your phone number</h3><p class="sm mut" style="margin-top:4px">You only do this once. Every FUO account has a verified phone number so ${drv?'riders and':'drivers and'} our safety team can reach you. Next time, ${a.prov==='apple'?'Apple':'Google'} signs you straight in.</p>
+  <label for="au-id">Phone number</label><input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" inputmode="tel" autocomplete="tel" placeholder="082 000 0000">${err}
+  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:16px">Send code</button><button class="lnkb audemo" data-a="audemo" data-v="${k}">Use the demo number</button></div>`}
  return `<div class="auth au1"><div class="aut">${LOGO}<div class="aulw"><button class="aulb" data-a="aulang" aria-expanded="${!!ui.aul}" aria-label="Language">${ic('globe')}${LANGS.find(x=>x[0]===ln)[1]}${ic('chev')}</button>${ui.aul?`<div class="aulm" role="menu">${LANGS.map(([c,n])=>`<button role="menuitemradio" data-a="lang" data-v="${c}" aria-checked="${ln===c}">${n}${ln===c?ic('check'):''}</button>`).join('')}</div>`:''}</div></div>
   <h2 class="auw">${T('Welcome back')}</h2><p class="aust">${drv?'Sign in to start driving.':'Sign in to continue your journey.'}</p>
   <p class="aulbl">I want to</p><div class="aurole" role="radiogroup" aria-label="I want to"><button role="radio" data-a="aurole" data-v="p" aria-checked="${!drv}"><span class="ic">${ic('user')}</span><b>Ride</b><i aria-hidden="true"></i></button><button role="radio" data-a="aurole" data-v="d" aria-checked="${drv}"><span class="ic">${ic('car')}</span><b>Drive</b><i aria-hidden="true"></i></button></div>
+  <div class="ausoc"><button class="btn full xl soc apple" data-a="ausoc" data-v="${k}:apple">${a.soc==='apple'?'Connecting…':APPLE_IC+'Continue with Apple'}</button><button class="btn full xl soc google" data-a="ausoc" data-v="${k}:google">${a.soc==='google'?'Connecting…':GOOGLE_IC+'Continue with Google'}</button></div><div class="or">or use your phone number or email</div>
   ${fid?`<button class="btn full xl fidb" data-a="aufid" data-v="${k}" style="margin-top:18px">${ic('eye')}${a.fid?'Scanning…':`Continue as ${esc(lu.name.split(' ')[0])} with Face ID`}</button><div class="or">or</div>`:''}
-  <label for="au-id">Phone number or email</label><input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" autocomplete="username" inputmode="email" placeholder="Phone number or email">${err}
-  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:16px">${T('Continue')}</button>
+  <input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" autocomplete="username" inputmode="email" placeholder="Phone number or email" aria-label="Phone number or email">${err}
+  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:12px">${T('Continue')}</button>
   <p class="aunew">${drv?'Not driving with FUO yet?':'Don\'t have an account?'} <button class="lnkb" data-a="wiz" data-v="${k}">${drv?'Apply to drive':'Sign up'}</button></p>
   <button class="lnkb audemo" data-a="audemo" data-v="${k}">Use the demo account</button>
   <p class="xs mut auterms">By continuing you agree to FUO's Terms and Privacy Policy.</p></div>`}
@@ -3299,7 +3313,11 @@ const A={
   if(u.status==='pending'){a.err=k==='d'?'Your application is still being checked. We will SMS you when you can sign in.':'Finish verifying your ID before you sign in.';return}
   if(u.status==='suspended'){a.err='This account is suspended. Contact the FUO help desk.';return}
   if(k==='d'&&!D(u.id)){a.err='No vehicle is linked to this driver account yet.';return}
-  a.uid=u.id;a.via=id.includes('@')?'email':'sms';a.st='pw';a.reset=false;a.show=false},
+  a.uid=u.id;a.via=id.includes('@')?'email':'sms';a.reset=false;a.show=false;
+  if(a.st==='link'){a.via='sms';sendOtp(k);a.st='otp';return}a.st='pw';a.prov=null},
+ austart:k=>{ui.started=ui.started||{};ui.started[k]=true},
+ ausoc:v=>{const [k,prov]=v.split(':'),a=au(k);if(a.soc)return;a.soc=prov;a.err='';setTimeout(()=>{a.soc=null;const links=S.sec[k].links||{};
+  if(links[prov]&&U(links[prov])){a.uid=links[prov];a.quick=true;if(k==='d'){a.st='selfie';a.face=null}else{signIn(k);toast(`Signed in with ${prov==='apple'?'Apple':'Google'} (demo)`)}}else{a.st='link';a.prov=prov;ui.auf=ui.auf||{};ui.auf[k]=''}save();render()},900)},
  aushow:k=>{const a=au(k);a.show=!a.show},
  aupw:k=>{const a=au(k),sec=S.sec[k],u=U(a.uid);if(sec.lock>Date.now())return;const pw=val('au-pw');if(!pw){a.err='Enter your password.';return}
   if(hp(pw)===(u.ph||PWD0)){sec.fails=0;sendOtp(k);a.st='otp';return}
@@ -3310,7 +3328,7 @@ const A={
  auvia:k=>{const a=au(k);a.via=a.via==='email'?'sms':'email';sendOtp(k)},
  auback:k=>{const a=au(k);a.st='id';a.err='';a.otp=null;a.face=null},
  auotp:k=>{const a=au(k),c=val('au-otp');if(!a.otp){a.err='Tap "Resend code" for a new code.';return}if(Date.now()>a.exp){a.err='That code has expired. Tap "Resend code".';a.otp=null;return}
-  if(c===a.otp){a.otp=null;a.err='';a.st=a.reset?'newpw':k==='d'?'selfie':'dev';a.face=null;a.bio=S.sec[k].bio;return}
+  if(c===a.otp){a.otp=null;a.err='';if(a.prov){const sec=S.sec[k];sec.links={...(sec.links||{}),[a.prov]:a.uid};feed(`${a.prov==='apple'?'Apple ID':'Google account'} linked to ${U(a.uid).name}'s FUO account`,'k');audit(U(a.uid).name,`Linked ${a.prov==='apple'?'Sign in with Apple':'Google sign-in'} after phone code`);a.prov=null}a.st=a.reset?'newpw':k==='d'?'selfie':'dev';a.face=null;a.bio=S.sec[k].bio;return}
   a.tries++;if(a.tries>=3){a.otp=null;a.err='3 wrong codes. For your safety that code no longer works. Tap "Resend code".';return}a.err=`That code doesn't match. ${3-a.tries} tr${3-a.tries>1?'ies':'y'} left.`},
  aunpw:k=>{const a=au(k),p=val('au-npw'),b=pwBad(p);if(b){a.err=b;return}U(a.uid).ph=hp(p);S.sec[k].devs=[];a.err='';a.reset=false;feed(`Password changed for ${U(a.uid).name}. Signed out on all other devices`,'k');audit(U(a.uid).name,'Password reset with one-time code');a.st=k==='d'?'selfie':'dev';a.face=null;a.bio=S.sec[k].bio},
  auface:k=>{const a=au(k);a.face='run';setTimeout(()=>{a.face='ok';a.score=(0.95+Math.random()*0.04).toFixed(2);save();render()},1700)},
