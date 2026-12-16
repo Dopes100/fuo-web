@@ -41,7 +41,8 @@ cd apps/mobile
 npm install
 export EXPO_PUBLIC_API_URL=https://api.yourdomain.com
 export GOOGLE_MAPS_ANDROID_API_KEY=YOUR_KEY
-npx expo prebuild -p android --clean
+export FUO_DISABLE_MINIFY=1            # test APK: skip R8; leave unset for store builds
+npx expo prebuild -p android --clean   # --clean matters: an old android/ folder keeps old settings
 cd android && ./gradlew assembleRelease
 # APK: android/app/build/outputs/apk/release/app-release.apk
 ```
@@ -57,6 +58,8 @@ Play Store. Use EAS (it manages the upload key) or add your own keystore for sto
 | `SDK location not found` | Android SDK not installed or `ANDROID_HOME` not set (local builds only) |
 | `Unsupported class file major version` / Gradle Java errors | Use JDK 17 |
 | Build runs from the repository root and fails to find Expo | Run commands inside `apps/mobile`. It is not an npm workspace and has its own `node_modules` |
+| R8 error, or crash mentioning `MapTileWorker`, `WorkerParameters`, `<init>` or "Could not instantiate" | R8 (release code shrinking) removed the constructor of a WorkManager worker used by `react-native-maps`. Fixed: keep rules are in `app.config.js`, and the `preview` APK profile turns R8 off. Run `npx expo prebuild -p android --clean` after pulling so the rules reach `android/app/proguard-rules.pro` |
+| `Missing classes detected while running R8` | Copy the lines from `android/app/build/outputs/mapping/release/missing_rules.txt` into `PROGUARD_RULES` in `app.config.js`, or build with `FUO_DISABLE_MINIFY=1` for testing |
 | App installs but closes when the map opens | `GOOGLE_MAPS_ANDROID_API_KEY` missing or the key is restricted to the wrong SHA-1 |
 | App opens but sign-in times out / "Network request failed" | `EXPO_PUBLIC_API_URL` is `localhost` or `http://`. Use the server's HTTPS address |
 

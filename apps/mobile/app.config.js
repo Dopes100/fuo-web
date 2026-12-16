@@ -6,10 +6,27 @@
 //                                  without it the app closes when a map opens)
 //   FUO_ALLOW_HTTP=1               test builds only: allow a plain http:// API address
 //                                  (Android blocks http in release builds by default)
+//   FUO_DISABLE_MINIFY=1           test builds only: skip R8 code shrinking (set in eas.json
+//                                  for the preview APK)
+
+// R8 keep rules. react-native-maps runs map tiles through a WorkManager Worker
+// (com.rnmaps.maps.MapTileWorker). WorkManager creates workers by reflection with the
+// (Context, WorkerParameters) constructor, so R8 must not remove or rename it.
+const PROGUARD_RULES = `
+-keep class * extends androidx.work.ListenableWorker { public <init>(android.content.Context, androidx.work.WorkerParameters); }
+-keep class * extends androidx.work.InputMerger { public <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class com.rnmaps.maps.** { *; }
+-keep class com.google.android.gms.maps.** { *; }
+-keep interface com.google.android.gms.maps.** { *; }
+-dontwarn com.google.android.gms.**
+`;
 module.exports = ({ config }) => {
   const apiUrl = process.env.EXPO_PUBLIC_API_URL || config.extra?.apiUrl;
   const mapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
   const allowHttp = process.env.FUO_ALLOW_HTTP === '1';
+  const minify = process.env.FUO_DISABLE_MINIFY !== '1';
 
   if ((process.env.EAS_BUILD_PLATFORM === 'android' || process.env.FUO_CHECK_BUILD === '1') && !globalThis.__fuoWarned) {
     globalThis.__fuoWarned = true;
@@ -28,7 +45,13 @@ module.exports = ({ config }) => {
     },
     plugins: [
       ...(config.plugins || []),
-      ['expo-build-properties', { android: { usesCleartextTraffic: allowHttp } }],
+      ['expo-build-properties', {
+        android: {
+          usesCleartextTraffic: allowHttp,
+          enableMinifyInReleaseBuilds: minify,
+          extraProguardRules: PROGUARD_RULES,
+        },
+      }],
     ],
     extra: { ...config.extra, apiUrl },
   };
