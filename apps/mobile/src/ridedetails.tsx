@@ -105,7 +105,10 @@ export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; 
         <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.line, marginBottom: 14 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <T v="h3">Your trip pass</T>
-          <Text style={{ color: c.mut, fontFamily: font.semibold, fontSize: 11.5, letterSpacing: 0.7, backgroundColor: c.pan2, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99, overflow: 'hidden' }}>{t.ref}</Text>
+          <View accessible accessibilityLabel={`Trip ${t.ref}`} style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Barcode seed={t.ref} color={c.ink} />
+            <Text style={{ color: c.mut, fontSize: 9.5, letterSpacing: 3 }}>{t.ref}</Text>
+          </View>
         </View>
         <View style={{ backgroundColor: c.pan2, borderRadius: 18, overflow: 'hidden' }}>
           <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 10 }}>
@@ -125,6 +128,17 @@ export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; 
               {cell('Driver', big(shortName(t.driver.name)), t.driver.rating ? `★ ${t.driver.rating.toFixed(2)}` : '', 0.85)}
               {cell('Car', <Text style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5, flexShrink: 1 }}>{t.driver.vehicle}</Text>, t.driver.colour, 1)}
               {cell('Plate', <Text style={{ color: c.ink, fontFamily: font.bold, fontSize: 14, letterSpacing: 0.6 }}>{t.driver.plate}</Text>, 'Check before you get in', 1.2)}
+            </View>
+            <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+              {label('Driver checks')}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {['FUO-approved driver', 'Licence + PDP', 'Vehicle papers'].map((x) => (
+                  <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: c.route + '1f' }}>
+                    <Text style={{ color: c.route, fontFamily: font.bold, fontSize: 11 }}>✓</Text>
+                    <Text style={{ color: c.route, fontFamily: font.medium, fontSize: 12 }}>{x}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
           </>) : null}
         </View>
@@ -157,9 +171,25 @@ export function TripPassButton({ t, onOpen }: { t: Trip; onOpen: () => void }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5 }}>Trip pass</Text>
-        <Text style={{ color: c.mut, fontSize: 12.5 }}>{t.status === 'in_progress' ? 'Route, car and fare' : 'PIN, car, plate and fare'}</Text>
+        <Text style={{ color: c.mut, fontSize: 12.5 }}>{t.status === 'in_progress' ? 'Route, car, driver checks and fare' : 'PIN, car, plate and driver checks'}</Text>
       </View>
       <Text style={{ color: c.mut, fontSize: 20 }}>›</Text>
     </Pressable>
+  );
+}
+
+/** Boarding-pass style barcode drawn from the trip reference. Decorative: it is not meant to be scanned. */
+function Barcode({ seed, color }: { seed: string; color: string }) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return (h >>> 0) / 4294967296; };
+  const bars: { x: number; w: number }[] = [{ x: 0, w: 2 }, { x: 3, w: 1 }];
+  let x = 6;
+  while (x < 110) { const w = 1 + Math.floor(rnd() * 3), g = 1 + Math.floor(rnd() * 2.4); bars.push({ x, w }); x += w + g; }
+  bars.push({ x: 114, w: 1 }, { x: 116, w: 2 });
+  return (
+    <View style={{ width: 118, height: 28 }}>
+      {bars.map((b, i) => <View key={i} style={{ position: 'absolute', left: b.x, width: b.w, top: 0, bottom: 0, backgroundColor: color }} />)}
+    </View>
   );
 }
