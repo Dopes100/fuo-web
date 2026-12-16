@@ -314,11 +314,13 @@ input[type=file]{padding:9px;font-size:calc(12.5px*var(--fs))}
 .svc div svg{width:24px;height:24px}
 .svc div.on{background:var(--brand);color:#fff}
 .svc em{position:absolute;top:5px;right:5px;font-style:normal;font-size:calc(9.5px*var(--fs));background:var(--acc);color:var(--on-acc);border-radius:6px;padding:1px 4px}
-.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.acts button{border:0;background:var(--pan2);border-radius:16px;padding:12px 4px;min-height:70px;display:flex;flex-direction:column;align-items:center;gap:5px;font-weight:480;font-size:calc(12px*var(--fs))}
-.acts button svg{width:24px;height:24px}
-.acts button.sos{background:var(--sos);color:#fff}
-.acts button.on{background:var(--brand);color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.acts button{position:relative;border:1px solid var(--line);background:var(--pan);color:var(--ink);border-radius:99px;height:34px;padding:0 11px 0 9px;display:inline-flex;align-items:center;gap:5px;font-weight:500;font-size:calc(12.5px*var(--fs));white-space:nowrap;cursor:pointer}
+.acts button svg{width:15px;height:15px;opacity:.85}
+.acts button.sos{background:var(--sos);color:#fff;border-color:transparent}
+.acts button.on{background:var(--brand);color:#fff;border-color:transparent}
+.acts button[data-a="cancel"]{color:var(--mut)}
+.acts .bdg{position:static;min-width:17px;height:17px;font-size:calc(10.5px*var(--fs));margin-left:1px}
 .ovl{position:absolute;inset:0;background:#000b;display:flex;align-items:flex-end;z-index:9}
 .ovl .sheet{margin:0;width:100%;padding:22px 18px 34px;border-radius:30px 30px 0 0}
 .ring{width:132px;height:132px;margin:14px auto;position:relative;display:grid;place-items:center}
@@ -466,7 +468,7 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .clisten{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:var(--pan2);border-radius:99px;min-height:46px;padding:0 14px;font-size:calc(12.5px*var(--fs));font-weight:480}
 .clisten>span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.clisten .wave{height:22px;gap:3px}.clisten .wave i{width:3px;height:6px}
 .cdraft{background:color-mix(in srgb,var(--acc) 10%,var(--pan2));border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);border-radius:16px;padding:10px 12px;margin-top:6px}.cdraft b{display:block;font-size:calc(13px*var(--fs))}
-.acts{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.acts button{position:relative}
+
 .bdg{position:absolute;top:6px;right:8px;min-width:19px;height:19px;border-radius:10px;background:var(--sos);color:#fff;font-size:calc(11px*var(--fs));font-weight:480;font-style:normal;display:grid;place-items:center;padding:0 5px}
 .msgp{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center;width:100%;background:var(--pan2);border:0;border-radius:16px;padding:10px 40px 10px 10px;margin-top:12px;text-align:left;color:inherit}
 .msgp .av{width:40px;height:40px;font-size:calc(12.5px*var(--fs))}.msgp b{display:block;font-size:calc(12.5px*var(--fs))}.msgp .sm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msgp .bdg{top:50%;right:12px;transform:translateY(-50%)}
@@ -1793,7 +1795,7 @@ function pRide(){
   <div class="sheet"><div class="grab"></div><div class="row between nw" style="align-items:flex-start"><div><h3 style="font-size:calc(17px*var(--fs))">You've arrived</h3><p class="sm mut">${esc(P(t.to).n)}</p></div>${tag('ok','Driver waiting','home')}</div>${incBanner()}
   <div class="waitc"><div class="wring"><svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="30" fill="none" stroke="var(--pan2)" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="var(--acc)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-left/180)).toFixed(1)}" transform="rotate(-90 35 35)"/></svg><b>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</b></div><div><b>${esc(short(du.name))} is waiting with headlights on</b><p class="sm mut" style="margin-top:2px">Walk to your door. Tap below once you're inside and locked, and we'll tell ${S.contacts.map(x=>esc(x.name.split(' ')[0])).join(' and ')||'your contacts'} you're home safe.</p></div></div>
   <button class="btn pri full xl" data-a="inside">${ic('home')}I'm inside safely</button>${hearBtn(t)}
-  <div class="acts"><button class="sos" data-a="sos" data-v="Passenger">${ic('sos')}SOS</button>${msgBtn()}<button data-a="call">${ic('phone')}Call driver</button></div></div>`}
+  <div class="acts">${msgBtn()}<button data-a="call">${ic('phone')}Call driver</button></div></div>`}
  const eta={enroute:mins(plen(t.approach.slice(t.aidx))),arrived:0,ontrip:mins(plen(t.route.slice(t.idx)))}[t.state];
  const title={enroute:`Driver arriving in ${eta} min`,arrived:'Your driver has arrived',ontrip:nextStop(t)?`Next stop: ${esc(P(nextStop(t)).n)}`:`${eta} min to ${esc(P(t.to).n)}`}[t.state];
  const safe=t.state==='ontrip'?(t.stopped?tag('warn','Stopped'):t.off>3?tag('bad','Off route'):tag('ok','On route','shieldc')):t.state==='arrived'?tag('warn','Check PIN'):tag('blue','On the way','nav');
@@ -1812,7 +1814,7 @@ function pRide(){
  ${msgPrev()}
  ${reqBox(t)}
  ${t.state!=='ontrip'?`<div class="soft row nw" style="margin-top:14px;gap:12px"><div style="flex:1"><p class="xs mut" style="font-weight:520">Your trip PIN</p><div class="pinb" style="margin-top:6px">${t.pin.split('').map(c=>`<span>${c}</span>`).join('')}</div><p class="xs mut" style="margin-top:8px">Only get in after the driver confirms it.</p></div>${qr(t.pin)}</div>`:''}
- ${hearBtn(t)}<div class="acts"><button class="sos" data-a="sos" data-v="Passenger">${ic('sos')}SOS</button>${msgBtn()}<button data-a="call">${ic('phone')}Call</button>${t.state!=='ontrip'?`<button data-a="cancel">${ic('x')}${cxFee(t)?`Cancel · ${R(cxFee(t))}`:'Cancel'}</button>`:`<button class="${S.sharing?'on':''}" data-a="share">${ic('share')}${S.sharing?'Sharing':'Share'}</button>`}</div>
+ ${hearBtn(t)}<div class="acts">${msgBtn()}<button data-a="call">${ic('phone')}Call</button>${t.state!=='ontrip'?`<button data-a="cancel" aria-label="${cxFee(t)?`Cancel, ${R(cxFee(t))} fee`:'Cancel'}">${ic('x')}Cancel</button>`:`<button class="${S.sharing?'on':''}" data-a="share">${ic('share')}${S.sharing?'Sharing':'Share'}</button>`}</div>
  ${chdBox(t)}
  ${cxNote(t)}
  ${S.sharing?`<p class="note">Live location shared with ${S.contacts.map(c=>esc(c.name)).join(', ')}.</p>`:''}</div>${ui.rdet?rideDet(t):''}`;
