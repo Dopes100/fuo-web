@@ -779,6 +779,8 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .tpb{display:grid;grid-template-columns:1.15fr .85fr 1fr;gap:8px;padding:12px 16px 14px}.tpc{display:flex;flex-direction:column;gap:1px;min-width:0}.tpc b{font-size:calc(14px*var(--fs));font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tpc .visab{height:12px;width:auto}
 .tps{display:flex;gap:8px;margin-top:10px}.tpsi{flex:1;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--line);min-width:0}.tpsi>svg{width:18px;height:18px;flex:none;color:var(--route,#12A150)}.tpsi b{display:block;font-size:calc(13px*var(--fs));font-weight:560}.tpsi .xs{display:block}.tppin{letter-spacing:.12em;margin-left:2px}
 .tpf{display:flex;gap:8px;margin-top:14px}.tpf .btn{flex:1}
+.tpd{grid-template-columns:.85fr 1fr 1.2fr}.tpd .tpc b{white-space:normal;line-height:1.25}.tpplate{font-weight:700;letter-spacing:.04em;font-size:calc(13.5px*var(--fs))}.hsov.still,.hinfo.still{animation:none}
+.tpbtn{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;border:1px dashed var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.tpbtn .ic{width:34px;height:34px;border-radius:10px;background:var(--pan2);display:grid;place-items:center;flex:none}.tpbtn .ic svg{width:18px;height:18px}.tpbtn>span:nth-child(2){flex:1;min-width:0}.tpbtn b{display:block;font-size:calc(14px*var(--fs));font-weight:560}.tpbtn .xs{display:block}.tpbtn>svg{width:16px;height:16px;opacity:.6}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'dark'</script>
@@ -1801,6 +1803,7 @@ function pRide(){
  ${t.state==='ontrip'?`<div class="prog"><i style="width:${t.idx/(t.route.length-1)*100}%"></i></div><p class="xs mut" style="margin-top:6px">AI safety monitor is watching for route deviations and unusual stops.</p>`:''}
  ${incBanner()}
  ${rlTrip(t)}
+ ${passBtn(t)}
  ${forCard(t)}
  ${stopList(t)}
  ${dCard(t,d,du)}
@@ -1812,7 +1815,7 @@ function pRide(){
  ${hearBtn(t)}<div class="acts"><button class="sos" data-a="sos" data-v="Passenger">${ic('sos')}SOS</button>${msgBtn()}<button data-a="call">${ic('phone')}Call</button>${t.state!=='ontrip'?`<button data-a="cancel">${ic('x')}${cxFee(t)?`Cancel · ${R(cxFee(t))}`:'Cancel'}</button>`:`<button class="${S.sharing?'on':''}" data-a="share">${ic('share')}${S.sharing?'Sharing':'Share'}</button>`}</div>
  ${chdBox(t)}
  ${cxNote(t)}
- ${S.sharing?`<p class="note">Live location shared with ${S.contacts.map(c=>esc(c.name)).join(', ')}.</p>`:''}</div>`;
+ ${S.sharing?`<p class="note">Live location shared with ${S.contacts.map(c=>esc(c.name)).join(', ')}.</p>`:''}</div>${ui.rdet?rideDet(t):''}`;
 }
 const sbar=()=>`<div class="sbar solid"><span>${hm(Date.now())}</span><span class="row" style="gap:5px"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 27 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="1.6"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".5"/></svg></span></div>`;
 function pSafety(){
@@ -2559,17 +2562,22 @@ function pmTxt(m){m=m||S.pay.def;if(m==='wallet')return `FUO Wallet · ${R(S.pay
 const pmIc=m=>(m||S.pay.def)==='wallet'?'wallet':'card';
 // Ride details while FUO looks for a driver: the trip, the ride, the fare and how it is paid. Cancel or close.
 function rideDet(t){const st=(t.stops||[]).filter(x=>P(x));const c=cardOf(t.pm);const pay=t.pm==='wallet'?'FUO Wallet':c?`${c.brand} •••• ${c.l4}`:pmTxt(t.pm);
+ const acc=['enroute','arrived','ontrip'].includes(t.state)&&t.did,d=acc?D(t.did):null,du=acc?U(t.did):null,canCx=!['ontrip'].includes(t.state);
  const pl=(lb,n)=>`<div class="tpp"><span class="tpl">${lb}</span><b>${esc(n)}</b></div>`;
  const cell=(lb,v,sub)=>`<div class="tpc"><span class="tpl">${lb}</span><b>${v}</b>${sub?`<span class="xs mut">${sub}</span>`:''}</div>`;
  const split=t.split&&t.split.length;
- return `<div class="ovl hsov"><div class="sheet hinfo rdet" role="dialog" aria-labelledby="rdT"><div class="grab"></div>
+ const pin=t.pc?'':!acc?`<div class="tpsi">${ic('shieldc')}<div><b>Trip PIN</b><span class="xs mut">Yours once a driver accepts</span></div></div>`:t.state==='ontrip'?`<div class="tpsi">${ic('shieldc')}<div><b>PIN checked</b><span class="xs mut">Your driver is verified</span></div></div>`:`<div class="tpsi">${ic('shieldc')}<div><b>Trip PIN <span class="tppin">${esc(t.pin)}</span></b><span class="xs mut">Tell your driver at pickup</span></div></div>`;
+ const still=Date.now()-(ui.rdetAt||0)>400?' still':'';
+ return `<div class="ovl hsov${still}"><div class="sheet hinfo rdet${still}" role="dialog" aria-labelledby="rdT"><div class="grab"></div>
  <div class="tph"><h3 id="rdT">Your trip pass</h3><span class="tpid">${esc(t.id)}</span></div>
  <div class="tpass"><div class="tpt">${pl('From',P(t.from).n)}${st.map((x,i)=>pl(`Stop ${i+1}`,P(x).n)).join('')}${pl('To',P(t.to).n)}</div>
  <div class="tpcut" aria-hidden="true"></div>
- <div class="tpb">${cell('Ride',esc(CN[t.cls]),t.when?esc(whenTxt(t.when)):`Now${t.pax>1?` · ${t.pax} people`:''}`)}${cell(split?'Your share':'Fare',R(split?t.fare/(split+1):t.fare),split?`of ${R(t.fare)}`:'estimate')}${cell('Paid with',c&&c.brand==='Visa'?`${cardBadge('Visa')} ${c.l4}`:esc(pay),c&&c.brand==='Visa'?'':'')}</div></div>
- <div class="tps">${t.rl?`<div class="tpsi">${ic('lock')}<div><b>Route lock on</b><span class="xs mut">${rlMK(t.route)}</span></div></div>`:''}${t.pc?'':`<div class="tpsi">${ic('shieldc')}<div><b>Trip PIN</b><span class="xs mut">Yours once a driver accepts</span></div></div>`}</div>
- <p class="xs mut" style="margin:12px 2px 0">You can change the drop-off or add a stop once a driver is on the way.</p>
- <div class="tpf"><button class="btn xl rdcx" data-a="rdcx">Cancel ride</button><button class="btn pri xl" data-a="rdetx">Done</button></div></div></div>`}
+ <div class="tpb">${cell('Ride',esc(CN[t.cls]),t.when?esc(whenTxt(t.when)):`Now${t.pax>1?` · ${t.pax} people`:''}`)}${cell(split?'Your share':'Fare',R(split?t.fare/(split+1):t.fare),split?`of ${R(t.fare)}`:'estimate')}${cell('Paid with',c&&c.brand==='Visa'?`${cardBadge('Visa')} ${c.l4}`:esc(pay),'')}</div>
+ ${acc?`<div class="tpcut" aria-hidden="true"></div><div class="tpb tpd">${cell("Driver",esc(short(du.name)),du.rating?`★ ${du.rating.toFixed(2)}`:"")}${cell('Car',esc(d.car),esc(d.color))}${cell('Plate',`<span class="tpplate">${esc(d.plate)}</span>`,'Check before you get in')}</div>`:''}</div>
+ <div class="tps">${t.rl?`<div class="tpsi">${ic('lock')}<div><b>Route lock on</b><span class="xs mut">${rlMK(t.state==='ontrip'?t.route.slice(t.idx):t.route)}</span></div></div>`:''}${pin}</div>
+ ${acc?'':'<p class="xs mut" style="margin:12px 2px 0">You can change the drop-off or add a stop once a driver is on the way.</p>'}
+ <div class="tpf">${canCx?`<button class="btn xl rdcx" data-a="rdcx">Cancel ride</button>`:''}<button class="btn pri xl" data-a="rdetx">Done</button></div></div></div>`}
+function passBtn(t){return `<button class="tpbtn" data-a="rdet"><span class="ic">${ic('receipt')}</span><span><b>Trip pass</b><span class="xs mut">${t.state==='ontrip'?'Route, car and fare':'PIN, car, plate and fare'}</span></span>${ic('chev')}</button>`}
 function holdInfo(){const row=(i,t,d)=>`<div class="hsr"><span class="ic">${ic(i)}</span><div><b>${t}</b><span class="xs mut">${d}</span></div></div>`;
  return `<div class="ovl hsov"><div class="sheet hinfo" role="dialog" aria-labelledby="hiT"><div class="grab"></div><h3 id="hiT">About card reservations</h3>
  ${row('lock','A temporary reservation','When you request a ride, your bank reserves the estimated fare on your card. It is not a charge, and FUO only finds a driver once your bank approves it.')}
@@ -3144,7 +3152,7 @@ const A={
  pkx:()=>{ui.pk=null;ui.mv=null},
  pkset:()=>{const v=ui.mv&&ui.mvk==='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')?ui.mv:null;if(!v){ui.pk=null;return}const c=snap([v[0]+v[2]/2,v[1]+v[3]*.31]).map(x=>Math.round(x*10)/10);const nm=pinName(c);S.pins=S.pins||[];let e=S.pins.find(p=>dist(p.p,c)<.3);if(!e){e={id:'pin'+(++S.seq),n:nm.n,a:nm.a,k:'pin pinned map '+nm.n.toLowerCase(),x:1,p:c};S.pins.push(e);if(S.pins.length>12){const o=S.pins.shift();const i=PL.findIndex(p=>p.id===o.id);if(i>=0&&![ui.from,ui.to,...(ui.stops||[])].includes(o.id))PL.splice(i,1)}PL.push(e)}const f=ui.pk;ui.pk=null;ui.mv=null;ui.wto=f;A.wpick(e.id);if(ui.wto){ui.wto=null}else toast(`${f==='from'?'Pickup':f==='to'?'Destination':'Stop'} set: ${e.n}`)},
  ptab:v=>{if(v==='ride'&&ui.ptab==='ride'){if(ui.wto)A.wtox();ui.spx=false;ui.sh=null;ui.pk=null}ui.ptab=v},dtab:v=>{ui.dtab=v},atab:v=>{ui.atab=v},
- request,holdinfo:()=>{ui.holdInfo=true},holdinfox:()=>{ui.holdInfo=false},rdet:()=>{ui.rdet=true},rdetx:()=>{ui.rdet=false},rdcx:()=>{ui.rdet=false;A.cancel()},accept,decline,
+ request,holdinfo:()=>{ui.holdInfo=true},holdinfox:()=>{ui.holdInfo=false},rdet:()=>{ui.rdet=true;ui.rdetAt=Date.now()},rdetx:()=>{ui.rdet=false},rdcx:()=>{ui.rdet=false;A.cancel()},accept,decline,
  alt:()=>{ui.alt=!ui.alt},cls:v=>{ui.cls=v;ui.pick=null},
  pax:v=>{const k=ui.cls;if(!PAX[k])return;ui.pax=ui.pax||{};ui.pax[k]=Math.max(1,Math.min(PAX[k].max,+v));if(ui.pick){const d=D(ui.pick);if(!d||capOf(d)<ui.pax[k])ui.pick=null}},
  pick:v=>{ui.pick=v||null},

@@ -89,6 +89,8 @@ export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; 
   const visa = /^visa/i.test(pay);
   const l4 = /(\d{4})$/.exec(pay)?.[1];
   const rl = t.routeLock;
+  const acc = ['accepted', 'arrived', 'in_progress'].includes(t.status) && t.driver;
+  const canCancel = t.status !== 'in_progress';
   const tile = (icon: React.ReactNode, title: string, sub: string) => (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.line }}>
       {icon}
@@ -113,23 +115,53 @@ export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; 
           </View>
           <View style={{ marginHorizontal: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: c.line }}>{notch('left')}{notch('right')}</View>
           <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14 }}>
-            {cell('Ride', big(rideName), 'Now', 1.15)}
+            {cell('Ride', big(rideName), acc ? '' : 'Now', 1.15)}
             {cell('Fare', big(R(t.fareCents)), 'estimate', 0.85)}
             {cell('Paid with', <>{visa ? <Image source={homeImages.visa} accessibilityLabel="Visa" style={{ width: 28, height: 12, borderRadius: 2 }} /> : null}{big(visa && l4 ? l4 : pay)}</>, '')}
           </View>
+          {acc && t.driver ? (<>
+            <View style={{ marginHorizontal: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: c.line }}>{notch('left')}{notch('right')}</View>
+            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14 }}>
+              {cell('Driver', big(shortName(t.driver.name)), t.driver.rating ? `★ ${t.driver.rating.toFixed(2)}` : '', 0.85)}
+              {cell('Car', <Text style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5, flexShrink: 1 }}>{t.driver.vehicle}</Text>, t.driver.colour, 1)}
+              {cell('Plate', <Text style={{ color: c.ink, fontFamily: font.bold, fontSize: 14, letterSpacing: 0.6 }}>{t.driver.plate}</Text>, 'Check before you get in', 1.2)}
+            </View>
+          </>) : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           {rl ? tile(<View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: c.route }} />, 'Route lock on', rl.durationS && rl.distanceM ? `${Math.max(1, Math.round(rl.durationS / 60))} min · ${(rl.distanceM / 1000).toFixed(1)} km` : 'Your route is saved') : null}
-          {t.parcel ? null : tile(<Text style={{ color: c.mut, fontFamily: font.bold, fontSize: 13, letterSpacing: 1 }}>••••</Text>, 'Trip PIN', 'Yours once a driver accepts')}
+          {t.parcel ? null : t.status === 'in_progress' ? tile(<Text style={{ color: c.route, fontFamily: font.bold, fontSize: 15 }}>✓</Text>, 'PIN checked', 'Your driver is verified')
+            : t.pin ? tile(<Text style={{ color: c.route, fontFamily: font.bold, fontSize: 13, letterSpacing: 1 }}>PIN</Text>, `Trip PIN  ${t.pin}`, 'Tell your driver at pickup')
+            : tile(<Text style={{ color: c.mut, fontFamily: font.bold, fontSize: 13, letterSpacing: 1 }}>••••</Text>, 'Trip PIN', 'Yours once a driver accepts')}
         </View>
-        <T v="xs" style={{ marginTop: 12 }}>You can change the drop-off or add a stop once a driver is on the way.</T>
+        {acc ? null : <T v="xs" style={{ marginTop: 12 }}>You can change the drop-off or add a stop once a driver is on the way.</T>}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-          <Pressable onPress={onCancel} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, borderRadius: radius.pill, paddingVertical: 15, justifyContent: 'center', alignItems: 'center', backgroundColor: c.pan2, opacity: pressed ? 0.85 : 1 })}>
+          {canCancel ? <Pressable onPress={onCancel} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, borderRadius: radius.pill, paddingVertical: 15, justifyContent: 'center', alignItems: 'center', backgroundColor: c.pan2, opacity: pressed ? 0.85 : 1 })}>
             <Text style={{ color: c.sos, fontFamily: font.semibold, fontSize: 15 }}>Cancel ride</Text>
-          </Pressable>
+          </Pressable> : null}
           <Button title="Done" onPress={onClose} style={{ flex: 1 }} />
         </View>
       </View>
     </Modal>
+  );
+}
+
+const shortName = (n: string) => { const w = n.split(' '); return w[0] + (w[1] ? ` ${w[1][0]}.` : ''); };
+
+/** On the trip screen once a driver accepts: opens the trip pass (PIN, car, plate, fare). */
+export function TripPassButton({ t, onOpen }: { t: Trip; onOpen: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel="Trip pass"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, opacity: pressed ? 0.85 : 1 })}>
+      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: c.pan2, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 18, height: 13, borderRadius: 3, borderWidth: 1.6, borderColor: c.ink, justifyContent: 'center' }}><View style={{ marginLeft: 5, width: 0, height: 9, borderLeftWidth: 1.2, borderStyle: 'dashed', borderColor: c.ink }} /></View>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5 }}>Trip pass</Text>
+        <Text style={{ color: c.mut, fontSize: 12.5 }}>{t.status === 'in_progress' ? 'Route, car and fare' : 'PIN, car, plate and fare'}</Text>
+      </View>
+      <Text style={{ color: c.mut, fontSize: 20 }}>›</Text>
+    </Pressable>
   );
 }

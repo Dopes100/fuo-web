@@ -2,7 +2,7 @@
 import { BankCheckCard, TripMoneyCard } from '../../payments';
 import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
-import { RouteSummary, ReferralStrip, RideDetailsSheet } from '../../ridedetails';
+import { RouteSummary, ReferralStrip, RideDetailsSheet, TripPassButton } from '../../ridedetails';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -190,6 +190,8 @@ export default function TripScreen() {
       <RouteCheck t={t} onDone={load} />
       {t.vip ? <VipTripCard trip={t} onChange={load} /> : null}
       <RouteLockCard t={t} onChange={load} />
+      {['accepted', 'arrived', 'in_progress'].includes(t.status) ? <TripPassButton t={t} onOpen={() => setDetails(true)} /> : null}
+      {details && !searching ? <RideDetailsSheet t={t} rideName={RIDE_NAME[t.rideClass] ?? t.rideClass} onClose={() => setDetails(false)} onCancel={() => { setDetails(false); setCxKey((k) => k + 1); }} /> : null}
         {zone && zone.zone !== 'green' && t.status === 'in_progress' ? (
           <Alert tone={zone.zone === 'red' ? 'sos' : 'warn'} title={zone.zone === 'red' ? `High-risk zone: ${zone.label}` : `Approaching ${zone.label}`}>Doors locked, phones out of sight. FUO is watching this trip.</Alert>
         ) : null}
@@ -231,7 +233,7 @@ export default function TripScreen() {
         {t.driver && (live || t.status === 'completed') ? <TripChat tripId={t.id} live={live || !!t.chatOpen} /> : null}
         {live || searching ? <SosNote /> : null}
         {searching || t.status === 'accepted' || t.status === 'arrived' ? (
-          <RiderCancel t={t} onDone={load} onError={setErr} />
+          <RiderCancel key={'a' + cxKey} t={t} onDone={load} onError={setErr} startOpen={cxKey > 0} />
         ) : null}
         {['accepted', 'arrived', 'in_progress'].includes(t.status) && !t.parcel && t.rideClass !== 'escort' ? (
           <ChangeDestination tripId={t.id} onDone={load} />
