@@ -335,6 +335,7 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 | POST | `/v1/me/payment-methods` | rider | Add a card token from the gateway's form (card numbers refused; expired cards refused; 5 new cards a day) |
 | POST | `/v1/me/payment-methods/:id/default` | rider | Make a card the default |
 | DELETE | `/v1/me/payment-methods/:id` | rider | Remove a card (refused while a hold or balance is open on it) |
+| GET | `/v1/drivers/near?lat&lng&rideClass` | rider | For the confirm sheet: how many available drivers of that class are near the pickup and about how many minutes away the nearest is (no driver details) |
 | POST | `/v1/payments/holds/:id/complete-action` | rider | After 3-D Secure: FUO asks the gateway how it ended |
 | GET | `/v1/trips/:id/payment` | rider, staff | Hold, capture, release, refunds and status history |
 | POST | `/v1/trips/:id/pay-balance` | rider | Pay an owed balance with another card or the wallet |

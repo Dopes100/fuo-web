@@ -114,7 +114,8 @@ export default function Book() {
   const [bookErr, setBookErr] = useState<{ code: string; msg: string; tripId?: string } | null>(null);   // shown right above the button
   const [pm, setPm] = useState<PayMethods>(null);   // the card or wallet shown on the payment line
   const payCardId = (pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0])?.id;
-  const [askHold, setAskHold] = useState(false);   // the confirm bar with the countdown is showing
+  const [askHold, setAskHold] = useState(false);   // the confirm sheet with the countdown is showing
+  const [near, setNear] = useState<{ count: number; nearestMin: number | null } | null>(null);   // drivers near the pickup, for that sheet
   useFocusEffect(useCallback(() => { api<any>('GET', '/v1/me/payment-methods').then(setPm).catch(() => {}); }, []));
   useEffect(() => { setBookErr(null); }, [sel, when, opt]);
 
@@ -279,7 +280,11 @@ export default function Book() {
     const isParcel = PARCEL.includes(sel);
     if (isParcel && !parcelReady(pc)) { setPcOpen(true); return; }
     // A card ride now: show the hold and its countdown first; Confirm (or the countdown ending) books it.
-    if (!vipMode && !holdConfirmed && !when && !orgId && payCardId && chosen.holdNotice) { setAskHold(true); return; }
+    if (!vipMode && !holdConfirmed && !when && !orgId && payCardId && chosen.holdNotice) {
+      setNear(null); setAskHold(true);
+      if (pickup) api<{ count: number; nearestMin: number | null }>('GET', `/v1/drivers/near?lat=${pickup.lat}&lng=${pickup.lng}&rideClass=${encodeURIComponent(sel)}`).then(setNear).catch(() => setNear({ count: 0, nearestMin: null }));
+      return;
+    }
     setAskHold(false);
     setBusy(true); setErr(''); setBookErr(null);
     try {
@@ -513,8 +518,10 @@ export default function Book() {
               </View>
             ) : null}
             {askHold && chosen.holdNotice ? (
-              <HoldConfirmBar notice={chosen.holdNotice} onConfirm={() => book(undefined, true)} onCancel={() => setAskHold(false)} />
-            ) : (<>
+              <HoldConfirmBar notice={chosen.holdNotice} holdCents={chosen.holdCents} onConfirm={() => book(undefined, true)} onCancel={() => setAskHold(false)}
+                summary={{ from: pickup?.address ?? 'Pickup', to: dest?.address ?? 'Destination', stops: stops.length, ride: chosen.name, near,
+                  pay: (() => { const m = pm?.methods?.find((x) => x.id === payCardId); return m?.last4 ? `${m.brand ?? 'Card'} •••• ${m.last4}` : 'Card'; })() }} />
+            ) : null}
             <PayLine pm={pm} />
             {sel === 'escort' ? (
               <>
@@ -533,7 +540,6 @@ export default function Book() {
               </Pressable>
             </View>
             )}
-            </>)}
             </View>
           ) : null}
           map={
