@@ -218,18 +218,3 @@ export async function sweep(ctx: Ctx) {
   for (const w of waiting) if (await dispatchTrip(ctx, w.id)) offers++;
   return { expired: expired.length, waiting: waiting.length, offers };
 }
-
-/** For the rider's "Confirm your ride" sheet: how many available drivers of this class are near the pickup, and about
- *  how far away the nearest is. Counts and minutes only: no driver identities or locations leave the server.
- *  An estimate: the full checks (documents, rider needs, women-only…) run when the trip is dispatched. */
-export async function driversNear(ctx: Ctx, p: { lat: number; lng: number }, rideClass: string) {
-  const near = (await nearby(ctx, p, maxRadius(ctx), 200)).filter((n) => n.ageS <= ctx.cfg.LOCATION_STALE_S);
-  if (!near.length) return { count: 0, nearestMin: null as number | null };
-  const ok = new Set((await many(ctx.db, `
-    SELECT u.id FROM users u JOIN driver_profiles dp ON dp.user_id = u.id JOIN vehicles v ON v.driver_id = u.id AND v.active
-    WHERE u.id = ANY($1::uuid[]) AND u.status = 'active' AND dp.approval_status = 'approved' AND v.ride_class = $2
-      AND NOT EXISTS (SELECT 1 FROM trips t WHERE t.driver_id = u.id AND t.status IN ('accepted','arrived','in_progress'))`,
-    [near.map((n) => n.driverId), rideClass])).map((r) => r.id));
-  const list = near.filter((n) => ok.has(n.driverId));
-  return { count: list.length, nearestMin: list.length ? Math.max(1, Math.round(etaSeconds(list[0].distanceM) / 60)) : null };
-}

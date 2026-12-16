@@ -7,7 +7,6 @@ import { classPhotos } from '../vehiclelib/service.js';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
 import * as trips from './service.js';
-import { driversNear } from '../dispatch/service.js';
 import { track, trackPage } from './share.js';
 import { confirmHandover, stillOk } from './parcelguard.js';
 import { notFound, forbidden } from '../../lib/errors.js';
@@ -59,9 +58,6 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'POST', url: '/v1/quotes', tags, summary: 'Price for one class. Locked for 10 minutes; shows the 20% / 80% split',
     body: z.object({ rideClass: z.string(), stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options, hire: Hire.nullish() }) },
   ({ user, body }) => trips.createQuote(ctx, user, body));
-  route(app, ctx, { method: 'GET', url: '/v1/drivers/near', tags, summary: 'How many available drivers of a class are near a pickup point, and about how many minutes away the nearest is (no driver details)',
-    query: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), rideClass: z.string().min(2).max(30) }), rateLimit: { max: 60, timeWindow: '1 minute' } },
-  ({ query }) => driversNear(ctx, { lat: query.lat, lng: query.lng }, query.rideClass));
   route(app, ctx, { method: 'POST', url: '/v1/quotes/all', tags, summary: 'Prices for every class (booking screen list)',
     body: z.object({ stops: z.array(Stop).min(2).max(6), pax: z.number().int().min(1).max(13).default(1), options: Options }) },
   ({ user, body }) => trips.quoteAll(ctx, user, body));

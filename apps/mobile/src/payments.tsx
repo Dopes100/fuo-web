@@ -1,14 +1,14 @@
 /**
  * Payment pieces shared by the booking, trip, account and driver screens:
- *  - HoldConfirmBar:  after "Let's go", a ride summary with the hold and a 10-second countdown (Confirm / Go back)
+ *  - HoldInfoSheet:   "Learn more" about card reservations (pre-authorisation), opened from the booking screen
  *  - BankCheckCard:   3-D Secure - open the bank's page, then FUO asks the gateway how it ended
  *  - TripMoneyCard:   payment status for the trip and every receipt (view items, open PDF, email)
  *  - CardList:        saved cards: make default, remove
  *  - EarningsStages:  driver earnings from pending to paid, with adjustments
  * All amounts and statuses come from the server; the app never decides that money was received.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Linking, Modal, Pressable, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, Modal, Pressable, View } from 'react-native';
 import { api } from './api';
 import { useTheme } from './theme';
 import { T, Button, Card, Row, Alert, Chip, errMsg } from './ui';
@@ -22,63 +22,27 @@ const STATUS_TEXT: Record<string, string> = {
 };
 export const paymentStatusText = (s?: string | null) => (s ? STATUS_TEXT[s] ?? s : '');
 
-export interface RideSummary { from: string; to: string; stops: number; ride: string; pay: string; near?: { count: number; nearestMin: number | null } | null }
-
-/** After "Let's go": a sheet that sums up the ride (route, ride and nearest drivers, card and hold) with a 10-second
- *  countdown in the Confirm button. Confirm, or the countdown ending, books the ride and sends it to the nearest
- *  verified drivers; Go back books nothing and places no hold. */
-export function HoldConfirmBar({ notice, holdCents, summary, onConfirm, onCancel, seconds = 10 }: {
-  notice: string; holdCents?: number; summary: RideSummary; onConfirm: () => void; onCancel: () => void; seconds?: number;
-}) {
+/** "Learn more" under the card on the booking screen: what a card reservation (pre-authorisation) is. */
+export function HoldInfoSheet({ onClose }: { onClose: () => void }) {
   const { c } = useTheme();
-  const [left, setLeft] = useState(seconds);
-  const [fill] = useState(() => new Animated.Value(0));
-  const [rise] = useState(() => new Animated.Value(0));
-  const done = useRef(false);
-  const finish = useCallback((ok: boolean) => { if (done.current) return; done.current = true; if (ok) onConfirm(); else onCancel(); }, [onConfirm, onCancel]);
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(`Confirm your ride. ${notice} Confirming in ${seconds} seconds.`);
-    Animated.timing(rise, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    Animated.timing(fill, { toValue: 1, duration: seconds * 1000, easing: Easing.linear, useNativeDriver: false }).start();
-    const end = Date.now() + seconds * 1000;
-    const t = setInterval(() => {
-      const n = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-      setLeft(n);
-      if (n <= 0) { clearInterval(t); finish(true); }
-    }, 200);
-    return () => { clearInterval(t); fill.stopAnimation(); };
-  }, [notice, seconds, fill, rise, finish]);
-  const near = summary.near;
-  const driverLine = !near ? 'Checking for drivers near you…'
-    : near.count === 0 ? 'No driver free nearby right now. We will keep looking when you confirm.'
-    : `Nearest verified driver about ${near.nearestMin} min away · ${near.count} nearby`;
-  const line = (label: string, main: string, sub: string, last = false) => (
-    <View style={{ paddingVertical: 11, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.line, gap: 2 }}>
-      <T v="ey" color={c.mut}>{label}</T>
-      <T v="body" style={{ fontWeight: '600' }}>{main}</T>
-      <T v="xs" color={c.mut}>{sub}</T>
+  const item = (title: string, body: string) => (
+    <View style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line, gap: 3 }}>
+      <T v="body" style={{ fontWeight: '600' }}>{title}</T>
+      <T v="sm" color={c.mut}>{body}</T>
     </View>
   );
   return (
-    <Modal transparent visible animationType="none" onRequestClose={() => finish(false)} statusBarTranslucent>
-      <Animated.View style={{ flex: 1, backgroundColor: '#000a', justifyContent: 'flex-end', opacity: rise }}>
-        <Animated.View accessibilityViewIsModal accessibilityRole="alert"
-          style={{ backgroundColor: c.pan, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 30,
-            transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }] }}>
-          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.line, marginBottom: 12 }} />
-          <T v="h2">Confirm your ride</T>
-          {line('Trip', `${summary.from} → ${summary.to}`, summary.stops ? `${summary.stops} stop${summary.stops > 1 ? 's' : ''} on the way` : 'Your driver meets you at the pickup pin')}
-          {line('Ride', summary.ride, driverLine)}
-          {line('Payment', summary.pay, holdCents ? `Temporary hold ${R(holdCents)} · final fare charged when the trip ends` : 'Final fare charged when the trip ends', true)}
-          <T v="xs" color={c.mut} style={{ marginTop: 6, marginBottom: 14 }}>{notice} When you confirm, your request goes straight to the nearest verified drivers.</T>
-          <Pressable onPress={() => finish(true)} accessibilityRole="button" accessibilityLabel={`Confirm ride, ${left} seconds`}
-            style={({ pressed }) => ({ height: 54, borderRadius: 999, backgroundColor: c.ink, overflow: 'hidden', justifyContent: 'center', alignItems: 'center', opacity: pressed ? 0.9 : 1 })}>
-            <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: '#ffffff26', width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
-            <T v="body" color={c.pan} style={{ fontWeight: '600' }}>{`Confirm ride (${left}s)`}</T>
-          </Pressable>
-          <Button title="Go back" kind="ghost" onPress={() => finish(false)} style={{ marginTop: 8 }} />
-        </Animated.View>
-      </Animated.View>
+    <Modal transparent visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable onPress={onClose} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: '#0008' }} />
+      <View accessibilityViewIsModal style={{ backgroundColor: c.pan, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 30 }}>
+        <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.line, marginBottom: 12 }} />
+        <T v="h3">About card reservations</T>
+        {item('A temporary reservation', 'When you request a ride, your bank reserves the estimated fare on your card. It is not a charge, and FUO only finds a driver once your bank approves it.')}
+        {item('You pay the final fare', 'When the trip ends, only the final fare is taken from the reservation. Any amount left over is released.')}
+        {item('Cancelling', 'Cancel within the free window and the full reservation is released. If a cancellation fee applies, only that fee is taken.')}
+        {item('When your bank releases it', 'Most banks show a released amount within 3 to 10 working days; some take longer. FUO releases it straight away.')}
+        <Button title="Got it" onPress={onClose} style={{ marginTop: 14 }} />
+      </View>
     </Modal>
   );
 }

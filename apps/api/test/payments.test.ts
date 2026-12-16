@@ -61,18 +61,6 @@ beforeAll(async () => {
 afterAll(async () => { await t?.close(); });
 
 describe('hold before dispatch', () => {
-  it('confirm sheet: drivers near the pickup (counts and minutes only, no driver details)', async () => {
-    await t.call('POST', '/v1/driver/location', tok.thabo, at('d1'));
-    const p = place('sandton');
-    const r = await t.call('GET', `/v1/drivers/near?lat=${p.lat}&lng=${p.lng}&rideClass=saver`, tok.visa);
-    expect(r.status).toBe(200);
-    expect(r.body.count).toBeGreaterThanOrEqual(1);
-    expect(r.body.nearestMin).toBeGreaterThanOrEqual(1);
-    expect(Object.keys(r.body).sort()).toEqual(['count', 'nearestMin']);   // nothing that identifies or locates a driver
-    const none = await t.call('GET', `/v1/drivers/near?lat=${p.lat}&lng=${p.lng}&rideClass=shuttle`, tok.visa);
-    expect(none.body).toEqual({ count: 0, nearestMin: null });
-  });
-
   it('the quote shows the hold amount and FUO’s exact hold wording', async () => {
     const q = await quote('visa');
     expect(q.holdCents).toBe(q.totalCents);

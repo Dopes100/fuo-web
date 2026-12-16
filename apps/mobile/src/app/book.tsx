@@ -6,7 +6,7 @@
  * Opened from Home ("Let's go", the mic) or from Special services (?service=exec etc.), which shows only that service.
  * Quick options in step 1 and 2: Plan my trips, Courier my package, Trip for someone.
  */
-import { HoldConfirmBar } from '../payments';
+import { HoldInfoSheet } from '../payments';
 import { PromoField } from '../promo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View, Pressable, Text, useWindowDimensions } from 'react-native';
@@ -113,9 +113,6 @@ export default function Book() {
   const [heard, setHeard] = useState('');
   const [bookErr, setBookErr] = useState<{ code: string; msg: string; tripId?: string } | null>(null);   // shown right above the button
   const [pm, setPm] = useState<PayMethods>(null);   // the card or wallet shown on the payment line
-  const payCardId = (pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0])?.id;
-  const [askHold, setAskHold] = useState(false);   // the confirm sheet with the countdown is showing
-  const [near, setNear] = useState<{ count: number; nearestMin: number | null } | null>(null);   // drivers near the pickup, for that sheet
   useFocusEffect(useCallback(() => { api<any>('GET', '/v1/me/payment-methods').then(setPm).catch(() => {}); }, []));
   useEffect(() => { setBookErr(null); }, [sel, when, opt]);
 
@@ -273,19 +270,12 @@ export default function Book() {
   const cta = chosen ? `${when ? 'Schedule' : PARCEL.includes(sel) ? 'Choose' : "Let's go with"} ${chosen.name}` : '';
   const serviceName = { women: 'FUO Women · woman driver', assist: 'FUO Assist · help in and out', pets: 'FUO Pets · +R25' }[service as 'women'];
 
-  const book = async (vipMode?: 'now' | 'scheduled' | 'quote', holdConfirmed = false) => {
+  const book = async (vipMode?: 'now' | 'scheduled' | 'quote') => {
     if (!chosen) return;
     if (vipMode === 'scheduled' && !when) { setShowOpts(true); setBookErr({ code: 'when', msg: 'Choose when you leave under Options, then tap Schedule for Later' }); return; }
     if (opt.womenOnly && !isWoman(me)) { setNoWomen(true); return; }
     const isParcel = PARCEL.includes(sel);
     if (isParcel && !parcelReady(pc)) { setPcOpen(true); return; }
-    // A card ride now: show the hold and its countdown first; Confirm (or the countdown ending) books it.
-    if (!vipMode && !holdConfirmed && !when && !orgId && payCardId && chosen.holdNotice) {
-      setNear(null); setAskHold(true);
-      if (pickup) api<{ count: number; nearestMin: number | null }>('GET', `/v1/drivers/near?lat=${pickup.lat}&lng=${pickup.lng}&rideClass=${encodeURIComponent(sel)}`).then(setNear).catch(() => setNear({ count: 0, nearestMin: null }));
-      return;
-    }
-    setAskHold(false);
     setBusy(true); setErr(''); setBookErr(null);
     try {
       const scheduledFor = (vipMode === 'now' ? 0 : when) ? new Date(Math.ceil((Date.now() + when * 60000) / 300000) * 300000).toISOString() : null;
@@ -517,12 +507,7 @@ export default function Book() {
                 {bookErr.code === 'unpaid_trip' && bookErr.tripId ? <Chip label="Pay that trip" onPress={() => router.push(`/trip/${bookErr.tripId}`)} /> : null}
               </View>
             ) : null}
-            {askHold && chosen.holdNotice ? (
-              <HoldConfirmBar notice={chosen.holdNotice} holdCents={chosen.holdCents} onConfirm={() => book(undefined, true)} onCancel={() => setAskHold(false)}
-                summary={{ from: pickup?.address ?? 'Pickup', to: dest?.address ?? 'Destination', stops: stops.length, ride: chosen.name, near,
-                  pay: (() => { const m = pm?.methods?.find((x) => x.id === payCardId); return m?.last4 ? `${m.brand ?? 'Card'} •••• ${m.last4}` : 'Card'; })() }} />
-            ) : null}
-            <PayLine pm={pm} />
+            <PayLine pm={pm} reserves={!orgId && sel !== 'escort'} />
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}
@@ -593,20 +578,31 @@ function CalIcon({ color }: { color: string }) {
 type PayMethods = { methods: { id: string; brand: string | null; last4: string | null; is_default: boolean }[]; walletCents: number } | null;
 
 /** One thin line above the main button: how this ride is paid, with the Visa and Mastercard marks. Tap to change. */
-function PayLine({ pm }: { pm: PayMethods }) {
+function PayLine({ pm, reserves }: { pm: PayMethods; reserves: boolean }) {
   const { c } = useTheme();
+  const [info, setInfo] = useState(false);
   const card = pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0];
   const label = card?.last4 ? `•••• ${card.last4}` : pm && pm.walletCents > 0 ? `FUO Wallet · ${R(pm.walletCents)}` : 'Add a payment method';
+  const isVisa = (card?.brand ?? '').toLowerCase() === 'visa';
   return (
-    <Pressable onPress={() => router.push('/account')} accessibilityRole="button"
-      accessibilityLabel={`Payment: ${card ? `${card.brand ?? 'Card'} ending ${card.last4}` : label}. Visa and Mastercard accepted. Change`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, opacity: pressed ? 0.7 : 1 })}>
-      <View style={{ backgroundColor: '#fff', borderRadius: 5, paddingHorizontal: 5, height: 22, justifyContent: 'center', borderWidth: 1, borderColor: '#0000001f' }}>
-        <Image source={homeImages.cards} style={{ width: 51, height: 13 }} resizeMode="contain" accessibilityIgnoresInvertColors />
-      </View>
-      <Text numberOfLines={1} style={{ flex: 1, color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
-      <Text style={{ color: c.mut, fontFamily: font.medium, fontSize: 13 }}>Change</Text>
-    </Pressable>
+    <View style={{ gap: 3 }}>
+      <Pressable onPress={() => router.push('/account')} accessibilityRole="button"
+        accessibilityLabel={`Payment: ${card ? `${card.brand ?? 'Card'} ending ${card.last4}` : label}. Change`}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, opacity: pressed ? 0.7 : 1 })}>
+        {card && isVisa ? <Image source={homeImages.visa} style={{ width: 37, height: 16, borderRadius: 3 }} accessibilityIgnoresInvertColors />
+          : card ? <View style={{ borderRadius: 3, paddingHorizontal: 5, height: 16, justifyContent: 'center', backgroundColor: c.pan2 }}><Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 10 }}>{card.brand ?? 'Card'}</Text></View>
+          : null}
+        <Text numberOfLines={1} style={{ flex: 1, color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
+        <Text style={{ color: c.mut, fontFamily: font.medium, fontSize: 13 }}>Change</Text>
+      </Pressable>
+      {card && reserves ? (
+        <Text style={{ color: c.mut, fontSize: 11.5, lineHeight: 16 }}>
+          {'ⓘ  Your estimated fare may be temporarily reserved on your card. '}
+          <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
+        </Text>
+      ) : null}
+      {info ? <HoldInfoSheet onClose={() => setInfo(false)} /> : null}
+    </View>
   );
 }
 

@@ -48,7 +48,7 @@ export const homeImages = {
   plan: require('../assets/home/opt_plan.webp'), courier: require('../assets/home/opt_courier.webp'), someone: require('../assets/home/opt_someone.webp'),
   dmc: require('../assets/home/svc_dmc.webp'), exec: require('../assets/home/svc_exec.webp'), escort: require('../assets/home/svc_escort.webp'),
   women: require('../assets/home/svc_women.webp'), assist: require('../assets/home/svc_assist.webp'), pets: require('../assets/home/svc_pets.webp'),
-  cards: require('../assets/home/cards.webp'),   // Visa and Mastercard marks, shown next to the card number
+  visa: require('../assets/home/visa.webp'),     // small Visa mark for Visa cards on the payment line
 };
 /** Parcel classes: the main button says "Choose …", not "Let's go with …". */
 export const PARCEL = ['parcel', 'bike', 'bakkie', 'van'];
