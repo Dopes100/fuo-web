@@ -288,6 +288,10 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     late: who === 'rider' || who === 'admin' ? await lateness(ctx, t) : null,
     payment: t.status === 'completed' && who !== 'driver' ? await paymentView(ctx, t.id) : null,
     // FUO payment status (hold -> capture -> paid / refunded) and, while the bank wants 3-D Secure, where to confirm it.
+    // How the rider pays this trip, as a label for the trip details ("Visa •••• 4242", "FUO Wallet"). Rider only.
+    paidWith: who === 'rider' ? (t.org_id ? 'Company account' : t.pay_cash ? 'Cash' : t.payment_method_id
+      ? await one(ctx.db, `SELECT coalesce(brand, 'Card') || ' •••• ' || coalesce(last4, '') AS l FROM payment_methods WHERE id = $1`, [t.payment_method_id]).then((r: any) => r?.l ?? 'Card')
+      : 'FUO Wallet') : undefined,
     paymentStatus: who !== 'driver' ? t.payment_status ?? null : undefined,
     holdCents: who !== 'driver' ? (t.hold_cents == null ? null : Number(t.hold_cents)) : undefined,
     paymentAction: who === 'rider' && t.payment_status === 'awaiting_authorisation'

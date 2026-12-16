@@ -28,10 +28,10 @@ export const CANCEL_REASONS: [string, string][] = [
 const NO_FEE = ['driver_asked', 'safety'];
 
 /** The rider's cancel button: pick a reason, see whether it costs anything, then confirm. */
-export function RiderCancel({ t, onDone, onError }: { t: Trip; onDone: () => void; onError: (m: string) => void }) {
+export function RiderCancel({ t, onDone, onError, startOpen }: { t: Trip; onDone: () => void; onError: (m: string) => void; startOpen?: boolean }) {
   const p = t.cancelPolicy;
   const now = useNow(!!p);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
   const [why, setWhy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const freeLeft = p?.freeUntil && t.status === 'accepted' ? Date.parse(p.freeUntil) - now : 0;

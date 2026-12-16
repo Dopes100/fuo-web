@@ -113,6 +113,8 @@ export interface Trip {
   /** The driver's GPS has been poor for a while: their dot on the map is approximate. */
   gpsPoor?: boolean;
   routeLock?: RouteLock | null;
+  /** Rider only: how this trip is paid, e.g. "Visa •••• 4242". All stops in order (pickup first, drop-off last). */
+  paidWith?: string; stops?: { seq: number; address: string }[] | number;
   riderNeeds?: RiderNeeds | null; languages?: { rider: string; driver: string | null };
   id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;
   pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;

@@ -2,6 +2,7 @@
 import { BankCheckCard, TripMoneyCard } from '../../payments';
 import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
+import { RouteSummary, ReferralStrip, RideDetailsSheet } from '../../ridedetails';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -95,10 +96,12 @@ export default function TripScreen() {
   const [rated, setRated] = useState(false);
   const [tipped, setTipped] = useState(0);
   const [err, setErr] = useState('');
+  const [details, setDetails] = useState(false);
+  const [cxKey, setCxKey] = useState(0);   // > 0: "Cancel ride" in Ride details opened the cancel step
   const [snap, setSnap] = useState<Snap>('half');
   const [follow, setFollow] = useState(true);
   const { height: winH } = useWindowDimensions();
-  const SEARCH_PEEK = 360;   // while searching the sheet sits low, so the pulse round the pickup shows above it            // keep the car in view until the rider moves the map
+  const SEARCH_PEEK = 480;   // while searching the sheet sits low, so the pulse round the pickup shows above it            // keep the car in view until the rider moves the map
   // A driver accepted: the driver details slide in instead of jumping.
   const [enter] = useState(() => new Animated.Value(1));
   const wasSearching = useRef(false);
@@ -172,8 +175,11 @@ export default function TripScreen() {
       <PayAgainCard t={t} onDone={load} />
       {t.vip ? <VipTripCard trip={t} onChange={load} /> : null}
       <ParcelCheckCard t={t} onChange={load} />
-      <RiderCancel t={t} onDone={load} onError={setErr} />
+      <RouteSummary t={t} onOpen={() => setDetails(true)} />
+      <ReferralStrip />
+      <RiderCancel key={cxKey} t={t} onDone={load} onError={setErr} startOpen={cxKey > 0} />
       {err ? <Alert tone="sos" title={err} /> : null}
+      {details ? <RideDetailsSheet t={t} rideName={RIDE_NAME[t.rideClass] ?? t.rideClass} onClose={() => setDetails(false)} onCancel={() => { setDetails(false); setCxKey((k) => k + 1); }} /> : null}
     </>
   ) : (
     <>

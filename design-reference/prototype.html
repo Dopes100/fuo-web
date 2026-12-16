@@ -751,6 +751,24 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .ctabar .btn.cta{min-height:38px;padding-top:2px;padding-bottom:2px;font-size:calc(13.5px*var(--fs));border-radius:13px}
 .ctabar .ctaw{width:42px;border-radius:13px}
 .holdi{gap:10px;font-size:calc(12px*var(--fs));line-height:1.5;margin-top:14px!important}.holdi .ii{width:15px;height:15px;margin-top:2px;font-size:9.5px}
+
+/* Finding your driver: route summary, referral strip, Ride details sheet (16 Dec) */
+.fndr{display:flex;align-items:center;gap:12px;width:100%;margin-top:2px;padding:12px 14px;border-radius:14px;background:var(--pan2);border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.rdl{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.rdl .o{width:8px;height:8px;border-radius:50%;background:var(--ink)}.rdl .ln{width:1.5px;height:14px;background:var(--mut);opacity:.6}.rdl .s{width:8px;height:8px;background:var(--ink)}
+.rdt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.rdt b{font-size:calc(13px*var(--fs));font-weight:520;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rdm{display:inline-flex;align-items:center;gap:2px;font-size:calc(12px*var(--fs));color:var(--mut)}.rdm svg{width:15px;height:15px}
+.refb{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:11px 12px 11px 14px;border-radius:14px;border:0;background:#7A5C3E;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.night .refb,.dark .refb{background:#8A6A48}
+.refb .ic{width:30px;height:30px;border-radius:9px;background:#ffffff26;display:grid;place-items:center;flex:none}.refb .ic svg{width:17px;height:17px}
+.refb>span:nth-child(2){flex:1;min-width:0}.refb b{display:block;font-size:calc(13px*var(--fs));font-weight:580}.refb span span{display:block;font-size:calc(11.5px*var(--fs));opacity:.85;margin-top:1px;line-height:1.3}.refb>svg{width:16px;height:16px;opacity:.8;flex:none}
+.fnd .btn.ghost{margin-top:10px}
+.rdet h3{text-align:center;margin-bottom:10px}
+.rdps{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 0}
+.rdp{display:flex;gap:14px;align-items:flex-start;padding:8px 2px;position:relative}.rdp i{width:10px;height:10px;margin-top:5px;flex:none;background:var(--ink);border-radius:50%}.rdp.s i{border-radius:2px}.rdp.m i{width:8px;height:8px;margin:6px 1px 0;background:var(--mut)}
+.rdp:not(:last-child)::after{content:"";position:absolute;left:6.3px;top:21px;bottom:-9px;width:1.5px;background:var(--line)}
+.rdp b{display:block;font-size:calc(14px*var(--fs));font-weight:520}.rdp .xs{display:block;margin-top:1px}
+.rdrw{display:flex;gap:14px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}.rdrw .ic{width:36px;display:grid;place-items:center;flex:none}.rdrw .ic svg{width:20px;height:20px}.rdrw b{display:block;font-size:calc(14px*var(--fs));font-weight:540}.rdrw .xs{display:block;margin-top:2px}
+.btn.rdcx{background:var(--pan2);color:var(--sos);border:0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'dark'</script>
@@ -1751,9 +1769,11 @@ function pRide(){
  const d=t.did&&D(t.did),du=t.did&&U(t.did);
  if(t.state==='searching'||t.state==='offer'){const pk=P(t.from).p,rr=RINGS[t.ring||0];return `<div class="mapbox tall">${map({drivers:t.cls,from:pk,key:'p',px:fmW(),radar:{c:pk,r:rr},view:fmView([[pk[0]-rr,pk[1]-rr],[pk[0]+rr,pk[1]+rr]],24,'T'+t.id+'s')})}</div>
   <div class="sheet fnd"><div class="grab"></div><div class="fndh"><div><h3>${isParcel(t.cls)?'Finding your courier…':'Finding your driver…'}</h3><p class="sm mut">${esc(CN[t.cls])} · ${R(t.fare)}</p></div>${pic(carImg(CK[t.cls].rep[0],CK[t.cls].rep[1],t.cls))}</div>
+  <button class="fndr" data-a="rdet" aria-label="Ride details: ${esc(P(t.from).n)} to ${esc(P(t.to).n)}"><span class="rdl" aria-hidden="true"><i class="o"></i><i class="ln"></i><i class="s"></i></span><span class="rdt"><b>${esc(P(t.from).n)}</b><b>${esc(P(t.to).n)}</b></span><span class="rdm">Details${ic('chev')}</span></button>
+  <button class="refb" data-a="refshare"><span class="ic">${ic('gift')}</span><span><b>Give R50, get R50</b><span>Invite a friend: they get R50 off their first trip, you get R50.</span></span>${ic('chev')}</button>
   ${t.note?`<p class="note">${esc(t.note)}</p>`:''}
   ${t.state==='offer'&&t.did===S.me.d?`<p class="note">This request is waiting in the Driver app tab. It auto-accepts after a few seconds if you stay here.</p>`:''}
-  ${cxBox(t)}${ui.cxask===t.id?'':`<button class="btn ghost full" data-a="cancel">Cancel</button>`}</div>`}
+  ${cxBox(t)}${ui.cxask===t.id?'':`<button class="btn ghost full" data-a="cancel">Cancel</button>`}</div>${ui.rdet?rideDet(t):''}`}
  if(t.state==='done')return `<div style="padding-top:20px;text-align:center"><div class="badge">${ic('check')}</div><p class="mut sm" style="margin-top:12px">You've arrived at ${esc(P(t.to).n)}</p><div class="big" style="margin-top:6px">${R(t.fare)}</div>${t.split&&t.split.length?`<p class="sm" style="margin-top:4px;font-weight:580">You paid ${R(t.fare/(t.split.length+1))} · split ${t.split.length+1} ways</p>`:''}<p class="sm mut" style="margin-top:6px">Paid with ${esc(t.paid||pmTxt(t.pm))} · no cash</p></div>
   <div class="card"><div class="list sm" style="margin-top:0"><div class="li"><span>${esc(P(t.from).n)} to ${esc(P(t.to).n)}</span><b>${t.km.toFixed(1)} km</b></div><div class="li"><span>Trip fare</span><b>${R(t.fare)}</b></div>${t.flags.length?`<div class="li"><span>Safety events</span><b>${esc(t.flags.join(', '))}</b></div>`:''}</div></div>
   <div class="card" style="text-align:center"><div class="row nw" style="justify-content:center">${av(du.name,true,du.photo)}</div><h3 style="margin-top:10px">How was your trip with ${esc(du.name.split(' ')[0])}?</h3>${stars(ui.stars)}<p class="xs mut" style="margin-top:12px">Add a tip. 100% goes to ${esc(du.name.split(' ')[0])}, in the app.</p><div class="tips">${[0,10,20,30].map(v=>`<button data-a="tip" data-v="${v}" aria-pressed="${(ui.tip||0)===v}">${v?'R'+v:'No tip'}</button>`).join('')}</div><button class="btn pri full xl" data-a="rate" ${ui.stars?'':'disabled'}>Submit rating</button></div>`;
@@ -2527,6 +2547,17 @@ const SCANDEMO={n:'5412 7534 1290 6617',nm:'AMAHLE ZULU',ex:'11/28'};
 const cardOf=id=>S.pay.cards.find(c=>c.id===id);
 function pmTxt(m){m=m||S.pay.def;if(m==='wallet')return `FUO Wallet · ${R(S.pay.wallet)}`;const c=cardOf(m);return c?`${c.brand} •••• ${c.l4}`:'Add a payment method'}
 const pmIc=m=>(m||S.pay.def)==='wallet'?'wallet':'card';
+// Ride details while FUO looks for a driver: the trip, the ride, the fare and how it is paid. Cancel or close.
+function rideDet(t){const st=(t.stops||[]).filter(x=>P(x));const c=cardOf(t.pm);const pay=t.pm==='wallet'?'FUO Wallet':c?`${c.brand} •••• ${c.l4}`:pmTxt(t.pm);
+ const row=(k,n,sub)=>`<div class="rdp ${k}"><i></i><div><b>${esc(n)}</b>${sub?`<span class="xs mut">${sub}</span>`:''}</div></div>`;
+ return `<div class="ovl hsov"><div class="sheet hinfo rdet" role="dialog" aria-labelledby="rdT"><div class="grab"></div><h3 id="rdT">Ride details</h3>
+ <div class="rdps">${row('o',P(t.from).n,'Pickup')}${st.map((x,i)=>row('m',P(x).n,`Stop ${i+1}`)).join('')}${row('s',P(t.to).n,'Drop-off')}</div>
+ <div class="rdrw"><span class="ic">${ic('car')}</span><div><b>${esc(CN[t.cls])}${t.pax>1?` · ${t.pax} people`:''}</b><span class="xs mut">${t.when?esc(whenTxt(t.when)):'Now'}</span></div></div>
+ <div class="rdrw"><span class="ic">${c&&c.brand==='Visa'?cardBadge('Visa'):ic(t.pm==='wallet'?'wallet':'card')}</span><div><b>${R(t.fare)}</b><span class="xs mut">${esc(pay)} · estimated fare</span></div></div>
+ ${t.split&&t.split.length?`<div class="rdrw"><span class="ic">${ic('users')}</span><div><b>Split ${t.split.length+1} ways</b><span class="xs mut">You pay ${R(t.fare/(t.split.length+1))}</span></div></div>`:''}
+ <p class="xs mut" style="margin:10px 2px 0">You can change the drop-off or add a stop once a driver is on the way.</p>
+ <button class="btn full xl rdcx" data-a="rdcx" style="margin-top:14px">Cancel ride</button>
+ <button class="btn pri full xl" data-a="rdetx" style="margin-top:8px">Close</button></div></div>`}
 function holdInfo(){const row=(i,t,d)=>`<div class="hsr"><span class="ic">${ic(i)}</span><div><b>${t}</b><span class="xs mut">${d}</span></div></div>`;
  return `<div class="ovl hsov"><div class="sheet hinfo" role="dialog" aria-labelledby="hiT"><div class="grab"></div><h3 id="hiT">About card reservations</h3>
  ${row('lock','A temporary reservation','When you request a ride, your bank reserves the estimated fare on your card. It is not a charge, and FUO only finds a driver once your bank approves it.')}
@@ -3101,7 +3132,7 @@ const A={
  pkx:()=>{ui.pk=null;ui.mv=null},
  pkset:()=>{const v=ui.mv&&ui.mvk==='B'+[ui.from,...(ui.stops||[]),ui.to].join(',')?ui.mv:null;if(!v){ui.pk=null;return}const c=snap([v[0]+v[2]/2,v[1]+v[3]*.31]).map(x=>Math.round(x*10)/10);const nm=pinName(c);S.pins=S.pins||[];let e=S.pins.find(p=>dist(p.p,c)<.3);if(!e){e={id:'pin'+(++S.seq),n:nm.n,a:nm.a,k:'pin pinned map '+nm.n.toLowerCase(),x:1,p:c};S.pins.push(e);if(S.pins.length>12){const o=S.pins.shift();const i=PL.findIndex(p=>p.id===o.id);if(i>=0&&![ui.from,ui.to,...(ui.stops||[])].includes(o.id))PL.splice(i,1)}PL.push(e)}const f=ui.pk;ui.pk=null;ui.mv=null;ui.wto=f;A.wpick(e.id);if(ui.wto){ui.wto=null}else toast(`${f==='from'?'Pickup':f==='to'?'Destination':'Stop'} set: ${e.n}`)},
  ptab:v=>{if(v==='ride'&&ui.ptab==='ride'){if(ui.wto)A.wtox();ui.spx=false;ui.sh=null;ui.pk=null}ui.ptab=v},dtab:v=>{ui.dtab=v},atab:v=>{ui.atab=v},
- request,holdinfo:()=>{ui.holdInfo=true},holdinfox:()=>{ui.holdInfo=false},accept,decline,
+ request,holdinfo:()=>{ui.holdInfo=true},holdinfox:()=>{ui.holdInfo=false},rdet:()=>{ui.rdet=true},rdetx:()=>{ui.rdet=false},rdcx:()=>{ui.rdet=false;A.cancel()},accept,decline,
  alt:()=>{ui.alt=!ui.alt},cls:v=>{ui.cls=v;ui.pick=null},
  pax:v=>{const k=ui.cls;if(!PAX[k])return;ui.pax=ui.pax||{};ui.pax[k]=Math.max(1,Math.min(PAX[k].max,+v));if(ui.pick){const d=D(ui.pick);if(!d||capOf(d)<ui.pax[k])ui.pick=null}},
  pick:v=>{ui.pick=v||null},

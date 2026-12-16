@@ -93,6 +93,7 @@ describe('on the way: change route', () => {
     expect(r.body.choice).toBe('fastest');
     expect(t.events.find((e) => e.channel === `user:${ids.thabo}` && e.event.type === 'route_changed')).toBeTruthy();
     expect((await trip(a.id)).routeLock.choice).toBe('fastest');
+    expect((await trip(a.id)).paidWith).toMatch(/•••• \d{4}$|^FUO Wallet$/);
     const ev = await t.db.query(`SELECT data FROM trip_events WHERE trip_id = $1 AND type = 'route_changed'`, [a.id]);
     expect(ev.rows[0].data).toMatchObject({ from: 'slowest', to: 'fastest' });
     expect(ev.rows[0].data.line.length).toBeGreaterThan(1);

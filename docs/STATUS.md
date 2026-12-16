@@ -165,6 +165,8 @@ Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service,
 
 ## Payments: hold, capture and settlement (added 15 December 2026)
 
+**Finding your driver (built and tested, demo + app):** while a driver is searched for, the sheet shows a route card (pickup → drop-off, *Details ›*), a brown *Give R50, get R50* refer-a-friend strip (shares the rider's own referral code via `GET /v1/me/referral`) and Cancel. *Details* opens **Ride details**: stops, ride class, fare, how it is paid (new rider-only `paidWith` field on `GET /v1/trips/:id`: card brand •••• last4, Cash, Company account or FUO Wallet), and *Cancel ride* (the normal reasons-and-fee cancel step). Not built: switching payment method while searching (the hold is already placed on that card), splitting the fare after booking (split is only at booking), editing the drop-off before a driver accepts (the server allows it once a driver is on the way).
+
 What a rider sees: no pop-ups and no extra confirmation step on the booking screen. The reservation is explained once, where a card is added: *"When you book, your estimated fare may be temporarily reserved on this card. Learn more."* *Learn more* opens a small sheet on temporary authorisation, final fare settlement, cancellation fees and bank release times. *Let's go* books straight away; the hold is still placed and approved by the bank before a driver is searched for, exactly as before. Visa cards show a small Visa mark. At the end: *"Thank you for riding with FUO. Your payment of R… was successful. Your receipt is ready."*
 
 | Area | Status | Notes |
