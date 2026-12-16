@@ -6,9 +6,9 @@ import * as auth from './service.js';
 
 export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Auth'];
-  route(app, ctx, { method: 'POST', url: '/v1/auth/otp/request', auth: 'public', tags, summary: 'Send a 6-digit sign-in code by SMS',
-    body: z.object({ phone: Phone }) },
-  ({ body, req }) => auth.requestOtp(ctx, body.phone, req.ip));
+  route(app, ctx, { method: 'POST', url: '/v1/auth/otp/request', auth: 'public', tags, summary: 'Send a 6-digit sign-in code by SMS (phone) or by email (existing accounts)',
+    body: z.union([z.object({ phone: Phone }), z.object({ email: z.string().email().max(200) })]) },
+  ({ body, req }) => ('phone' in body ? auth.requestOtp(ctx, body.phone, req.ip) : auth.requestEmailOtp(ctx, body.email, req.ip)));
 
   route(app, ctx, { method: 'POST', url: '/v1/auth/otp/verify', auth: 'public', tags, summary: 'Check the code; creates the account on first sign-in',
     body: z.object({

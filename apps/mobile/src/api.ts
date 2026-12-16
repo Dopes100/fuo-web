@@ -48,6 +48,9 @@ async function refresh(): Promise<boolean> {
   return true;
 }
 
+/** Get new tokens now, e.g. after the account gains the driver role (roles live in the access token). */
+export const refreshNow = () => refresh();
+
 /** Network state seen by API calls: a request that cannot reach the server at all means the phone is offline. */
 let netOk = true;
 const netListeners = new Set<(ok: boolean) => void>();
