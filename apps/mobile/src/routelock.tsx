@@ -1,12 +1,13 @@
 /**
- * Route lock (server: modules/trips/routelock.ts).
- *  - RoutePicker: fastest / medium / slowest at booking.
- *  - RouteLockCard: the chosen road on the trip, "On the way: change route", and the SOS notice.
- *  - RouteCheck: "Is everything OK?" with 20 seconds to enter the PIN, or Help.
- *  - useRiderPing: the rider's phone tells FUO it is still there, with its GPS, every 10 seconds.
+ * Route lock (server: modules/trips/routelock.ts). The look is quiet; the safety logic all lives on the server.
+ *  - RoutePicker: the recommended road (quickest, then shortest), its time and distance, "Route lock on",
+ *    and the other roads folded away under "Other routes".
+ *  - RouteLockCard: on the trip, one line ("Locked"); tap to change the road. A short note when the road changes.
+ *  - RouteCheck: "Is everything OK?" with 20 seconds to enter the PIN, or Help. (Unchanged.)
+ *  - useRiderPing: the rider's phone tells FUO it is still there, with its GPS, every 10 seconds. (Unchanged.)
  *  - DriverRouteNote: the driver sees the road and that leaving it alerts FUO security.
  */
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, TextInput, Vibration, View } from 'react-native';
 import * as Location from 'expo-location';
 import { api, RouteChoice, RouteOption, Stop, Trip } from './api';
@@ -14,61 +15,105 @@ import { font, radius, useTheme } from './theme';
 import { Alert, Button, Card, T, errMsg } from './ui';
 import { say, useReadAloud } from './speech';
 
+export type { RouteOption };
 const mins = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
 const kms = (m: number) => `${(m / 1000).toFixed(1)} km`;
+const mk = (o: { durationS: number; distanceM: number }) => `${mins(o.durationS)} · ${kms(o.distanceM)}`;
+/** Recommended: the quickest road by the provider's travel time (live traffic when the maps provider gives it), then the shortest. */
+export const recommended = (o: RouteOption[]) => [...o].sort((a, b) => a.durationS - b.durationS || a.distanceM - b.distanceM)[0]?.choice;
 
-function Options({ options, value, onPick, busy }: { options: RouteOption[]; value: RouteChoice | null; onPick: (c: RouteChoice) => void; busy?: boolean }) {
+const Bar = ({ color }: { color: string }) => <View style={{ width: 22, height: 4, borderRadius: 3, backgroundColor: color }} />;
+function Lock({ text }: { text: string }) {
+  const { c } = useTheme();
+  return <T v="xs" color={c.mut} style={{ fontSize: 11 }}>{`🔒︎ ${text}`}</T>;
+}
+
+/** The other roads, folded: a grey line, time and distance. */
+function Others({ options, value, rec, onPick, busy }: { options: RouteOption[]; value: RouteChoice | null; rec?: RouteChoice; onPick: (c: RouteChoice) => void; busy?: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      {options.map((o) => {
-        const on = o.choice === value;
-        return (
-          <Pressable key={o.choice} accessibilityRole="radio" aria-checked={on} aria-disabled={!!busy} disabled={busy}
-            accessibilityLabel={`${o.label} route, ${mins(o.durationS)}, ${kms(o.distanceM)}`} onPress={() => onPick(o.choice)}
-            style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 8, borderRadius: radius.md, borderWidth: 1, borderColor: on ? c.acc : c.line, backgroundColor: on ? c.pan2 : c.pan, alignItems: 'center', gap: 2 }}>
-            <T v="sm" color={on ? c.ink : c.mut} style={{ fontFamily: on ? font.medium : font.regular }}>{o.label}</T>
-            <T v="xs">{`${mins(o.durationS)} · ${kms(o.distanceM)}`}</T>
-          </Pressable>
-        );
-      })}
+    <View accessibilityRole="radiogroup" accessibilityLabel="Other routes">
+      {options.filter((o) => o.choice !== value).map((o) => (
+        <Pressable key={o.choice} accessibilityRole="radio" aria-checked={false} disabled={busy} onPress={() => onPick(o.choice)}
+          accessibilityLabel={`${o.choice === rec ? 'Recommended route, ' : 'Route, '}${mins(o.durationS)}, ${kms(o.distanceM)}`}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, opacity: pressed || busy ? 0.6 : 1 })}>
+          <View style={{ opacity: 0.5 }}><Bar color={c.mut} /></View>
+          <T v="sm" style={{ flex: 1 }}>{mk(o)}</T>
+          {o.choice === rec ? <T v="xs" color={c.mut}>Recommended</T> : null}
+        </Pressable>
+      ))}
     </View>
   );
 }
 
-/** Booking: choose the road. The fare does not change with the road. */
-export function RoutePicker({ stops, value, onChange }: { stops: Stop[]; value: RouteChoice; onChange: (c: RouteChoice) => void }) {
+function Panel({ children }: { children: ReactNode }) {
+  const { c } = useTheme();
+  return <View style={{ backgroundColor: c.pan2, borderRadius: radius.md, paddingHorizontal: 12 }}>{children}</View>;
+}
+
+/** Booking: the recommended road is chosen for you. Other roads are one tap away. The fare does not change with the road. */
+export function RoutePicker({ stops, value, onChange, onRoads }: { stops: Stop[]; value: RouteChoice; onChange: (c: RouteChoice) => void; onRoads?: (o: RouteOption[]) => void }) {
+  const { c } = useTheme();
   const [options, setOptions] = useState<RouteOption[]>([]);
+  const [open, setOpen] = useState(false);
   const [err, setErr] = useState('');
   const key = JSON.stringify(stops.map((s) => [s.lat, s.lng]));
   useEffect(() => {
     if (stops.length < 2) return;
-    setErr('');
+    setErr(''); setOpen(false);
     api<{ options: RouteOption[] }>('POST', '/v1/routes/options', { stops: stops.map((s) => ({ lat: s.lat, lng: s.lng })) })
-      .then((r) => { setOptions(r.options); if (!r.options.some((o) => o.choice === value)) onChange('fastest'); })
+      .then((r) => { setOptions(r.options); onRoads?.(r.options); const rec = recommended(r.options); if (rec) onChange(rec); })
       .catch((e) => setErr(errMsg(e)));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!options.length && !err) return null;
+  if (!options.length) return <T v="xs">{`Routes not available: ${err}`}</T>;
+  const rec = recommended(options);
+  const cur = options.find((o) => o.choice === value) ?? options[0];
   return (
-    <Card>
-      <T v="ey">Route lock</T>
-      {options.length ? <Options options={options} value={value} onPick={onChange} /> : null}
-      <T v="xs">Your driver must keep to this road. If the car leaves it, FUO checks on you and sends help if you don't answer. The price stays the same.</T>
-      {options[0]?.approximate ? <T v="xs">Roads shown are approximate until a maps provider is connected.</T> : null}
-      {err ? <T v="xs">{`Routes not available: ${err}`}</T> : null}
-    </Card>
+    <Panel>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}
+        accessible accessibilityLabel={`${cur.choice === rec ? 'Recommended route' : 'Your route'}, ${mins(cur.durationS)}, ${kms(cur.distanceM)}. Route lock on.`}>
+        <Bar color={c.route} />
+        <View style={{ flex: 1 }}>
+          <T v="sm" color={c.ink} style={{ fontFamily: font.medium }}>{cur.choice === rec ? 'Recommended route' : 'Your route'}</T>
+          <T v="xs">{mk(cur)}</T>
+        </View>
+        <Lock text="Route lock on" />
+      </View>
+      {options.length > 1 ? (
+        <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open}
+          style={{ borderTopWidth: 1, borderTopColor: c.line, paddingVertical: 8 }}>
+          <T v="xs" color={c.mut}>{`Other routes (${options.length - 1}) ${open ? '▴' : '▾'}`}</T>
+        </Pressable>
+      ) : null}
+      {open ? <Others options={options} value={cur.choice} rec={rec} onPick={(x) => { onChange(x); setOpen(false); }} /> : null}
+      {options[0]?.approximate && open ? <T v="xs" style={{ paddingBottom: 8 }}>Roads are approximate until a maps provider is connected.</T> : null}
+    </Panel>
   );
 }
 
-/** Trip (rider): the locked road, change it on the way, and what happens if the car leaves it. */
+/** Trip (rider): one line while all is well. Tap to change the road; a short note says when it changed. */
 export function RouteLockCard({ t, onChange }: { t: Trip; onChange: () => void }) {
+  const { c } = useTheme();
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<RouteOption[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [note, setNote] = useState('');
+  const seen = useRef<string | null>(null);
   const rl = t.routeLock;
+  const lineKey = rl ? `${rl.choice}:${rl.line?.length ?? 0}:${rl.line?.[0]?.join(',') ?? ''}` : null;
+  useEffect(() => {
+    // The road changed (by the rider, or moved by FUO): say so quietly for 20 seconds.
+    if (!lineKey) return;
+    if (seen.current && seen.current !== lineKey) { setNote('Route updated · your driver has been told'); const i = setTimeout(() => setNote(''), 20000); seen.current = lineKey; return () => clearTimeout(i); }
+    seen.current = lineKey;
+  }, [lineKey]);
   if (!rl || !['requested', 'offered', 'accepted', 'arrived', 'in_progress'].includes(t.status)) return null;
   const state = rl.watch?.state ?? 'ok';
+  if (state === 'sos') return (
+    <Alert tone="sos" title="FUO is sending help">The car left your route. Our control room has your location and is sending help. Your trusted contacts have been told. Stay calm.</Alert>
+  );
   const show = () => {
     setOpen(!open); setErr('');
     if (!open) api<{ options: RouteOption[] }>('GET', `/v1/trips/${t.id}/routes`).then((r) => setOptions(r.options)).catch((e) => setErr(errMsg(e)));
@@ -77,21 +122,25 @@ export function RouteLockCard({ t, onChange }: { t: Trip; onChange: () => void }
     setBusy(true); setErr('');
     try { await api('POST', `/v1/trips/${t.id}/route`, { choice }); setOpen(false); onChange(); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
+  const rec = rl.options?.length ? recommended(rl.options as RouteOption[]) : rl.choice;
   return (
-    <>
-      {state === 'sos' ? (
-        <Alert tone="sos" title="FUO is sending help">The car left your route. Our control room has your location and is sending help. Your trusted contacts have been told. Stay calm.</Alert>
-      ) : null}
-      <Card>
-        <T v="ey">Route lock</T>
-        <T v="h3">{`${rl.label} route${rl.durationS ? ` · ${mins(rl.durationS)}` : ''}`}</T>
-        <T v="xs">Your driver must keep to it. FUO watches the trip and checks on you if the car leaves it.</T>
-        {state !== 'sos' ? <Button title={open ? 'Keep this route' : 'On the way: change route'} kind="ghost" onPress={show} /> : null}
-        {open && options.length ? <Options options={options} value={rl.choice} onPick={pick} busy={busy} /> : null}
-        {open && options.length ? <T v="xs">From where the car is now. Your driver is told at once.</T> : null}
-        {err ? <T v="xs">{err}</T> : null}
-      </Card>
-    </>
+    <Panel>
+      <Pressable onPress={show} accessibilityRole="button" aria-expanded={open}
+        accessibilityLabel={`${rl.choice === rec ? 'Recommended route' : 'Your route'}${rl.durationS ? `, ${mins(rl.durationS)}` : ''}. Route locked. Change route`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
+        <Bar color={c.route} />
+        <View style={{ flex: 1 }}>
+          <T v="sm" color={c.ink} style={{ fontFamily: font.medium }}>{rl.choice === rec ? 'Recommended route' : 'Your route'}</T>
+          {rl.durationS && rl.distanceM ? <T v="xs">{mk({ durationS: rl.durationS, distanceM: rl.distanceM })}</T> : null}
+        </View>
+        <Lock text="Locked" />
+        <T v="xs" color={c.mut}>{open ? '▴' : '▾'}</T>
+      </Pressable>
+      {note ? <T v="xs" style={{ paddingLeft: 32, paddingBottom: 9, marginTop: -4 }}>{note}</T> : null}
+      {open && options.length ? <Others options={options} value={rl.choice} rec={recommended(options)} onPick={pick} busy={busy} /> : null}
+      {open && options.length ? <T v="xs" style={{ paddingBottom: 8 }}>From where the car is now. Your driver is told at once.</T> : null}
+      {err ? <T v="xs" style={{ paddingBottom: 8 }}>{err}</T> : null}
+    </Panel>
   );
 }
 
@@ -173,7 +222,7 @@ export function DriverRouteNote({ t }: { t: Trip }) {
   return (
     <Card>
       <T v="ey">Rider's route</T>
-      <T v="h3">{`${rl.label}${rl.durationS ? ` · ${mins(rl.durationS)}` : ''}${rl.distanceM ? ` · ${kms(rl.distanceM)}` : ''}`}</T>
+      {rl.durationS && rl.distanceM ? <T v="h3">{mk({ durationS: rl.durationS, distanceM: rl.distanceM })}</T> : null}
       <T v="xs">{rl.warning}</T>
     </Card>
   );

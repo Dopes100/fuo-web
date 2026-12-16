@@ -1,7 +1,7 @@
 /** Account: wallet, cards, preferences, driver mode switch, sign out. */
 import { ReferralCard } from '../promo';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { api } from '../api';
@@ -10,13 +10,14 @@ import { useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Alert, errMsg } from '../ui';
 import { NavBar } from '../nav';
 import { R } from '../money';
-import { CardList } from '../payments';
+import { CardList, HoldInfoSheet } from '../payments';
 
 export default function Account() {
   const { c } = useTheme();
   const { me, mode, setMode, signOut } = useSession();
   const [pay, setPay] = useState<any>(null);
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState(false);
   const load = useCallback(() => api('GET', '/v1/me/payment-methods').then(setPay).catch((e) => setErr(errMsg(e))), []);
   useEffect(() => { load(); }, [load]);
 
@@ -50,8 +51,13 @@ export default function Account() {
         <ReferralCard />
         <T v="h3">Cards</T>
         {pay?.methods ? <CardList methods={pay.methods} onChange={load} /> : null}
+        <Text style={{ color: c.mut, fontSize: 11.5, lineHeight: 16 }}>
+          {'ⓘ  When you book, your estimated fare may be temporarily reserved on this card. '}
+          <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
+        </Text>
         <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />
-        <T v="xs">{pay?.cashAvailable ? 'Cash is accepted on some trips. ' : ''}Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO. When you book, a temporary hold for the estimate is placed on your card; you are charged only the final fare.</T>
+        <T v="xs">{pay?.cashAvailable ? 'Cash is accepted on some trips. ' : ''}Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO.</T>
+        {info ? <HoldInfoSheet onClose={() => setInfo(false)} /> : null}
         {pay?.mode === 'sandbox' ? <T v="xs">Test mode: no real money is moved.</T> : null}
         {me?.roles.includes('driver') ? (
           <Button title={mode === 'driver' ? 'Switch to riding' : 'Switch to driving'} kind="acc" onPress={() => { const m = mode === 'driver' ? 'rider' : 'driver'; setMode(m); router.replace(m === 'driver' ? '/driver' : '/ride'); }} />

@@ -3,7 +3,7 @@ import { BankCheckCard, TripMoneyCard } from '../../payments';
 import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, Trip } from '../../api';
@@ -41,8 +41,8 @@ function spoken(t: Trip, withPin = false): string {
 const HEAD: Record<string, [string, string]> = {
   pending_provider: ['Waiting for a security company', 'An approved security company must confirm your FUO VIP booking.'],
   scheduled: ['Ride scheduled', 'We match your driver 15 minutes before pickup.'],
-  requested: ['Finding your driver', 'Checking verified drivers near you.'],
-  offered: ['Finding your driver', 'A nearby driver is looking at your request.'],
+  requested: ['Finding your driver…', ''],
+  offered: ['Finding your driver…', ''],
   accepted: ['Your driver is on the way', 'Check the number plate before you get in.'],
   arrived: ['Your driver is here', 'Check the plate, then show your PIN.'],
   in_progress: ['On your way', 'Your trip is shared with FUO’s control room.'],
@@ -50,6 +50,33 @@ const HEAD: Record<string, [string, string]> = {
   cancelled: ['Trip cancelled', ''],
   no_driver: ['No driver available', 'No verified driver could take this trip. Please try again or choose another ride.'],
 };
+
+const RIDE_NAME: Record<string, string> = { saver: 'FUO Saver', economy: 'FUO Economy', premium: 'FUO Premium', business: 'FUO Business', exec: 'Executive Shuttle', shuttle: 'FUO Shuttle', electric: 'FUO Electric', dmc: 'Drive My Car', escort: 'FUO VIP Escort', parcel: 'FUO Courier' };
+
+/** While the server searches: a slow pulse spreading from the pickup (the map is centred on it). Shows no drivers of its own. */
+function Radar({ bottom }: { bottom: number }) {
+  const { c } = useTheme();
+  const [rings] = useState(() => [0, 1, 2].map(() => new Animated.Value(0)));
+  useEffect(() => {
+    const loops = rings.map((v, i) => Animated.loop(Animated.sequence([
+      Animated.delay(i * 900),
+      Animated.timing(v, { toValue: 1, duration: 2700, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }),
+      Animated.delay((2 - i) * 900),
+    ])));
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [rings]);
+  return (
+    <View pointerEvents="none" accessible accessibilityLabel="Finding your driver" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom, alignItems: 'center', justifyContent: 'center' }}>
+      {rings.map((v, i) => (
+        <Animated.View key={i} style={{ position: 'absolute', width: 240, height: 240, borderRadius: 120, borderWidth: 1.5, borderColor: c.route, backgroundColor: c.route + '29',
+          opacity: v.interpolate({ inputRange: [0, 0.8, 1], outputRange: [0.75, 0.08, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.06, 1] }) }] }} />
+      ))}
+      <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c.route, borderWidth: 3, borderColor: '#fff' }} />
+    </View>
+  );
+}
 
 /** Compass bearing (degrees) from a to b, to point the 3D map the way the car is driving. */
 function bearing(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -69,7 +96,19 @@ export default function TripScreen() {
   const [tipped, setTipped] = useState(0);
   const [err, setErr] = useState('');
   const [snap, setSnap] = useState<Snap>('half');
-  const [follow, setFollow] = useState(true);            // keep the car in view until the rider moves the map
+  const [follow, setFollow] = useState(true);
+  const { height: winH } = useWindowDimensions();
+  const SEARCH_PEEK = 360;   // while searching the sheet sits low, so the pulse round the pickup shows above it            // keep the car in view until the rider moves the map
+  // A driver accepted: the driver details slide in instead of jumping.
+  const [enter] = useState(() => new Animated.Value(1));
+  const wasSearching = useRef(false);
+  const status = t?.status;
+  useEffect(() => {
+    const s = status === 'requested' || status === 'offered';
+    if (s && !wasSearching.current) setSnap('peek');
+    if (wasSearching.current && !s) { enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }
+    wasSearching.current = s;
+  }, [status, enter]);
   const [tilt, setTilt] = useState(true);                // 3D: tilted, heading-up, buildings on, following the car
   const heading = useRef(0);
   const map = useRef<MapView>(null);
@@ -98,12 +137,14 @@ export default function TripScreen() {
   }), [id, load]);
   useEffect(() => {
     const at = car ?? t?.pickup;
+    const searchingNow = !car && (t?.status === 'requested' || t?.status === 'offered');
     if (!follow || !at) return;
     moving.current = true;
     if (car && tilt && map.current?.animateCamera) map.current.animateCamera({ center: { latitude: at.lat, longitude: at.lng }, pitch: 55, heading: heading.current, zoom: 16.5 }, { duration: 800 });
-    else map.current?.animateToRegion({ latitude: at.lat, longitude: at.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 500);
+    // While searching, the pickup sits in the middle of the map above the lowered sheet, under the pulse.
+    else map.current?.animateToRegion({ latitude: at.lat - (searchingNow ? 0.03 * (SEARCH_PEEK / 2) / Math.max(winH, 1) : 0), longitude: at.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 500);
     setTimeout(() => { moving.current = false; }, 700);
-  }, [car, t?.pickup?.lat, follow, tilt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [car, t?.pickup?.lat, t?.status, follow, tilt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (t?.status === 'completed' && !receipt) api('GET', `/v1/me/receipts/${id}`).then(setReceipt).catch(() => {}); }, [t?.status, id, receipt]);
 
   if (!t) return <Screen><T v="h2">Loading trip…</T>{err ? <Alert tone="sos" title={err} /> : null}</Screen>;
@@ -115,15 +156,26 @@ export default function TripScreen() {
     <>
       <ConnectionBanner />
       <T v="ey">{t.ref}</T>
+      <Animated.View style={{ opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
       <T v="h1">{h}</T>
-      {sub ? <T v="sm">{sub}</T> : null}
+      {searching ? <T v="sm">{`${RIDE_NAME[t.rideClass] ?? t.rideClass} · ${R(t.fareCents)}`}</T> : sub ? <T v="sm">{sub}</T> : null}
       {t.driver && live ? <T v="sm" numberOfLines={1}>{`${t.driver.name} · ${t.driver.colour} ${t.driver.vehicle} · ${t.driver.plate}`}</T> : null}
       {/* SOS stays in the always-visible part of the sheet, even when it is lowered to see the map. */}
+      </Animated.View>
       {live || searching ? <SosButton tripId={t.id} compact /> : null}
       {readAloud ? <Button title="Hear trip status" kind="ghost" onPress={() => say(spoken(t, true))} /> : null}
     </>
   );
-  const body = (
+  const body = searching ? (
+    <>
+      <BankCheckCard action={t.paymentAction} onDone={load} />
+      <PayAgainCard t={t} onDone={load} />
+      {t.vip ? <VipTripCard trip={t} onChange={load} /> : null}
+      <ParcelCheckCard t={t} onChange={load} />
+      <RiderCancel t={t} onDone={load} onError={setErr} />
+      {err ? <Alert tone="sos" title={err} /> : null}
+    </>
+  ) : (
     <>
       <BankCheckCard action={t.paymentAction} onDone={load} />
       <PayAgainCard t={t} onDone={load} />
@@ -231,12 +283,12 @@ export default function TripScreen() {
   if (t.status === 'completed') return <Screen>{header}{body}</Screen>;
   const start = car ?? t.pickup;
   return (
-    <MapSheet snap={snap} onSnap={setSnap} peek={live || searching ? 290 : 200} header={header}
+    <MapSheet snap={snap} onSnap={setSnap} peek={searching ? SEARCH_PEEK : live ? 290 : 200} header={header}
       map={
         <MapView ref={map} style={{ flex: 1 }} zoomEnabled scrollEnabled rotateEnabled={tilt} pitchEnabled={tilt} showsBuildings
           initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
           onPanDrag={() => { if (!moving.current) setFollow(false); }}>
-          {t.routeLock?.line?.length ? <Polyline coordinates={t.routeLock.line.map(([a, b]) => ({ latitude: a, longitude: b }))} strokeColor={c.acc} strokeWidth={4} /> : null}
+          {!searching && t.routeLock?.line?.length ? <Polyline coordinates={t.routeLock.line.map(([a, b]) => ({ latitude: a, longitude: b }))} strokeColor={c.route} strokeWidth={5} /> : null}
           <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" description={t.pickup.address} pinColor={c.ink} />
           {t.dropoff.lat != null ? <Marker coordinate={{ latitude: t.dropoff.lat!, longitude: t.dropoff.lng! }} title="Destination" description={t.dropoff.address} pinColor={c.acc} /> : null}
           {car && tilt ? (
@@ -245,7 +297,7 @@ export default function TripScreen() {
           ) : car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined} pinColor={c.ok} /> : null}
         </MapView>
       }
-      overlay={<>{!follow ? (
+      overlay={<>{searching ? <Radar bottom={SEARCH_PEEK} /> : null}{!follow ? (
         <MapButton label={car ? 'Follow the car again' : 'Back to the pickup'} onPress={() => setFollow(true)} style={{ position: 'absolute', right: 16, top: 48 }}>
           <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.ink }} />

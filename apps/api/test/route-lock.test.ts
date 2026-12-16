@@ -94,7 +94,13 @@ describe('on the way: change route', () => {
     expect(t.events.find((e) => e.channel === `user:${ids.thabo}` && e.event.type === 'route_changed')).toBeTruthy();
     expect((await trip(a.id)).routeLock.choice).toBe('fastest');
     const ev = await t.db.query(`SELECT data FROM trip_events WHERE trip_id = $1 AND type = 'route_changed'`, [a.id]);
-    expect(ev.rows[0].data).toEqual({ from: 'slowest', to: 'fastest' });
+    expect(ev.rows[0].data).toMatchObject({ from: 'slowest', to: 'fastest' });
+    expect(ev.rows[0].data.line.length).toBeGreaterThan(1);
+    expect(ev.rows[0].data.fromLine.length).toBeGreaterThan(1);
+    // The road first approved at booking is kept as it was.
+    const o = await t.db.query('SELECT route_original FROM trips WHERE id = $1', [a.id]);
+    expect(o.rows[0].route_original.choice).toBe('slowest');
+    expect(o.rows[0].route_original.line).toEqual(ev.rows[0].data.fromLine);
     await finish(a.id);
   });
 });

@@ -6,17 +6,16 @@
  * Opened from Home ("Let's go", the mic) or from Special services (?service=exec etc.), which shows only that service.
  * Quick options in step 1 and 2: Plan my trips, Courier my package, Trip for someone.
  */
-import { HoldInfoSheet } from '../payments';
 import { PromoField } from '../promo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View, Pressable, Text, useWindowDimensions } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, Quote, Stop } from '../api';
 import type { RouteChoice } from '../api';
-import { RoutePicker } from '../routelock';
+import { RoutePicker, RouteOption as RLOption } from '../routelock';
 import { useSession } from '../session';
 import { font, homeImages, listCarImages, PARCEL, radius, space, useTheme } from '../theme';
 import { T, Input, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
@@ -108,7 +107,8 @@ export default function Book() {
   const [opt, setOpt] = useState({ womenOnly: service === 'women', childSeats: 0, pet: service === 'pets', assist: service === 'assist', waitUntilInside: true });
   const [noWomen, setNoWomen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [routeChoice, setRouteChoice] = useState<RouteChoice>('fastest');   // route lock
+  const [routeChoice, setRouteChoice] = useState<RouteChoice>('fastest');   // route lock: set to the recommended road once the roads load
+  const [roads, setRoads] = useState<RLOption[]>([]);
   const [err, setErr] = useState('');
   const [heard, setHeard] = useState('');
   const [bookErr, setBookErr] = useState<{ code: string; msg: string; tripId?: string } | null>(null);   // shown right above the button
@@ -458,7 +458,7 @@ export default function Book() {
           </Row>
         </Card>
       ) : null}
-      {pickup && dest && !(chosen as any)?.hire ? <RoutePicker stops={[pickup, ...stops, dest]} value={routeChoice} onChange={setRouteChoice} /> : null}
+      {pickup && dest && !(chosen as any)?.hire ? <RoutePicker stops={[pickup, ...stops, dest]} value={routeChoice} onChange={setRouteChoice} onRoads={setRoads} /> : null}
       {forWho ? (
         <Card>
           <T v="xs">Who is riding? They get the driver details and PIN by SMS.</T>
@@ -507,7 +507,7 @@ export default function Book() {
                 {bookErr.code === 'unpaid_trip' && bookErr.tripId ? <Chip label="Pay that trip" onPress={() => router.push(`/trip/${bookErr.tripId}`)} /> : null}
               </View>
             ) : null}
-            <PayLine pm={pm} reserves={!orgId && sel !== 'escort'} />
+            <PayLine pm={pm} />
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}
@@ -533,6 +533,9 @@ export default function Book() {
               onRegionChangeComplete={onMoved}>
               {pickup && picking !== 'pickup' ? <Marker coordinate={{ latitude: pickup.lat, longitude: pickup.lng }} title="Pickup" description={pickup.address} pinColor={c.ink} /> : null}
               {stops.map((s, i) => <Marker key={i} coordinate={{ latitude: s.lat, longitude: s.lng }} title={`Stop ${i + 1}`} description={s.address} pinColor={c.mut} />)}
+              {/* Route lock: the chosen road in green, the others in muted grey. */}
+              {pickup && dest ? roads.filter((o) => o.choice !== routeChoice && o.line?.length).map((o) => <Polyline key={o.choice} coordinates={(o.line ?? []).map(([a, b]) => ({ latitude: a, longitude: b }))} strokeColor={c.mut + '73'} strokeWidth={4} />) : null}
+              {pickup && dest ? roads.filter((o) => o.choice === routeChoice && o.line?.length).map((o) => <Polyline key={o.choice} coordinates={(o.line ?? []).map(([a, b]) => ({ latitude: a, longitude: b }))} strokeColor={c.route} strokeWidth={5} />) : null}
               {dest && picking !== 'dest' ? <Marker coordinate={{ latitude: dest.lat, longitude: dest.lng }} title="Destination" description={dest.address} pinColor={c.acc} /> : null}
             </MapView>
           }
@@ -578,9 +581,8 @@ function CalIcon({ color }: { color: string }) {
 type PayMethods = { methods: { id: string; brand: string | null; last4: string | null; is_default: boolean }[]; walletCents: number } | null;
 
 /** One thin line above the main button: how this ride is paid, with the Visa and Mastercard marks. Tap to change. */
-function PayLine({ pm, reserves }: { pm: PayMethods; reserves: boolean }) {
+function PayLine({ pm }: { pm: PayMethods }) {
   const { c } = useTheme();
-  const [info, setInfo] = useState(false);
   const card = pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0];
   const label = card?.last4 ? `•••• ${card.last4}` : pm && pm.walletCents > 0 ? `FUO Wallet · ${R(pm.walletCents)}` : 'Add a payment method';
   const isVisa = (card?.brand ?? '').toLowerCase() === 'visa';
@@ -595,13 +597,6 @@ function PayLine({ pm, reserves }: { pm: PayMethods; reserves: boolean }) {
         <Text numberOfLines={1} style={{ flex: 1, color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
         <Text style={{ color: c.mut, fontFamily: font.medium, fontSize: 13 }}>Change</Text>
       </Pressable>
-      {card && reserves ? (
-        <Text style={{ color: c.mut, fontSize: 11.5, lineHeight: 16 }}>
-          {'ⓘ  Your estimated fare may be temporarily reserved on your card. '}
-          <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
-        </Text>
-      ) : null}
-      {info ? <HoldInfoSheet onClose={() => setInfo(false)} /> : null}
     </View>
   );
 }

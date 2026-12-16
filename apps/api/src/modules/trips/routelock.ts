@@ -100,6 +100,9 @@ async function lock(c: any, ctx: Ctx, t: any, choice: Choice) {
     ...(old.state === 'sos' ? { sosAt: old.sosAt, sosReason: old.sosReason } : {}) };
   await c.query('UPDATE trips SET route_choice = $2, route_line = $3, route_options = $4, route_watch = $5 WHERE id = $1',
     [t.id, pick.choice, JSON.stringify(pick.line), JSON.stringify(options.map(({ line, ...o }) => o)), watch]);
+  // The first road the rider approved is kept unchanged; every later change is a trip_event.
+  if (!t.route_original) await c.query('UPDATE trips SET route_original = $2 WHERE id = $1',
+    [t.id, { choice: pick.choice, line: pick.line, distanceM: pick.distanceM, durationS: pick.durationS, at: iso(ctx) }]);
   return { pick, options };
 }
 
@@ -128,7 +131,7 @@ export async function changeRoute(ctx: Ctx, user: AuthUser, id: string, choice: 
     if (!['requested', 'offered', 'accepted', 'arrived', 'in_progress'].includes(t.status)) throw badRequest('route_not_now', 'This trip has ended');
     if ((t.route_watch as Watch)?.state === 'checking') throw conflict('route_check_open', 'Answer "Is everything OK?" first');
     const { pick } = await lock(c, ctx, t, choice);
-    await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,'route_changed',$2,$3)`, [id, user.id, { from: t.route_choice, to: pick.choice }]);
+    await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,'route_changed',$2,$3)`, [id, user.id, { from: t.route_choice, to: pick.choice, fromLine: t.route_line, line: pick.line, distanceM: pick.distanceM, durationS: pick.durationS }]);
     return { driverId: t.driver_id as string | null, pick };
   });
   const ev = { type: 'route_changed', tripId: id, choice: r.pick.choice, label: r.pick.label, line: r.pick.line, durationS: r.pick.durationS };
