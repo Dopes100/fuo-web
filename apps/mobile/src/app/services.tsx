@@ -55,7 +55,7 @@ export default function Services() {
         </View>
       </ScrollView>
       <NavBar />
-      <WomenOnlyNotice open={blocked} onClose={() => setBlocked(false)} name={me?.full_name?.split(' ')[0]} />
+      <WomenOnlyNotice open={blocked} onClose={() => setBlocked(false)} name={me?.full_name?.split(' ')[0]} me={me} />
     </View>
   );
 }

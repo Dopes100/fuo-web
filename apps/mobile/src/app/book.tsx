@@ -56,7 +56,7 @@ function tomorrowMorning() {
 }
 
 export default function Book() {
-  const { me } = useSession();
+  const { me, reload } = useSession();
   const { c } = useTheme();
   const win = useWindowDimensions();
   const inset = useSafeAreaInsets();
@@ -283,6 +283,13 @@ export default function Book() {
     if (!chosen) return;
     if (vipMode === 'scheduled' && !when) { setShowOpts(true); setBookErr({ code: 'when', msg: 'Choose when you leave under Options, then tap Schedule for Later' }); return; }
     if (opt.womenOnly && !isWoman(me)) { setNoWomen(true); return; }
+    // First ride: verify identity. The booking on this screen stays as it is; the rider comes back to it.
+    if (me && me.canBook === false) {
+      if (me.accountState === 'profile_incomplete') { router.push('/about-you'); return; }
+      if (me.accountState === 'pending_manual_review') { setBookErr({ code: 'verification_pending', msg: 'A FUO agent is checking your documents. You can book as soon as you’re verified.' }); return; }
+      if (me.accountState === 'account_suspended') { setBookErr({ code: 'account_blocked', msg: 'This account is suspended. Contact FUO Support.' }); return; }
+      router.push('/verify-identity?from=book'); return;
+    }
     const isParcel = PARCEL.includes(sel);
     if (isParcel && !parcelReady(pc)) { setPcOpen(true); return; }
     // A price that is about to run out is refreshed first: the rider confirms the price they see.
@@ -310,6 +317,7 @@ export default function Book() {
     catch (e) {
       const code = (e as any)?.code ?? 'error';
       if (code === 'quote_expired' || code === 'quote_invalid') setPriceRound((n) => n + 1);
+      if (code === 'identity_required' || code === 'reverification_required') { reload().catch(() => {}); router.push('/verify-identity?from=book'); }
       setBookErr({ code, msg: code === 'quote_expired' || code === 'quote_invalid' ? 'Prices were updated. Check the price and tap again.' : errMsg(e), tripId: (e as any)?.details?.tripId });
     } finally { setBusy(false); }
   };
@@ -527,7 +535,8 @@ export default function Book() {
                 <T v="sm" color={c.ink}>{bookErr.msg}</T>
                 {bookErr.code === 'no_payment_method' ? <Chip label="Add a card" onPress={() => router.push('/account')} /> : null}
                 {bookErr.code === 'payment_not_authorised' ? <Chip label="Choose another card" onPress={() => router.push('/account')} /> : null}
-                {bookErr.code === 'verify_first' ? <Chip label="Verify my ID" onPress={() => router.push('/verify')} /> : null}
+                {bookErr.code === 'verify_first' || bookErr.code === 'identity_required' || bookErr.code === 'reverification_required' ? <Chip label="Verify my identity" onPress={() => router.push('/verify-identity?from=book')} /> : null}
+                {bookErr.code === 'women_only' ? <Chip label="Ask for a review" onPress={() => router.push('/women-review')} /> : null}
                 {bookErr.code === 'unpaid_trip' && bookErr.tripId ? <Chip label="Pay that trip" onPress={() => router.push(`/trip/${bookErr.tripId}`)} /> : null}
               </View>
             ) : null}
@@ -585,7 +594,7 @@ export default function Book() {
       <NavBar />
       <ParcelSheet open={pcOpen} value={pc} onClose={() => setPcOpen(false)}
         onSave={(x) => { setPc(x); setParcel(true); setSel('parcel'); setPcOpen(false); setBookErr(null); }} />
-      <WomenOnlyNotice open={noWomen} onClose={() => { setNoWomen(false); if (service === 'women' && !pickup) router.back(); }} name={me?.full_name?.split(' ')[0]} />
+      <WomenOnlyNotice open={noWomen} onClose={() => { setNoWomen(false); if (service === 'women' && !pickup) router.back(); }} name={me?.full_name?.split(' ')[0]} me={me} />
     </View>
   );
 }

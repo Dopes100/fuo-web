@@ -11,7 +11,7 @@ import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, Text
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { api, device } from '../api';
+import { api, deviceInfo } from '../api';
 import { useSession } from '../session';
 import { T, Input, Button, Alert, Check, errMsg } from '../ui';
 import { ForceLight, carImages, font, space, useTheme } from '../theme';
@@ -103,7 +103,10 @@ function SignInScreen() {
   const [cc, setCc] = useState(COUNTRIES[0]);
   const [ccOpen, setCcOpen] = useState(false);
   const [id, setId] = useState('');
-  const [challenge, setChallenge] = useState<{ challengeId: string; devCode?: string; to: string } | null>(null);
+  const [challenge, setChallenge] = useState<{ challengeId: string; devCode?: string; to: string; newDevice?: boolean } | null>(null);
+  // "Send a new code" waits 60 seconds after each code (the server also limits codes per number).
+  const [wait, setWait] = useState(0);
+  useEffect(() => { if (wait <= 0) return; const tm = setTimeout(() => setWait((w) => w - 1), 1000); return () => clearTimeout(tm); }, [wait]);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -124,29 +127,33 @@ function SignInScreen() {
   const onSocial = useCallback(async (s: SocialResult) => {
     setBusy(true); setErr('');
     try {
-      const r = await api('POST', '/v1/auth/social', { ...s, signUpAs: 'rider', device });
-      if (r.needsPhone) {
+      const r = await api('POST', '/v1/auth/social', { ...s, signUpAs: 'rider', device: await deviceInfo() });
+      if (r.needsCode) {
+        // Known Apple/Google account on a phone it has not used before: the code goes to the account's number.
+        setLink(null); setSignup(false); setChallenge({ challengeId: r.challengeId, devCode: r.devCode, to: r.phoneHint, newDevice: true }); setCode(''); setWait(60); go('code');
+      } else if (r.needsPhone) {
         // A new Google/Apple sign-in. Accounts are never joined on a matching email: the person confirms a phone by SMS code.
         setLink({ token: r.linkToken, provider: s.provider, profile: r.profile ?? {} });
         setSignup(true); setAs(null); setStep('type');
-      } else { await signIn(r.accessToken, r.refreshToken); land('rider'); }
+      } else { await signIn(r.accessToken, r.refreshToken); router.replace('/'); }   // "/" opens "Tell us about yourself" if it is not done
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
-  }, [signIn, land]);
+  }, [signIn]);
 
   const send = async () => {
     setBusy(true); setErr('');
     try {
       const to = isEmail ? id.trim().toLowerCase() : `${cc[1]}${digits}`;
       const r = await api('POST', '/v1/auth/otp/request', isEmail ? { email: to } : { phone: to });
-      setChallenge({ ...r, to }); setCode(''); go('code');
+      setChallenge({ ...r, to }); setCode(''); setWait(60); go('code');
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
   const verify = async () => {
     setBusy(true); setErr('');
     try {
-      const r = await api('POST', '/v1/auth/otp/verify', { challengeId: challenge!.challengeId, code, signUpAs: as ?? 'rider', device, linkToken: link?.token });
+      const r = await api('POST', '/v1/auth/otp/verify', { challengeId: challenge!.challengeId, code, signUpAs: as ?? 'rider', device: await deviceInfo(), linkToken: link?.token });
       await signIn(r.accessToken, r.refreshToken);
-      if (r.isNew) {
+      if (r.isNew && as !== 'driver') { setMode('rider'); router.replace('/about-you'); }   // riders: "Tell us about yourself" (prefilled from Apple/Google)
+      else if (r.isNew) {
         const [first = '', ...rest] = (link?.profile.fullName ?? '').split(' ');
         setD({ first, last: rest.join(' '), email: link?.profile.email ?? '', terms: false });
         go('details');
@@ -258,12 +265,16 @@ function SignInScreen() {
     const mail = challenge.to.includes('@');
     body = (
       <>
-        <Back onPress={() => go('contact')} />
+        <Back onPress={() => go(challenge.newDevice ? 'home' : 'contact')} />
         {head(mail ? 'Check your email' : 'Check your phone', mail ? `If ${challenge.to} is on a FUO account, we sent it a 6-digit code.` : `We sent a 6-digit code to ${challenge.to}.`)}
-        <Input placeholder="••••••" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} autoComplete="sms-otp" textContentType="oneTimeCode" accessibilityLabel="6-digit code" />
+        {challenge.newDevice ? <Alert tone="info" title="New phone, quick check">{`For your security, confirm it's you with the code we sent to your number ending ${challenge.to.replace(/\D/g, '')}.`}</Alert> : null}
+        {/* Android and iPhone offer the code from the SMS automatically (sms-otp / oneTimeCode). */}
+        <Input placeholder="••••••" keyboardType="number-pad" maxLength={6} value={code} onChangeText={(x) => { setCode(x.replace(/\D/g, '')); if (x.replace(/\D/g, '').length === 6) setErr(''); }}
+          autoComplete="sms-otp" textContentType="oneTimeCode" autoFocus accessibilityLabel="6-digit code" />
         {challenge.devCode ? <Alert title={`Test mode code: ${challenge.devCode}`}>The server is in development mode, so the code is shown here. Real phones get it by SMS.</Alert> : null}
         <Button title="Continue" onPress={verify} busy={busy} disabled={code.length !== 6} />
-        <Button title="Send a new code" kind="ghost" onPress={send} disabled={busy} />
+        {challenge.newDevice ? null : <Button title={wait > 0 ? `Send a new code in 0:${String(wait).padStart(2, '0')}` : 'Send a new code'} kind="ghost" onPress={send} disabled={busy || wait > 0} />}
+        {mail || challenge.newDevice ? null : <Text style={{ textAlign: 'center', fontFamily: font.regular, fontSize: 14, color: c.mut }}>{'Wrong number? '}{linkText('Change number', () => { setCode(''); go('contact'); })}</Text>}
       </>
     );
   } else if (step === 'details') {

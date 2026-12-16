@@ -55,6 +55,20 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `GET` | `/v1/me/export` | POPIA: download a copy of my personal information |
 | `GET` | `/v1/admin/verifications` | Identity checks waiting for a person to review *(admin or support)* |
 | `POST` | `/v1/admin/verifications/{id}/decide` | Approve or reject an identity check (not your own) *(admin or support)* |
+| `POST` | `/v1/me/verification/session` | Start a verification (test mode: capture in the app; Smile ID: SDK session) |
+| `DELETE` | `/v1/me/verification/session` | Cancel the verification in progress |
+| `POST` | `/v1/me/verification/assisted` | Ask for help verifying (opens a support ticket) |
+| `PUT` | `/v1/me/profile` | "Tell us about yourself": names, date of birth, gender, country, email, consents. Refused under the minimum age |
+| `GET` | `/v1/me/account` | Account state, `canBook`, identity badge, FUO Women eligibility and the rules (also included in `GET /v1/me`) |
+| `POST` | `/v1/me/phone` | Change mobile number: send a code to the new number |
+| `POST` | `/v1/me/phone/verify` | Confirm the new number (signs out other devices; asks to verify again if already verified) |
+| `POST` | `/v1/me/women-review` | Ask for a confidential FUO Women eligibility review or appeal |
+| `GET` | `/v1/me/women-review` | My review requests |
+| `GET` | `/v1/admin/women-reviews` | Open FUO Women reviews *(admin or support)* |
+| `POST` | `/v1/admin/women-reviews/{id}/decide` | Decide a review (not your own) *(admin or support)* |
+| `POST` | `/v1/admin/users/{id}/reverify` | Ask a user to verify again *(admin or support)* |
+
+Booking errors from the rider gate: `profile_incomplete`, `identity_required`, `verification_pending`, `reverification_required`, `account_blocked`, `phone_unverified` (each with `details.accountState`); FUO Women: `women_unavailable`, `women_under_review`, `women_only`, `verify_first`. Sign-in (`/v1/auth/otp/verify`, Google, Apple) takes `device.installId`; a linked Google/Apple sign-in from a new phone answers `{ needsCode: true, reason: "new_device" }` and needs the SMS code first. The driver's offer and `GET /v1/trips/{id}` for the driver include `rider: { firstName, photoUrl, rating, completedRides, identityVerified }`.
 
 ## Payments
 
