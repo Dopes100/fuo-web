@@ -70,6 +70,8 @@ Run `npm run doctor` first and send its output. Common causes:
 
 ## Mobile app (riders and drivers)
 
+To build an Android APK, follow [docs/ANDROID_BUILD.md](docs/ANDROID_BUILD.md). An APK needs an HTTPS API address and a Google Maps Android key.
+
 ```bash
 cd apps/mobile
 npm install
