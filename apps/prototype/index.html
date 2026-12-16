@@ -567,6 +567,13 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .auwel2 .wroad i,.auwel2 .wroute path,.auwel2 .wpin.p1 b{animation-delay:calc(0s - var(--e,0s))}.auwel2 .wpin.p2 b{animation-delay:calc(.8s - var(--e,0s))}.auwel2 .wpin.p3 b{animation-delay:calc(1.6s - var(--e,0s))}
 .auwel2 .wcar.c1{animation-delay:calc(0s - var(--e,0s)),calc(1.1s - var(--e,0s))}.auwel2 .wcar.c2{animation-delay:calc(.25s - var(--e,0s)),calc(1.6s - var(--e,0s))}.auwel2 .wtx{animation-delay:calc(.3s - var(--e,0s))}
 @media (prefers-reduced-motion:reduce){.wsc *,.wtx{animation:none!important}}
+/* Welcome: final polish. Logo over the scene, car resting on a road that fades into the background, calm type. */
+.auwel2 .wsc{height:58%}.auwel2 .wbrand{position:absolute;left:20px;top:58px;z-index:2;color:var(--ink)}.auwel2 .wbrand .logo{width:64px;height:auto;display:block}
+.auwel2 .wsc{background:none}.auwel2 .wroad{bottom:-10px;-webkit-mask-image:linear-gradient(to top,transparent 0,transparent 18%,#000 48%,#000 66%,transparent);mask-image:linear-gradient(to top,transparent 0,transparent 18%,#000 48%,#000 66%,transparent);opacity:.85}.auwel2 .wroad i{display:none}
+.auwel2 .wcar.c1{width:70%;left:15%;bottom:6%}.auwel2 .wcar.c2{width:30%;right:0;top:34%}
+.auwel2 .wtx{padding:26px 6px 0}.auwel2 .wtx h2{margin:0;font-size:calc(34px*var(--fs));line-height:1.04;letter-spacing:-.04em;font-weight:600}
+.auwel2 .wtx p{margin-top:12px;font-size:calc(14px*var(--fs));white-space:nowrap;line-height:1.45;font-weight:400;letter-spacing:-.005em}
+.auwel2 .wtx .btn{font-size:calc(15px*var(--fs));font-weight:540;letter-spacing:-.005em;height:56px}
 .phone:has(.auwel2) .sbar{position:absolute;inset:0 0 auto;background:none;z-index:3}
 .soc.sph{background:var(--pan);color:var(--ink);border:1px solid var(--line)}.soc.sph svg{width:18px;height:18px}
 .aures{display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--pan);text-align:left;color:var(--ink)}.aures>svg{width:20px;height:20px;flex:none;color:var(--brand2)}.aures>svg:last-child{width:14px;color:var(--mut)}.aures span{display:grid;flex:1}.aures span span{font-size:calc(12px*var(--fs));color:var(--mut)}
@@ -2607,12 +2614,12 @@ function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.u
   ${ui.legal?`<div class="aulegal" role="dialog" aria-label="${ui.legal==='terms'?'Terms of Service':'Privacy Policy'}"><div><h3>${ui.legal==='terms'?'Terms of Service':'Privacy Policy'}</h3><p class="sm mut" style="margin-top:8px">${ui.legal==='terms'?'The full Terms of Service are being finalised by FUO\'s legal team and will be published here before launch.':'FUO follows POPIA. Your ID, documents and bank details are encrypted, and only verification staff can see them. The full Privacy Policy will be published here before launch.'}</p><button class="btn pri full" data-a="aulegal" data-v="" style="margin-top:14px">Close</button></div></div>`:''}</div>`}
 function welcomeView(k){const drv=k==='d';const t0=(ui.welT0||(ui.welT0={}))[k]??=Date.now();
  return `<div class="auth auwel2" style="--e:${Date.now()-t0}ms"><div class="wsc" aria-hidden="true">
-  <div class="wroad"><i></i></div>
+  <div class="wbrand">${LOGO}</div><div class="wroad"><i></i></div>
   <svg class="wroute" viewBox="0 0 340 220"><path d="M40 170 C 110 120, 160 200, 230 110 S 300 60, 310 40"/></svg>
   <span class="wpin p1"><b></b></span><span class="wpin p2"><b></b></span><span class="wpin p3"><b></b></span>
   <img class="wcar c2" src="car/fuo/w_premium.webp" alt=""><img class="wcar c1" src="car/fuo/w_economy.webp" alt="">
  </div>
- <div class="wtx">${LOGO}<h2>Your world.<br>Your way.</h2><p>Safe rides. Seamless journeys. Endless possibilities.</p>
+ <div class="wtx"><h2>Your world.<br>Your way.</h2><p>Safe rides. Seamless journeys. Endless possibilities.</p>
  <button class="btn pri full xl" data-a="austart" data-v="${k}">Let's start your journey with FUO</button></div></div>`}
 function signIn(k){const a=au(k),sec=S.sec[k],u=U(a.uid);S.sess[k]=true;S.me[k]=a.uid;sec.last=a.uid;sec.fails=0;if(a.bio!=null)sec.bio=!!a.bio;
  if(a.trust!==false&&!a.quick){sec.devs=sec.devs.filter(x=>!x.me);sec.devs.unshift({id:nid('v'),nm:k==='d'?'iPhone 15 · FUO Driver':'iPhone 15 · FUO',where:'Johannesburg',t:Date.now(),me:true})}

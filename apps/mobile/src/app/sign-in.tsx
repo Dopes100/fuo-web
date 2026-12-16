@@ -50,26 +50,21 @@ function WelcomeScene() {
     return () => { live = false; loop?.stop(); };
   }, [t, inA]);
   const bob = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -3, 0] });
-  const dash = t.interpolate({ inputRange: [0, 1], outputRange: [0, 64] });
   const slideL = inA.interpolate({ inputRange: [0, 1], outputRange: [-120, 0] });
   const slideR = inA.interpolate({ inputRange: [0, 1], outputRange: [140, 0] });
   const pulse = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.25, 1] });
   const pins: [string, string, string][] = [['10%', '30%', c.brand2], ['46%', '18%', c.ink], ['80%', '8%', c.brand2]];
   return (
-    <View accessible accessibilityLabel="FUO cars driving on a road" style={{ flex: 1, overflow: 'hidden', backgroundColor: c.pan2, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 }}>
-      <View style={{ position: 'absolute', left: -60, right: -60, bottom: '12%', height: 120, backgroundColor: '#DCD8CD', transform: [{ rotate: '-8deg' }] }}>
-        <Animated.View style={{ position: 'absolute', top: 58, left: -64, flexDirection: 'row', gap: 32, transform: [{ translateX: dash }] }}>
-          {Array.from({ length: 16 }).map((_, i) => <View key={i} style={{ width: 32, height: 4, borderRadius: 2, backgroundColor: '#FAF9F6' }} />)}
-        </Animated.View>
-      </View>
+    <View accessible accessibilityLabel="FUO cars driving on a road" style={{ flex: 1, overflow: 'hidden', backgroundColor: c.bg }}>
+      <Text style={{ position: 'absolute', left: 20, top: 18, color: c.brand2, fontFamily: font.medium, fontSize: 22, letterSpacing: 1 }}>FUO.</Text>
       {([['18%', '28%'], ['30%', '24%'], ['38%', '20%'], ['56%', '15%'], ['68%', '11%']] as const).map(([l, tp], i) => (
         <View key={i} style={{ position: 'absolute', left: l, top: tp, width: 6, height: 6, borderRadius: 3, backgroundColor: c.mut, opacity: 0.45 }} />
       ))}
       {pins.map(([l, tp, col], i) => (
         <Animated.View key={i} style={{ position: 'absolute', left: l as any, top: tp as any, width: 16, height: 16, borderRadius: 8, backgroundColor: c.pan, borderWidth: 4, borderColor: col, transform: [{ scale: pulse }] }} />
       ))}
-      <Animated.Image source={WELCOME_CARS.premium} resizeMode="contain" style={{ position: 'absolute', right: '-6%', bottom: '36%', width: '50%', height: 100, transform: [{ translateX: slideR }, { translateY: bob }] }} />
-      <Animated.Image source={WELCOME_CARS.economy} resizeMode="contain" style={{ position: 'absolute', left: '2%', bottom: '6%', width: '68%', height: 150, transform: [{ translateX: slideL }, { translateY: bob }] }} />
+      <Animated.Image source={WELCOME_CARS.premium} resizeMode="contain" style={{ position: 'absolute', right: '2%', top: '30%', width: '38%', height: 80, transform: [{ translateX: slideR }, { translateY: bob }] }} />
+      <Animated.Image source={WELCOME_CARS.economy} resizeMode="contain" style={{ position: 'absolute', left: '13%', bottom: '6%', width: '74%', height: 160, transform: [{ translateX: slideL }, { translateY: bob }] }} />
     </View>
   );
 }
@@ -184,9 +179,8 @@ function SignInScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ height: '54%' }}><WelcomeScene /></View>
       <View style={{ flex: 1, ...pad, paddingTop: space(6), paddingBottom: inset.bottom + space(6) }}>
-        <Text style={{ color: c.brand2, fontFamily: font.medium, fontSize: 22, letterSpacing: 1 }}>FUO.</Text>
-        <Text accessibilityRole="header" style={{ color: c.ink, fontFamily: font.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1, marginTop: space(4) }}>{'Your world.\nYour way.'}</Text>
-        <T v="sm" style={{ marginTop: space(2), fontSize: 14.5 }}>Safe rides. Seamless journeys. Endless possibilities.</T>
+        <Text accessibilityRole="header" style={{ color: c.ink, fontFamily: font.bold, fontSize: 34, lineHeight: 36, letterSpacing: -1.3 }}>{'Your world.\nYour way.'}</Text>
+        <T v="sm" style={{ marginTop: space(3), fontSize: 14, lineHeight: 20 }}>Safe rides. Seamless journeys. Endless possibilities.</T>
         <View style={{ flex: 1 }} />
         <Button title="Let’s start your journey with FUO" onPress={() => go('home')} />
       </View>
