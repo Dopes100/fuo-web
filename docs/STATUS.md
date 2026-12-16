@@ -165,7 +165,7 @@ Added 14 December 2026. Code: `apps/api/src/modules/getaway/` (pricing, service,
 
 ## Payments: hold, capture and settlement (added 15 December 2026)
 
-What a rider sees: before booking, *"A temporary hold of R… will be placed on your selected payment method. You will only be charged the applicable final fare upon completion of your trip."* This appears as a short pop-up (about 6 seconds) when the ride list opens and again whenever the rider changes card, then disappears, so the booking sheet stays clear. A driver is only searched for once the bank approves the hold. At the end: *"Thank you for riding with FUO. Your payment of R… was successful. Your receipt is ready."*
+What a rider sees: before booking, *"A temporary hold of R… will be placed on your selected payment method. You will only be charged the applicable final fare upon completion of your trip."* This appears when the rider taps *Let's go*: the bottom bar turns into a *Confirm payment hold* bar with a 10-second countdown and a progress line. **Confirm** books the ride and starts the driver search; **Cancel** books nothing and places no hold; if the countdown reaches 0 the ride is booked as if Confirm were pressed (the rider already chose *Let's go*). Not shown for scheduled rides, company-paid rides or VIP Escort, which have their own approval steps. A driver is only searched for once the bank approves the hold. At the end: *"Thank you for riding with FUO. Your payment of R… was successful. Your receipt is ready."*
 
 | Area | Status | Notes |
 |---|---|---|

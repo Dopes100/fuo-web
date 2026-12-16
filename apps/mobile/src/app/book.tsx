@@ -6,7 +6,7 @@
  * Opened from Home ("Let's go", the mic) or from Special services (?service=exec etc.), which shows only that service.
  * Quick options in step 1 and 2: Plan my trips, Courier my package, Trip for someone.
  */
-import { HoldNote } from '../payments';
+import { HoldConfirmBar } from '../payments';
 import { PromoField } from '../promo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View, Pressable, Text, useWindowDimensions } from 'react-native';
@@ -113,7 +113,8 @@ export default function Book() {
   const [heard, setHeard] = useState('');
   const [bookErr, setBookErr] = useState<{ code: string; msg: string; tripId?: string } | null>(null);   // shown right above the button
   const [pm, setPm] = useState<PayMethods>(null);   // the card or wallet shown on the payment line
-  const payCardId = (pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0])?.id;   // the hold pop-up shows again when this changes
+  const payCardId = (pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0])?.id;
+  const [askHold, setAskHold] = useState(false);   // the confirm bar with the countdown is showing
   useFocusEffect(useCallback(() => { api<any>('GET', '/v1/me/payment-methods').then(setPm).catch(() => {}); }, []));
   useEffect(() => { setBookErr(null); }, [sel, when, opt]);
 
@@ -271,12 +272,15 @@ export default function Book() {
   const cta = chosen ? `${when ? 'Schedule' : PARCEL.includes(sel) ? 'Choose' : "Let's go with"} ${chosen.name}` : '';
   const serviceName = { women: 'FUO Women · woman driver', assist: 'FUO Assist · help in and out', pets: 'FUO Pets · +R25' }[service as 'women'];
 
-  const book = async (vipMode?: 'now' | 'scheduled' | 'quote') => {
+  const book = async (vipMode?: 'now' | 'scheduled' | 'quote', holdConfirmed = false) => {
     if (!chosen) return;
     if (vipMode === 'scheduled' && !when) { setShowOpts(true); setBookErr({ code: 'when', msg: 'Choose when you leave under Options, then tap Schedule for Later' }); return; }
     if (opt.womenOnly && !isWoman(me)) { setNoWomen(true); return; }
     const isParcel = PARCEL.includes(sel);
     if (isParcel && !parcelReady(pc)) { setPcOpen(true); return; }
+    // A card ride now: show the hold and its countdown first; Confirm (or the countdown ending) books it.
+    if (!vipMode && !holdConfirmed && !when && !orgId && payCardId && chosen.holdNotice) { setAskHold(true); return; }
+    setAskHold(false);
     setBusy(true); setErr(''); setBookErr(null);
     try {
       const scheduledFor = (vipMode === 'now' ? 0 : when) ? new Date(Math.ceil((Date.now() + when * 60000) / 300000) * 300000).toISOString() : null;
@@ -508,8 +512,10 @@ export default function Book() {
                 {bookErr.code === 'unpaid_trip' && bookErr.tripId ? <Chip label="Pay that trip" onPress={() => router.push(`/trip/${bookErr.tripId}`)} /> : null}
               </View>
             ) : null}
+            {askHold && chosen.holdNotice ? (
+              <HoldConfirmBar notice={chosen.holdNotice} onConfirm={() => book(undefined, true)} onCancel={() => setAskHold(false)} />
+            ) : (<>
             <PayLine pm={pm} />
-            {!orgId && sel !== 'escort' ? <HoldNote notice={payCardId ? chosen.holdNotice : undefined} showKey={payCardId} /> : null}
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}
@@ -527,6 +533,7 @@ export default function Book() {
               </Pressable>
             </View>
             )}
+            </>)}
             </View>
           ) : null}
           map={

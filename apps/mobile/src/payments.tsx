@@ -1,14 +1,14 @@
 /**
  * Payment pieces shared by the booking, trip, account and driver screens:
- *  - HoldNote:        the hold wording FUO shows before the rider confirms (a pop-up that fades away)
+ *  - HoldConfirmBar:  after "Let's go", the hold wording with a 10-second countdown, Confirm and Cancel
  *  - BankCheckCard:   3-D Secure - open the bank's page, then FUO asks the gateway how it ended
  *  - TripMoneyCard:   payment status for the trip and every receipt (view items, open PDF, email)
  *  - CardList:        saved cards: make default, remove
  *  - EarningsStages:  driver earnings from pending to paid, with adjustments
  * All amounts and statuses come from the server; the app never decides that money was received.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Linking, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Linking, View } from 'react-native';
 import { api } from './api';
 import { useTheme } from './theme';
 import { T, Button, Card, Row, Alert, Chip, errMsg } from './ui';
@@ -22,28 +22,41 @@ const STATUS_TEXT: Record<string, string> = {
 };
 export const paymentStatusText = (s?: string | null) => (s ? STATUS_TEXT[s] ?? s : '');
 
-/** A short pop-up above the payment line: shown when the booking sheet opens and whenever the payment method
- *  changes (showKey), then fades away after a few seconds so the booking sheet stays uncluttered. */
-export function HoldNote({ notice, showKey }: { notice?: string; showKey?: string }) {
+/** After "Let's go": the hold wording with a 10-second countdown. Confirm (or letting it run out) books the ride and
+ *  the hold is placed; Cancel books nothing and places no hold. */
+export function HoldConfirmBar({ notice, onConfirm, onCancel, seconds = 10 }: { notice: string; onConfirm: () => void; onCancel: () => void; seconds?: number }) {
   const { c } = useTheme();
-  const [op] = useState(() => new Animated.Value(0));
-  const [lastKey, setLastKey] = useState<string | undefined>(undefined);
-  const [on, setOn] = useState(false);
-  const key = notice ? showKey ?? '' : undefined;
-  if (key !== undefined && key !== lastKey) { setLastKey(key); setOn(true); }   // new sheet or new payment method: show again
+  const [left, setLeft] = useState(seconds);
+  const [bar] = useState(() => new Animated.Value(1));
+  const [rise] = useState(() => new Animated.Value(0));
+  const done = useRef(false);
+  const finish = useCallback((ok: boolean) => { if (done.current) return; done.current = true; if (ok) onConfirm(); else onCancel(); }, [onConfirm, onCancel]);
   useEffect(() => {
-    if (!on) return;
-    if (notice) AccessibilityInfo.announceForAccessibility(notice);
-    Animated.timing(op, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-    const t = setTimeout(() => Animated.timing(op, { toValue: 0, duration: 300, useNativeDriver: true }).start(() => setOn(false)), 6000);
-    return () => clearTimeout(t);
-  }, [on, lastKey, notice, op]);
-  if (!notice || !on) return null;
+    AccessibilityInfo.announceForAccessibility(`${notice} Confirm within ${seconds} seconds.`);
+    Animated.timing(rise, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+    Animated.timing(bar, { toValue: 0, duration: seconds * 1000, easing: Easing.linear, useNativeDriver: false }).start();
+    const end = Date.now() + seconds * 1000;
+    const t = setInterval(() => {
+      const n = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setLeft(n);
+      if (n <= 0) { clearInterval(t); finish(true); }
+    }, 200);
+    return () => { clearInterval(t); bar.stopAnimation(); };
+  }, [notice, seconds, bar, rise, finish]);
   return (
-    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: '100%', marginBottom: 10, opacity: op,
-        backgroundColor: c.ink, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 14 }}>
-      <T v="sm" color={c.pan} style={{ textAlign: 'center' }}>{notice}</T>
+    <Animated.View accessibilityRole="alert" style={{ gap: 8, opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="h3">Confirm payment hold</T>
+        <T v="sm" color={c.mut} style={{ fontVariant: ['tabular-nums'] }}>{left}s</T>
+      </Row>
+      <T v="sm" color={c.mut}>{notice}</T>
+      <View style={{ height: 4, borderRadius: 4, backgroundColor: c.line, overflow: 'hidden' }}>
+        <Animated.View style={{ height: 4, backgroundColor: c.acc, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button title="Cancel" kind="ghost" onPress={() => finish(false)} style={{ paddingHorizontal: 18 }} />
+        <Button title="Confirm" onPress={() => finish(true)} style={{ flex: 1 }} />
+      </View>
     </Animated.View>
   );
 }
