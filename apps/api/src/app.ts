@@ -17,6 +17,7 @@ import { authRoutes } from './modules/auth/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { tripRoutes } from './modules/trips/routes.js';
 import { driverRoutes } from './modules/drivers/routes.js';
+import { onboardingRoutes } from './modules/onboarding/routes.js';
 import { safetyRoutes } from './modules/safety/routes.js';
 import { adminRoutes } from './modules/admin/routes.js';
 import { escortRoutes } from './modules/escort/routes.js';
@@ -64,6 +65,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
   userRoutes(app, ctx);
   tripRoutes(app, ctx);
   driverRoutes(app, ctx);
+  onboardingRoutes(app, ctx);
   safetyRoutes(app, ctx);
   adminRoutes(app, ctx);
   escortRoutes(app, ctx);

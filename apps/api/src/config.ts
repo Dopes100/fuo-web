@@ -47,6 +47,10 @@ const Env = z.object({
   OSRM_URL: z.string().default('https://router.project-osrm.org'),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
 
+  // Sign in with Apple / Google: comma-separated client IDs that FUO's ID tokens are issued to. Empty = that button is hidden.
+  APPLE_CLIENT_IDS: z.string().optional(),   // iOS bundle id (and the Services ID if Apple sign-in is offered on Android/web)
+  GOOGLE_CLIENT_IDS: z.string().optional(),  // the Android, iOS and web OAuth client IDs from Google Cloud
+
   // Dispatch
   OFFER_TIMEOUT_S: z.coerce.number().default(15),
   MAX_DISPATCH_ATTEMPTS: z.coerce.number().default(6),   // drivers who declined/ignored before we give up

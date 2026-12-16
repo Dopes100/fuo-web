@@ -1,13 +1,14 @@
 /** Account: wallet, cards, preferences, driver mode switch, sign out. */
 import { ReferralCard } from '../promo';
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
-import { api } from '../api';
+import { api, refreshNow } from '../api';
 import { useSession } from '../session';
 import { useTheme } from '../theme';
-import { Screen, T, Button, Card, Row, Alert, errMsg } from '../ui';
+import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
+import { setAppearance, useAppearance } from '../appearance';
 import { AppDownloadCard } from '../app-download';
 import { NavBar } from '../nav';
 import { R } from '../money';
@@ -15,10 +16,19 @@ import { CardList, HoldInfoSheet } from '../payments';
 
 export default function Account() {
   const { c } = useTheme();
-  const { me, mode, setMode, signOut } = useSession();
+  const { me, mode, setMode, signOut, reload } = useSession();
+  const appearance = useAppearance();
   const [pay, setPay] = useState<any>(null);
   const [err, setErr] = useState('');
   const [info, setInfo] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const isDriver = !!me?.roles.includes('driver');
+  // Same account, no second sign-up: add the driver role, get tokens that carry it, then open the application.
+  const applyToDrive = async () => {
+    setApplying(true); setErr('');
+    try { await api('POST', '/v1/me/drive'); await refreshNow(); await reload(); router.push('/driver-application'); }
+    catch (e) { setErr(errMsg(e)); } finally { setApplying(false); }
+  };
   const load = useCallback(() => api('GET', '/v1/me/payment-methods').then(setPay).catch((e) => setErr(errMsg(e))), []);
   useEffect(() => { load(); }, [load]);
 
@@ -44,6 +54,25 @@ export default function Account() {
         ].map(([href, label]) => (
           <Card key={href} onPress={() => router.push(href as any)}><Row style={{ justifyContent: 'space-between' }}><T v="h3">{label}</T><T v="h3" color={c.mut}>›</T></Row></Card>
         ))}
+        <Card>
+          <Row style={{ gap: 12 }}>
+            <Image source={require('../../assets/wheel.webp')} resizeMode="contain" style={{ width: 64, height: 66 }} accessibilityIgnoresInvertColors />
+            <View style={{ flex: 1, gap: 4 }}>
+              <T v="h3">Drive with FUO</T>
+              <T v="sm">{isDriver ? 'Your driver application: documents, vehicle and payouts. Pick up where you stopped.' : 'Earn on your own schedule. Use this same account; you keep 80% of every fare and 100% of tips.'}</T>
+            </View>
+          </Row>
+          <Button title={isDriver ? 'Open driver application' : 'Apply to drive'} kind="acc" busy={applying} onPress={isDriver ? () => router.push('/driver-application') : applyToDrive} />
+        </Card>
+        <Card>
+          <T v="h3">Appearance</T>
+          <T v="sm">Light, dark, or match your phone.</T>
+          <Row>
+            {([['light', 'Light'], ['dark', 'Dark'], ['system', 'Match phone']] as const).map(([v, label]) => (
+              <Chip key={v} label={label} on={appearance === v} onPress={() => setAppearance(v)} />
+            ))}
+          </Row>
+        </Card>
         <Card>
           <Row style={{ justifyContent: 'space-between' }}><T v="h3">FUO Wallet</T><T v="h2">{pay ? R(pay.walletCents) : '…'}</T></Row>
           <Button title="Top up R200" kind="ghost" onPress={topUp} disabled={!pay?.methods?.length} />

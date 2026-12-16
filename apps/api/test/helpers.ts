@@ -12,6 +12,8 @@ import { LocalStorage } from '../src/providers/storage.js';
 import { ConsolePush, ConsoleCalls } from '../src/providers/messaging.js';
 import { MockFlights, MockKyc, ManualPayouts } from '../src/providers/services.js';
 import { RulesAi } from '../src/providers/ai.js';
+import { OidcVerifier } from '../src/providers/identity.js';
+import { generateKeyPair, exportJWK, createLocalJWKSet, SignJWT } from 'jose';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,9 +45,19 @@ export async function setup(opts: { launchOffer?: boolean } = {}) {
   const push = new ConsolePush();
   const calls = new ConsoleCalls();
   const storage = new LocalStorage(mkdtempSync(path.join(tmpdir(), 'fuo-uploads-')), 'http://localhost:8080', cfg.JWT_SECRET);
+  // Stand-ins for Apple's and Google's signing keys, so ID tokens can be made and checked offline.
+  const idKeys = await generateKeyPair('RS256');
+  const jwk = { ...(await exportJWK(idKeys.publicKey)), kid: 'test', alg: 'RS256' };
+  const localKeys = createLocalJWKSet({ keys: [jwk] });
+  const idp = new OidcVerifier({ apple: ['co.fuo.app'], google: ['fuo-google-client'] }, { apple: localKeys, google: localKeys });
+  const idToken = (provider: 'apple' | 'google', claims: Record<string, unknown>, opts: { aud?: string; key?: any } = {}) =>
+    new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'test' })
+      .setIssuer(provider === 'apple' ? 'https://appleid.apple.com' : 'https://accounts.google.com')
+      .setAudience(opts.aud ?? (provider === 'apple' ? 'co.fuo.app' : 'fuo-google-client'))
+      .setIssuedAt().setExpirationTime('5m').sign(opts.key ?? idKeys.privateKey);
   const ctx: Ctx = {
     cfg, db, redis, sms, gateway: new MockGateway(), router: new StraightLineRouter(),
-    storage, push, whatsapp: null, calls, flights: new MockFlights(() => new Date(clock.t)), kyc: new MockKyc(), payouts: new ManualPayouts(), ai: new RulesAi(),
+    storage, push, whatsapp: null, calls, flights: new MockFlights(() => new Date(clock.t)), kyc: new MockKyc(), payouts: new ManualPayouts(), ai: new RulesAi(), idp,
     log: { info: () => {}, warn: () => {}, error: (...a: any[]) => console.error(...a) },
     publish: async (channel, event) => { events.push({ channel, event }); await redis.publish(channel, JSON.stringify(event)); },
     now: () => new Date(clock.t),
@@ -77,6 +89,6 @@ export async function setup(opts: { launchOffer?: boolean } = {}) {
     if (v.status !== 200) throw new Error(`step-up verify ${v.status} ${JSON.stringify(v.body)}`);
     return { 'x-fuo-step-up': v.body.stepUpToken as string };
   }
-  return { app, ctx, db, redis, clock, events, sms, push, calls, storage, call, otpLogin, staffLogin, stepUp, close };
+  return { app, ctx, db, redis, clock, events, idToken, sms, push, calls, storage, call, otpLogin, staffLogin, stepUp, close };
 }
 export type T = Awaited<ReturnType<typeof setup>>;

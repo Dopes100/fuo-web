@@ -15,7 +15,7 @@
 --brand:light-dark(#25221B,#78725A);--brand2:light-dark(#78725A,#B5AD8B);--acc:light-dark(#78725A,#B5AD8B);--on-acc:light-dark(#fff,#1d1b15);--top:light-dark(#25221B,#0f0e0b);--pri:light-dark(#25221B,#78725A);--on-pri:light-dark(#EBEAE6,#fff);--sos:#e3342f;--ok:light-dark(#0e7a54,#46c58e);--rtg:light-dark(#12a150,#35c46e);--warn:light-dark(#985a00,#f2b54b);--blue:light-dark(#1f5fd6,#6f9dff);
 --land:light-dark(#ebe9e3,#1f1d18);--road:light-dark(#fff,#38342b);--roadc:light-dark(#d6d3cb,#14130f);--hw:light-dark(#f7d27a,#6a5426);--hwc:light-dark(#d9ad55,#382c14);--hwl:light-dark(#ffffffcc,#ffffff40);--bld:light-dark(#dedbd3,#252d31);--bsh:light-dark(#ccc8be,#13181a);--park:light-dark(#cfe5c5,#1b2f23);--tree:light-dark(#afd1a2,#24412f);--water:light-dark(#a9d1df,#15313b);--lbl:light-dark(#3a4143,#c9d1d2);--halo:light-dark(#ffffffeb,#11171aeb);--st:var(--land);
 --sh:0 1px 2px #0000000b,0 12px 32px -16px #0000003a;--r:18px}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}.phone .in.lite{color-scheme:light;background:var(--bg);color:var(--ink)}
 .night{color-scheme:dark;--pri:#78725A;--on-pri:#fff;--brand:#78725A;--brand2:#B5AD8B;--acc:#B5AD8B;--on-acc:#1d1b15;--pan:#1b1914;--pan2:#26231c;--ink:#E6E4DE;--mut:#A7A18B;--line:#353128;--land:#1f1d18;--road:#38342b;--roadc:#14130f;--hw:#6a5426;--hwc:#382c14;--hwl:#ffffff40;--bld:#252d31;--bsh:#13181a;--park:#1b2f23;--tree:#24412f;--water:#15313b;--lbl:#c9d1d2;--halo:#11171aeb;--ok:#46c58e;--warn:#f2b54b}
 *{box-sizing:border-box;min-width:0}
 @font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-var.woff2) format('woff2')}
@@ -534,6 +534,70 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .npost .btn[aria-pressed=true]{color:var(--ok);border-color:var(--ok)}
 .auth{padding:24px 2px 24px}.auth .logo{width:112px;color:var(--acc);display:block;margin:22px 0 22px}.auth h3{font-size:calc(23.5px*var(--fs));letter-spacing:-.02em;margin-top:6px}
 .auth .or{display:flex;align-items:center;gap:10px;margin:16px 0 10px;color:var(--mut);font-size:calc(12px*var(--fs));font-weight:480}.auth .or::before,.auth .or::after{content:'';flex:1;height:1px;background:var(--line)}
+.au0{padding:0 0 18px}.auh{position:relative;margin:0 -16px;height:372px;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:58px 22px 40px}
+.auhbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 34%}.auhsh{position:absolute;inset:0;background:linear-gradient(#000a 0,#0000 30%,#0000 45%,#000c 100%)}
+.auh>*:not(.auhbg):not(.auhsh){position:relative}.auht{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.auth .auh .logo{width:86px;color:#fff;margin:0}.auh .langs.sm button{background:#ffffff26;border-color:#ffffff3d;color:#fff;backdrop-filter:blur(8px)}.auh .langs.sm button[aria-pressed=true]{background:#fff;color:#25221B;border-color:#fff}
+.auk{font-size:calc(11px*var(--fs));font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#F3E3BE}.auh h2{margin:6px 0 0;font-size:calc(31px*var(--fs));line-height:1.05;letter-spacing:-.03em;font-weight:640;color:#fff}.aul{margin-top:8px;font-size:calc(12.5px*var(--fs));color:#ffffffd9;font-weight:480}
+.aus{position:relative;margin:-24px -16px 0;padding:22px 18px 4px;background:var(--pan);border-radius:26px 26px 0 0}.aus h3{font-size:calc(17.5px*var(--fs));font-weight:560;letter-spacing:-.015em}
+.aus .btn.pri svg{width:18px;height:18px}.aus .secl{margin-top:14px}.auterms{text-align:center;margin-top:14px}
+.phone:has(.auh) .sbar{color:#fff;position:absolute;inset:0 0 auto;background:none}
+.au1{padding:20px 2px 22px;display:flex;flex-direction:column;min-height:100%}.aut{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 34px}.auth .aut .logo{width:92px;margin:0}
+.auw{font-size:calc(30px*var(--fs));line-height:1.1;letter-spacing:-.03em;font-weight:640}.aust{margin-top:8px;color:var(--mut);font-size:calc(14px*var(--fs))}
+.auwel{padding:0 0 34px;display:flex;flex-direction:column;height:100%;box-sizing:border-box}.auwimg{margin:0 -16px;height:52%;min-height:300px;border-radius:0 0 30px 30px;overflow:hidden}.auwimg img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block}
+.auwtx{padding:26px 4px 0;display:flex;flex-direction:column;flex:1}.auth .auwtx .logo{width:74px;margin:0 0 16px}.auwtx h2{font-size:calc(28px*var(--fs));line-height:1.12;letter-spacing:-.03em;font-weight:640}.auwtx p{margin-top:10px;color:var(--mut);font-size:calc(14px*var(--fs))}.auwtx .btn{margin-top:auto;border-radius:999px}
+.phone:has(.auwel) .sbar{color:#fff;position:absolute;inset:0 0 auto;background:none;z-index:3}
+.ausoc{display:grid;gap:10px;margin-top:24px}.soc{border-radius:999px;font-weight:560;gap:10px}.soc .soci{width:19px;height:19px}.soc.apple{background:#000;color:#fff;border:0}.soc.google{background:#fff;color:#1f1f1f;border:1px solid #DADCE0}
+.au1 .or{margin:18px 0 12px}
+.auwel2{display:flex;flex-direction:column;height:100%;padding:0 0 30px;box-sizing:border-box}
+.wsc{position:relative;margin:0 -16px;height:54%;min-height:330px;overflow:hidden;background:radial-gradient(120% 80% at 50% 100%,var(--pan) 0,var(--bg) 70%);perspective:600px}
+.wroad{position:absolute;left:50%;bottom:-40px;width:150%;height:260px;transform:translateX(-50%) rotateX(62deg);transform-origin:50% 100%;background:linear-gradient(90deg,transparent 0,var(--line) 22%,#cfcbc0 23%,#d9d5cb 50%,#cfcbc0 77%,var(--line) 78%,transparent 100%);border-radius:40px 40px 0 0;opacity:.9}
+.wroad i{position:absolute;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;background:repeating-linear-gradient(#fff 0 26px,transparent 26px 56px);background-size:6px 56px;animation:wdash 1.4s linear infinite}
+@keyframes wdash{to{background-position:0 56px}}
+.wroute{position:absolute;inset:40px 10px auto;width:calc(100% - 20px);height:200px;overflow:visible}.wroute path{fill:none;stroke:var(--brand2);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:4 7;opacity:.55;animation:wroute 6s linear infinite}
+@keyframes wroute{to{stroke-dashoffset:-110}}
+.wpin{position:absolute;width:14px;height:14px;border-radius:50%;background:#B07A4E;box-shadow:0 0 0 3px #fff,0 4px 10px #0003}.wpin b{position:absolute;inset:-10px;border-radius:50%;border:2px solid #B07A4E;animation:wpulse 2.4s ease-out infinite;opacity:0}
+.wpin.p1{left:12%;top:58%}.wpin.p2{left:64%;top:44%;background:var(--ink)}.wpin.p2 b{border-color:var(--ink);animation-delay:.8s}.wpin.p3{left:88%;top:16%}.wpin.p3 b{animation-delay:1.6s}
+@keyframes wpulse{0%{transform:scale(.4);opacity:.8}100%{transform:scale(1.8);opacity:0}}
+.wcar{position:absolute}.wcar.c1{width:64%;left:18%;bottom:8%;animation:wcin 1.1s cubic-bezier(.2,.8,.2,1) both,wbob 3.2s ease-in-out 1.1s infinite}.wcar.c2{width:34%;right:-2%;top:30%;opacity:.95;animation:wcin2 1.4s .25s cubic-bezier(.2,.8,.2,1) both,wbob 3.6s ease-in-out 1.6s infinite}
+@keyframes wcin{from{transform:translateX(-60%);opacity:0}to{transform:none;opacity:1}}@keyframes wcin2{from{transform:translateX(60%);opacity:0}to{transform:none;opacity:.95}}@keyframes wbob{50%{transform:translateY(-4px)}}
+.wtx{display:flex;flex-direction:column;flex:1;padding:22px 4px 0;animation:wup .8s .3s both}@keyframes wup{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.auth .wtx .logo{width:70px;margin:0 0 14px}.wtx h2{font-size:calc(32px*var(--fs));line-height:1.06;letter-spacing:-.035em;font-weight:650}.wtx p{margin-top:10px;color:var(--mut);font-size:calc(14px*var(--fs))}.wtx .btn{margin-top:auto;border-radius:999px}
+/* The demo redraws the screen every 0.8 s. --e is how long the welcome screen has been showing, so every animation carries on where it was instead of starting again (no flashing). */
+.auwel2 .wroad i,.auwel2 .wroute path,.auwel2 .wpin.p1 b{animation-delay:calc(0s - var(--e,0s))}.auwel2 .wpin.p2 b{animation-delay:calc(.8s - var(--e,0s))}.auwel2 .wpin.p3 b{animation-delay:calc(1.6s - var(--e,0s))}
+.auwel2 .wcar.c1{animation-delay:calc(0s - var(--e,0s)),calc(1.1s - var(--e,0s))}.auwel2 .wcar.c2{animation-delay:calc(.25s - var(--e,0s)),calc(1.6s - var(--e,0s))}.auwel2 .wtx{animation-delay:calc(.3s - var(--e,0s))}
+@media (prefers-reduced-motion:reduce){.wsc *,.wtx{animation:none!important}}
+/* Welcome: final polish. Logo over the scene, car resting on a road that fades into the background, calm type. */
+.auwel2 .wsc{height:58%}.auwel2 .wbrand{position:absolute;left:20px;top:58px;z-index:2;color:var(--ink)}.auwel2 .wbrand .logo{width:64px;height:auto;display:block}
+.auwel2 .wsc{background:none}.auwel2 .wroad{bottom:-10px;-webkit-mask-image:linear-gradient(to top,transparent 0,transparent 18%,#000 48%,#000 66%,transparent);mask-image:linear-gradient(to top,transparent 0,transparent 18%,#000 48%,#000 66%,transparent);opacity:.85}.auwel2 .wroad i{display:none}
+.auwel2 .wcar.c1{width:70%;left:15%;bottom:6%}.auwel2 .wcar.c2{width:30%;right:0;top:34%}
+.auwel2 .wtx{padding:26px 6px 0}.auwel2 .wtx h2{margin:0;font-size:calc(34px*var(--fs));line-height:1.04;letter-spacing:-.04em;font-weight:600}
+.auwel2 .wtx p{margin-top:12px;font-size:calc(14px*var(--fs));white-space:nowrap;line-height:1.45;font-weight:400;letter-spacing:-.005em}
+.auwel2 .wtx .btn{font-size:calc(15px*var(--fs));font-weight:540;letter-spacing:-.005em;height:56px}
+.phone:has(.auwel2) .sbar{position:absolute;inset:0 0 auto;background:none;z-index:3}
+.soc.sph{background:var(--pan);color:var(--ink);border:1px solid var(--line)}.soc.sph svg{width:18px;height:18px}
+.aures{display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--pan);text-align:left;color:var(--ink)}.aures>svg{width:20px;height:20px;flex:none;color:var(--brand2)}.aures>svg:last-child{width:14px;color:var(--mut)}.aures span{display:grid;flex:1}.aures span span{font-size:calc(12px*var(--fs));color:var(--mut)}
+.au1 .auterms .lnkb,.wterm .lnkb{display:inline;padding:0;min-height:0;font-size:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.aulegal{position:absolute;inset:0;z-index:20;background:#0006;display:flex;align-items:flex-end}.aulegal>div{background:var(--pan);border-radius:24px 24px 0 0;padding:22px 20px 30px;width:100%}
+.atype{display:grid;gap:12px;margin-top:22px}.atype button{position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px 14px 10px;border:1.5px solid var(--line);border-radius:20px;background:var(--pan);text-align:left;color:var(--ink);min-height:112px}
+.atype img{width:110px;height:76px;object-fit:contain;flex:none}.atype img.whl{width:110px;height:84px}.atype span{display:grid;gap:4px;flex:1}.atype b{font-size:calc(16px*var(--fs));font-weight:620}.atype span span{font-size:calc(12.5px*var(--fs));color:var(--mut);line-height:1.4}
+.atype i{position:absolute;right:14px;top:14px;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line)}.atype button[aria-checked=true]{border-color:var(--ink);box-shadow:0 6px 20px #0000001a}.atype button[aria-checked=true] i{border:6px solid var(--ink)}
+.au1 .btn[disabled]{opacity:.4}
+.wzh{display:flex;align-items:center;justify-content:space-between;margin-top:6px}.wzh .lnkb{font-size:calc(12.5px*var(--fs));color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.wzst{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:16px 0 2px}.wzst span{display:grid;gap:6px;font-size:calc(10.5px*var(--fs));color:var(--mut);font-weight:520}.wzst i{height:4px;border-radius:2px;background:var(--line)}.wzst .on{color:var(--ink)}.wzst .on i,.wzst .ok i{background:var(--ink)}
+.wzt{font-size:calc(22.5px*var(--fs));margin-top:14px;letter-spacing:-.02em}
+.wph{display:grid;grid-template-columns:104px 1fr;gap:8px}.wph select{padding-right:4px}
+.wterm{display:flex!important;align-items:flex-start;gap:10px;margin-top:14px;font-weight:480;line-height:1.4;font-size:calc(12.5px*var(--fs))}.wterm input{width:20px;height:20px;flex:none;margin:1px 0 0}
+.wrv{margin-top:12px}.wrv .li{display:flex;justify-content:space-between;gap:10px}.wrv .li b{font-weight:560;text-align:right}
+.wdone{text-align:center;padding:60px 6px 20px}.wdone h3{font-size:calc(21px*var(--fs));margin-top:18px;letter-spacing:-.02em}.wdone p{margin-top:8px}
+.drvc{display:flex;gap:12px;align-items:flex-start}.drvc img{width:64px;flex:none}
+.aulw{position:relative}.aulb{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--pan);color:var(--ink);font-weight:520;font-size:calc(12.5px*var(--fs))}.aulb svg{width:15px;height:15px}.aulb svg:last-child{width:13px;height:13px;color:var(--mut);transform:rotate(90deg)}
+.aulm{position:absolute;right:0;top:42px;z-index:5;min-width:170px;padding:6px;background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0000002e}.aulm button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:10px 12px;border:0;border-radius:9px;background:none;color:var(--ink);font-size:calc(13.5px*var(--fs));text-align:left}.aulm button[aria-checked=true]{background:var(--pan2);font-weight:580}.aulm svg{width:15px;height:15px}
+.aulbl{margin-top:28px;font-size:calc(12px*var(--fs));font-weight:560;color:var(--mut)}
+.aurole{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.aurole button{position:relative;display:flex;align-items:center;gap:10px;min-height:58px;padding:0 14px;border:1.5px solid var(--line);border-radius:16px;background:var(--pan);color:var(--ink);text-align:left}.aurole .ic{width:32px;height:32px;border-radius:50%;background:var(--pan2);display:grid;place-items:center}.aurole .ic svg{width:17px;height:17px}.aurole b{font-weight:580;font-size:calc(14.5px*var(--fs))}
+.aurole i{margin-left:auto;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line)}.aurole button[aria-checked=true]{border-color:var(--ink)}.aurole button[aria-checked=true] i{border:5.5px solid var(--ink)}
+.au1 label{margin-top:22px}.au1 .btn.pri{border-radius:999px}.aunew{margin-top:18px;text-align:center;font-size:calc(13.5px*var(--fs));color:var(--mut)}.aunew .lnkb{display:inline;font-weight:620;color:var(--ink);margin:0;padding:0;min-height:0;font-size:inherit;text-decoration:underline;text-underline-offset:3px}
+.audemo{display:block;margin:auto auto 0;padding-top:28px;font-size:calc(12px*var(--fs))}.au1 .auterms{margin-top:6px}
 .secl{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}.secl .tag{font-size:calc(11.5px*var(--fs))}
 .otpi{font-size:calc(24.5px*var(--fs))!important;font-weight:480;letter-spacing:.45em;text-align:center;min-height:60px}
 .pww{position:relative}.pww input{padding-right:52px}.pwe{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mut);width:42px;height:42px;display:grid;place-items:center}
@@ -789,7 +853,7 @@ div.rlk:has(>svg){display:flex;gap:10px;align-items:flex-start}div.rlk:has(>svg)
 .locard{background:#201E19;color:#fff;border:1px solid #D9BE8640;border-radius:18px;padding:14px 16px;margin:0 0 12px;display:grid;gap:8px}.loey{color:#D9BE86;font-size:calc(10.5px*var(--fs));letter-spacing:.14em;font-weight:700;text-transform:uppercase}.lobig{font-size:calc(21px*var(--fs));font-weight:650;letter-spacing:-.01em}.lobig span{font-size:calc(14px*var(--fs));font-weight:450;opacity:.72}.lobar{height:5px;border-radius:3px;background:#ffffff26;overflow:hidden}.lobar i{display:block;height:100%;background:#D9BE86}.tpmini{margin-left:auto;color:var(--ink);opacity:.85;display:flex}.tpmini svg{width:46px;height:20px;fill:currentColor;display:block}.tpbtn>span:nth-child(2){flex:1;min-width:0}.tpbtn>span:nth-child(2) .xs{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tpbtn{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;border:1px dashed var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.tpbtn .ic{width:34px;height:34px;border-radius:10px;background:var(--pan2);display:grid;place-items:center;flex:none}.tpbtn .ic svg{width:18px;height:18px}.tpbtn>span:nth-child(2){flex:1;min-width:0}.tpbtn b{display:block;font-size:calc(14px*var(--fs));font-weight:560}.tpbtn .xs{display:block}.tpbtn>svg{width:16px;height:16px;opacity:.6}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'dark'</script>
+<script>document.documentElement.dataset.theme=localStorage.getItem('fuo-theme')||'auto'</script>
 <script>/* Same painter as the staff console (apps/console/js/paint.js). */
 /* FUO blueprint painter.
  * Takes one photo of a WHITE car and repaints the body panels in another colour.
@@ -1166,10 +1230,10 @@ const optN=()=>{const o=ui.opt||{};return (ui.rider?1:0)+(ui.wo?1:0)+(o.child?1:
 function optSum(){const o=ui.opt||{},l=[];if(isParcel(ui.cls)&&ui.pc)l.push(`${ui.pc.role==='sending'?'Sending to':'Receiving from'} ${ui.pc.n} · link by ${PCVIA[ui.pc.via]}`);if(ui.rider)l.push('For '+ui.rider.n.split(' ')[0]);if((ui.notify||[]).length)l.push('Sharing with '+notifyTxt());if(ui.wo)l.push('Woman driver');if(o.child)l.push(o.child>1?o.child+' child seats':'Child seat');if(o.pet)l.push('Pet');if(o.wav)l.push('Wheelchair van');if(o.assist)l.push('Help in and out');if(splitN())l.push(`Split ${splitN()+1} ways`);if(S.prefs.rec)l.push('Audio recording');return l.join(' · ')}
 const LANGS=[['en','English'],['zu','isiZulu'],['af','Afrikaans'],['st','Sesotho'],['xh','isiXhosa']];
 const TR={
- zu:{Ride:'Gibela',Safety:'Ukuphepha',Trips:'Uhambo',Wallet:'Isikhwama',Account:'Akhawunti',Drive:'Shayela',Network:'Inethiwekhi',Earnings:'Imiholo','Where to?':'Uyaphi?',Pickup:'Lapho uthathwa khona',Destination:'Lapho uya khona','Add a stop':'Engeza isitobhi',Recent:'Okwakamuva',Choose:'Khetha',Book:'Bhuka',Schedule:'Hlela',Now:'Manje',Options:'Okukhethwayo',Hello:'Sawubona','Your trips':'Uhambo lwakho','Welcome to FUO':'Siyakwamukela ku-FUO',Continue:'Qhubeka'},
- af:{Ride:'Rit',Safety:'Veiligheid',Trips:'Ritte',Wallet:'Beursie',Account:'Rekening',Drive:'Ry',Network:'Netwerk',Earnings:'Verdienste','Where to?':'Waarheen?',Pickup:'Oplaaipunt',Destination:'Bestemming','Add a stop':'Voeg ’n stop by',Recent:'Onlangs',Choose:'Kies',Book:'Bespreek',Schedule:'Skeduleer',Now:'Nou',Options:'Opsies',Hello:'Hallo','Your trips':'Jou ritte','Welcome to FUO':'Welkom by FUO',Continue:'Gaan voort'},
- st:{Ride:'Leeto',Safety:'Polokeho',Trips:'Maeto',Wallet:'Sepache',Account:'Akhaonto',Drive:'Kganna',Network:'Netweke',Earnings:'Moputso','Where to?':'O ya kae?',Pickup:'Moo o nkuwang',Destination:'Moo o yang','Add a stop':'Eketsa setopo',Recent:'Tsa morao tjena',Choose:'Kgetha',Book:'Buka',Schedule:'Rera',Now:'Hona joale',Options:'Dikgetho',Hello:'Dumela','Your trips':'Maeto a hao','Welcome to FUO':'Rea o amohela ho FUO',Continue:'Tswela pele'},
- xh:{Ride:'Khwela',Safety:'Ukhuseleko',Trips:'Iihambo',Wallet:'Isipaji',Account:'Akhawunti',Drive:'Qhuba',Network:'Uthungelwano',Earnings:'Umvuzo','Where to?':'Uya phi?',Pickup:'Apho uthathwa khona',Destination:'Apho uya khona','Add a stop':'Yongeza isitophu',Recent:'Zakutsha nje',Choose:'Khetha',Book:'Bhukisha',Schedule:'Cwangcisa',Now:'Ngoku',Options:'Ukhetho',Hello:'Molo','Your trips':'Iihambo zakho','Welcome to FUO':'Wamkelekile kwi-FUO',Continue:'Qhubeka'}};
+ zu:{'Welcome back':'Siyakwamukela futhi',Ride:'Gibela',Safety:'Ukuphepha',Trips:'Uhambo',Wallet:'Isikhwama',Account:'Akhawunti',Drive:'Shayela',Network:'Inethiwekhi',Earnings:'Imiholo','Where to?':'Uyaphi?',Pickup:'Lapho uthathwa khona',Destination:'Lapho uya khona','Add a stop':'Engeza isitobhi',Recent:'Okwakamuva',Choose:'Khetha',Book:'Bhuka',Schedule:'Hlela',Now:'Manje',Options:'Okukhethwayo',Hello:'Sawubona','Your trips':'Uhambo lwakho','Welcome to FUO':'Siyakwamukela ku-FUO',Continue:'Qhubeka'},
+ af:{'Welcome back':'Welkom terug',Ride:'Rit',Safety:'Veiligheid',Trips:'Ritte',Wallet:'Beursie',Account:'Rekening',Drive:'Ry',Network:'Netwerk',Earnings:'Verdienste','Where to?':'Waarheen?',Pickup:'Oplaaipunt',Destination:'Bestemming','Add a stop':'Voeg ’n stop by',Recent:'Onlangs',Choose:'Kies',Book:'Bespreek',Schedule:'Skeduleer',Now:'Nou',Options:'Opsies',Hello:'Hallo','Your trips':'Jou ritte','Welcome to FUO':'Welkom by FUO',Continue:'Gaan voort'},
+ st:{'Welcome back':'Re o amohela hape',Ride:'Leeto',Safety:'Polokeho',Trips:'Maeto',Wallet:'Sepache',Account:'Akhaonto',Drive:'Kganna',Network:'Netweke',Earnings:'Moputso','Where to?':'O ya kae?',Pickup:'Moo o nkuwang',Destination:'Moo o yang','Add a stop':'Eketsa setopo',Recent:'Tsa morao tjena',Choose:'Kgetha',Book:'Buka',Schedule:'Rera',Now:'Hona joale',Options:'Dikgetho',Hello:'Dumela','Your trips':'Maeto a hao','Welcome to FUO':'Rea o amohela ho FUO',Continue:'Tswela pele'},
+ xh:{'Welcome back':'Wamkelekile kwakhona',Ride:'Khwela',Safety:'Ukhuseleko',Trips:'Iihambo',Wallet:'Isipaji',Account:'Akhawunti',Drive:'Qhuba',Network:'Uthungelwano',Earnings:'Umvuzo','Where to?':'Uya phi?',Pickup:'Apho uthathwa khona',Destination:'Apho uya khona','Add a stop':'Yongeza isitophu',Recent:'Zakutsha nje',Choose:'Khetha',Book:'Bhukisha',Schedule:'Cwangcisa',Now:'Ngoku',Options:'Ukhetho',Hello:'Molo','Your trips':'Iihambo zakho','Welcome to FUO':'Wamkelekile kwi-FUO',Continue:'Qhubeka'}};
 const T=k=>((TR[S.lang]||{})[k])||k;
 const FR=[['Sizwe Mahlangu','082 555 0201'],['Lerato Khoza','071 555 0202'],['Kagiso Molefe','071 555 0132'],['Thandi Zulu (Mom)','083 555 0312']];
 let DLS;async function dlFile(name,mime,txt){try{if(DLS===undefined)DLS=window.claude&&window.claude.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),4000))]):null;if(DLS){await DLS.save({filename:name,data:new Blob([txt],{type:mime})});return true}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);return true}catch(e){return false}}
@@ -1861,54 +1925,77 @@ function pAccount(){const u=U(S.me.p);return `<div class="row nw" style="gap:14p
  <div class="card"><h3>FUO help desk</h3><p class="sm mut" style="margin-top:4px">Lost an item, fare question or safety issue. A real person replies in about 4 minutes, 24/7.</p><button class="btn full" data-a="hdesk" data-v="p" style="margin-top:10px">${ic('msg')}Get help</button></div>
  <div class="card"><h3>Privacy (POPIA)</h3><p class="sm mut" style="margin-top:4px">Your ID number and documents are encrypted and only visible to verification staff.</p>
  <div class="row" style="margin-top:12px"><button class="btn sm ghost" data-a="popia" data-v="Data access request">${ic('eye')}Request my data</button><button class="btn sm ghost" data-a="popia" data-v="Account deletion request">${ic('x')}Delete account</button></div></div>
+ <div class="card drvc"><img src="car/fuo/wheel.webp" alt=""><div><h3>Drive with FUO</h3><p class="sm mut" style="margin-top:4px">Earn on your own schedule. Apply with this account: no second account, and you switch between riding and driving once approved.</p><button class="btn sm pri" data-a="applyDrive" style="margin-top:10px">Apply to drive ${ic('arrow')}</button></div></div>
  <div class="card"><h3>Sign-up flow</h3><p class="sm mut" style="margin-top:4px">See what a new passenger goes through before the account is activated.</p><button class="btn full" data-a="wiz" data-v="p">Start new passenger sign-up ${ic('arrow')}</button></div>`}
 
 /* registration wizard */
-const STEP_CONTACT={t:'Contact details',f:[['name','Full name','text'],['phone','Mobile number','tel'],['email','Email address','email'],['pw','Create a password','password']],otp:true};
-const STEP_ID={t:'Identity document',f:[['doc','Document type','select',['South African ID','Passport']],['idNo','ID or passport number','text'],['docFile','Photo of the document','file']]};
-const STEP_FACE={t:'Selfie face match',f:[['selfie','Take or upload a selfie','file']],face:true};
-const WZ={p:[STEP_CONTACT,STEP_ID,STEP_FACE],d:[STEP_CONTACT,STEP_ID,STEP_FACE,
- {t:'Licence and PDP',f:[['lic','Driver licence number','text'],['licFile','Driver licence card','file'],['pdpFile','Professional Driving Permit (PDP)','file']]},
- {t:'Vehicle documents',f:[['car','Make and model','text'],['plate','Registration number','text'],['regFile','Vehicle licence disc','file'],['rwFile','Roadworthy certificate','file']]},
- {t:'In & out cameras and dress code',f:[['camC','Camera installation centre','select',['Sandton','Midrand','Soweto','Pretoria CBD','Durban North','Cape Town Foreshore']],['camD','Installation slot','select',['Mon 09:00','Tue 11:00','Wed 14:00','Thu 09:00','Fri 13:00']]],cam:true},
- {t:'Bank verification',f:[['bank','Bank','select',['Absa','Capitec','FNB','Nedbank','Standard Bank','TymeBank']],['acc','Account number','text']],bank:true}]};
+const F_NAME=[['first','First name','text'],['last','Last name','text']],F_CONTACT=[['phone','Mobile number','phone'],['email','Email address','email']],F_PW=[['pw','Create a password','password'],['pw2','Confirm password','password']];
+const YEARS=Array.from({length:15},(_,i)=>String(2026-i)),COLOURS=['White','Silver','Grey','Black','Blue','Red','Brown','Beige','Green','Other'];
+const WZ={p:[{t:'Create your account',sub:'It takes a minute. You can add a card later.',f:[...F_NAME,...F_CONTACT,...F_PW],otp:true,terms:true}],
+ d:[{t:'Personal information',st:'Personal',f:[...F_NAME,...F_CONTACT,['dob','Date of birth','date'],['country','Country','select',['South Africa','Botswana','Namibia','Zimbabwe','Eswatini','Lesotho']],['city','Operating city','select',['Johannesburg','Pretoria','Cape Town','Durban','Gqeberha','Bloemfontein','Polokwane','Mbombela']],...F_PW],otp:true,terms:true},
+ {t:'Driver documents',st:'Documents',f:[['doc','Identity document','select',['South African ID','Passport']],['idNo','ID or passport number','text'],['docFile','Photo of the ID or passport','file'],['lic','Driver\'s licence number','text'],['licFile','Driver\'s licence card','file'],['pdpFile','Professional Driving Permit (PrDP), required in South Africa','file'],['selfie','Profile photo (a clear selfie)','file']],face:true},
+ {t:'Vehicle information',st:'Vehicle',f:[['car','Make and model','text'],['year','Manufacturing year','select',YEARS],['colour','Colour','select',COLOURS],['plate','Registration number','text'],['own','Vehicle ownership','select',['I own it','Financed in my name','A family member\'s car','A fleet owner\'s car','Rental']],['carPics','Vehicle photographs','file'],['insFile','Insurance certificate','file'],['regFile','Vehicle licence disc','file'],['rwFile','Roadworthy certificate','file'],['camC','Camera installation centre','select',['Sandton','Midrand','Soweto','Pretoria CBD','Durban North','Cape Town Foreshore']],['camD','Installation slot','select',['Mon 09:00','Tue 11:00','Wed 14:00','Thu 09:00','Fri 13:00']]],cam:true},
+ {t:'Payment information',st:'Payment',sub:'Where FUO pays your earnings. You keep 80% of every fare and 100% of tips.',f:[['bank','Bank','select',['Absa','Capitec','FNB','Nedbank','Standard Bank','TymeBank','Discovery Bank']],['holder','Account holder name','text'],['acc','Account number','text'],['payout','Payout method','select',['Weekly bank payout (free)','Instant payout (small fee)']]],bank:true},
+ {t:'Review your application',st:'Review',sub:'Check everything before you submit. Tap Edit to change a section.',f:[],review:true}]};
+const wzOpt=(w,k)=>((w.prov||w.d.verified)&&(k==='pw'||k==='pw2'))||(w.d.verified&&(k==='phone'||k==='email'));
+function wizStart(kind,pre={},prov=null){ui.wiz={kind,step:0,prov,d:{doc:'South African ID',bank:'Absa',cc:'+27',country:'South Africa',city:'Johannesburg',year:'2020',colour:'White',own:'I own it',payout:'Weekly bank payout (free)',...pre},otp:null,otpOk:!!pre.verified,face:0,score:null,bank:0}}
 function wizView(){
- const w=ui.wiz,steps=WZ[w.kind];
- if(w.step>=steps.length)return `<div class="scr"><div style="text-align:center;padding-top:50px"><div class="badge" style="width:76px;height:76px">${ic(w.kind==='p'?'shieldc':'clock')}</div><h3 style="font-size:calc(20.5px*var(--fs));margin-top:16px">${w.kind==='p'?'Verification passed':'Application submitted'}</h3><p class="mut" style="margin-top:8px">${w.kind==='p'?`${esc(w.d.name)}'s account is now active and can request rides.`:`${esc(w.d.name)} can't go online until an admin approves the documents. It's waiting in Admin, Driver approvals.`}</p></div><button class="btn pri full xl" data-a="wizClose" style="margin-top:28px">Done</button></div>`;
- const s=steps[w.step];
- const val=k=>esc(w.d[k]||'');
- let h=`<div class="scr"><div class="row between" style="margin-top:6px"><button class="roundb" data-a="wizClose" aria-label="Close" style="box-shadow:none;background:var(--pan2)">${ic('x')}</button>${tag('warn','Locked until verified','lock')}</div>
- <div class="steps">${steps.map((_,i)=>`<i class="${i<=w.step?'on':''}"></i>`).join('')}</div>
- <p class="xs mut" style="font-weight:520">${w.kind==='p'?'Passenger':'Driver'} sign-up · step ${w.step+1} of ${steps.length}</p><h3 style="font-size:calc(22.5px*var(--fs));margin-top:4px">${s.t}</h3>`;
- for(const [k,l,ty,o] of s.f){
-  if(ty==='select')h+=`<label for="w-${k}">${l}</label><select id="w-${k}" data-m="wiz.${k}">${o.map(x=>`<option${w.d[k]===x?' selected':''}>${x}</option>`).join('')}</select>`;
+ const w=ui.wiz,steps=WZ[w.kind],drv=w.kind==='d';
+ if(w.step>=steps.length)return `<div class="scr"><div class="wdone"><div class="badge" style="width:76px;height:76px">${ic(drv?'clock':'shieldc')}</div><h3>${drv?'You\'re one step closer to driving with FUO.':'Welcome to FUO'}</h3><p class="mut">${drv?'Your application has been submitted for verification. We will notify you once your account has been reviewed.':'Your account is ready.'}</p>${drv?`<p class="xs mut" style="margin-top:12px">You can't accept trips until FUO approves your documents. It's waiting in Admin, Driver approvals.</p>`:''}</div><button class="btn pri full xl" data-a="wizClose">Done</button></div>`;
+ const s=steps[w.step],val=k=>esc(w.d[k]||'');
+ let h=`<div class="scr wz"><div class="wzh"><button class="roundb" data-a="${w.step?'wizBack':'wizClose'}" aria-label="${w.step?'Back':'Close'}" style="box-shadow:none;background:var(--pan2)">${ic(w.step?'back':'x')}</button>${drv?`<button class="lnkb" data-a="wizSave">Save and finish later</button>`:''}</div>`;
+ if(drv)h+=`<div class="wzst" aria-label="Step ${w.step+1} of ${steps.length}">${steps.map((x,i)=>`<span class="${i<w.step?'ok':i===w.step?'on':''}"><i></i>${x.st}</span>`).join('')}</div>`;
+ h+=`<h3 class="wzt">${s.t}</h3>${s.sub?`<p class="sm mut" style="margin-top:4px">${s.sub}</p>`:''}`;
+ if(w.prov&&w.step===0)h+=`<div class="alert ok" style="margin-top:12px">${w.prov==='apple'?APPLE_IC:GOOGLE_IC}<div class="sm">We filled in what ${w.prov==='apple'?'Apple':'Google'} shared. Check it and add your mobile number.</div></div>`;
+ for(const [k,l,ty,o] of s.f){if(wzOpt(w,k))continue;
+  if(ty==='select'){if(!o.includes(w.d[k]))w.d[k]=o[0];h+=`<label for="w-${k}">${l}</label><select id="w-${k}" data-m="wiz.${k}">${o.map(x=>`<option${w.d[k]===x?' selected':''}>${x}</option>`).join('')}</select>`}
   else if(ty==='file')h+=`<label for="w-${k}">${l}</label><input id="w-${k}" type="file" accept="image/*,.pdf" data-f="${k}">${w.d[k]?`<p class="xs" style="color:var(--ok);margin-top:5px;font-weight:580">Uploaded ${esc(w.d[k])} · encrypted at rest</p>`:''}`;
-  else h+=`<label for="w-${k}">${l}</label><input id="w-${k}" type="${ty}" value="${val(k)}" data-m="wiz.${k}">`;
+  else if(ty==='phone')h+=`<label for="w-phone">${l}</label><div class="wph"><select aria-label="Country code" data-m="wiz.cc">${[['+27','🇿🇦 +27'],['+267','🇧🇼 +267'],['+264','🇳🇦 +264'],['+263','🇿🇼 +263'],['+268','🇸🇿 +268'],['+266','🇱🇸 +266'],['+44','🇬🇧 +44'],['+1','🇺🇸 +1']].map(([c,n])=>`<option value="${c}"${w.d.cc===c?' selected':''}>${n}</option>`).join('')}</select><input id="w-phone" type="tel" inputmode="tel" autocomplete="tel-national" value="${val('phone')}" data-m="wiz.phone" placeholder="82 000 0000"></div>`;
+  else h+=`<label for="w-${k}">${l}</label><input id="w-${k}" type="${ty}" value="${val(k)}" data-m="wiz.${k}"${ty==='email'?' autocomplete="email"':k==='first'?' autocomplete="given-name"':k==='last'?' autocomplete="family-name"':''}>`;
  }
- if(s.otp)h+=`<p class="xs mut" style="margin-top:6px">At least 8 characters with a capital letter, a number and a symbol. Stored only as a secure hash.</p>`;
- if(s.otp){h+=w.otpOk?`<div class="alert ok">${ic('check')}<b>Phone and email verified</b></div>`:w.otp?`<label for="w-code">6-digit code sent by SMS and email</label><input id="w-code" inputmode="numeric" maxlength="6" data-m="wiz.code" value="${val('code')}" style="letter-spacing:.3em;font-weight:550"><p class="note">Demo code: ${w.otp}</p><button class="btn full" data-a="otpCheck">Verify code</button>`:`<button class="btn full" data-a="otpSend">Send verification codes</button>`}
- if(s.cam){w.d.camC=w.d.camC||'Sandton';w.d.camD=w.d.camD||'Mon 09:00';h+=`<div class="alert ok" style="margin-top:14px">${ic('video')}<div><b>Compulsory in &amp; out cameras</b><div class="sm">Every FUO car gets a front road camera and an inside cabin camera, fitted free when you register. Footage is encrypted and opened only for safety incidents (POPIA).</div></div></div><label style="display:flex;align-items:flex-start;gap:10px;margin-top:14px;font-weight:520;line-height:1.35"><input type="checkbox" data-a="camOk" ${w.d.camOk?'checked':''} style="width:20px;height:20px;flex:none;margin:1px 0 0"> I agree to have in &amp; out cameras fitted and kept on during trips</label><label style="display:flex;align-items:flex-start;gap:10px;margin-top:10px;font-weight:520;line-height:1.35"><input type="checkbox" data-a="dressOk" ${w.d.dressOk?'checked':''} style="width:20px;height:20px;flex:none;margin:1px 0 0"> I'll follow the smart casual dress code: collared shirt, neat trousers, closed shoes</label>`}
- if(s.face){h+=w.score?`<div class="alert ok">${ic('camera')}<div><b>Face match ${w.score}</b><div class="sm">Matched against ID photo. Liveness check passed.</div></div></div>`:w.face?`<p class="sm" style="margin-top:12px">Comparing selfie to ID photo…</p><div class="prog"><i style="width:${w.face}%"></i></div>`:`<button class="btn full" data-a="face">${ic('camera')}Run face match</button>`}
- if(s.bank){h+=w.bank>=100?`<div class="alert ok">${ic('bank')}<div><b>Bank account verified</b><div class="sm">Account holder name matches ID.</div></div></div>`:w.bank?`<p class="sm" style="margin-top:12px">Checking account with the bank…</p><div class="prog"><i style="width:${w.bank}%"></i></div>`:`<button class="btn full" data-a="bankChk">${ic('bank')}Verify bank account</button>`}
- if(w.err)h+=`<p class="sm" style="color:var(--sos);margin-top:12px;font-weight:520">${esc(w.err)}</p>`;
- return h+`<button class="btn pri full xl" data-a="wizNext" style="margin-top:18px">${w.step===steps.length-1?(w.kind==='p'?'Finish and activate':'Submit application'):'Continue'}</button></div>`;
+ if(s.otp&&!w.prov&&!w.d.verified)h+=`<p class="xs mut" style="margin-top:6px">At least 8 characters with a capital letter, a number and a symbol. Stored only as a secure hash.</p>`;
+ if(s.otp&&!w.d.verified){h+=w.otpOk?`<div class="alert ok">${ic('check')}<b>Mobile number verified</b></div>`:w.otp?`<label for="w-code">6-digit code sent by SMS</label><input id="w-code" inputmode="numeric" maxlength="6" data-m="wiz.code" value="${val('code')}" style="letter-spacing:.3em;font-weight:550"><p class="note">Demo code: ${w.otp}</p><button class="btn full" data-a="otpCheck">Verify code</button>`:`<button class="btn full" data-a="otpSend" style="margin-top:14px">Send code to my phone</button>`}
+ if(s.terms)h+=`<label class="wterm"><input type="checkbox" data-a="wterms" ${w.d.terms?'checked':''}><span>I agree to FUO's <button class="lnkb" data-a="aulegal" data-v="terms">Terms of Service</button> and <button class="lnkb" data-a="aulegal" data-v="privacy">Privacy Policy</button>.</span></label>`;
+ if(s.cam){h+=`<div class="alert ok" style="margin-top:14px">${ic('video')}<div><b>Compulsory in &amp; out cameras</b><div class="sm">Every FUO car gets a front road camera and an inside cabin camera, fitted free when you register. Footage is encrypted and opened only for safety incidents (POPIA).</div></div></div><label class="wterm"><input type="checkbox" data-a="camOk" ${w.d.camOk?'checked':''}><span>I agree to have the cameras installed.</span></label><label class="wterm"><input type="checkbox" data-a="dressOk" ${w.d.dressOk?'checked':''}><span>I agree to the FUO driver dress code.</span></label>`}
+ if(s.face){h+=w.score?`<div class="alert ok">${ic('camera')}<div><b>Face match ${w.score}</b><div class="sm">Matched against ID photo. Liveness check passed.</div></div></div>`:w.face?`<p class="sm" style="margin-top:12px">Comparing selfie to ID photo…</p><div class="prog"><i style="width:${w.face}%"></i></div>`:`<button class="btn full" data-a="face" style="margin-top:12px">${ic('camera')}Run face match</button>`}
+ if(s.bank){h+=w.bank>=100?`<div class="alert ok">${ic('bank')}<div><b>Bank account verified</b><div class="sm">Account holder name matches ID.</div></div></div>`:w.bank?`<p class="sm" style="margin-top:12px">Checking account with the bank…</p><div class="prog"><i style="width:${w.bank}%"></i></div>`:`<button class="btn full" data-a="bankChk" style="margin-top:12px">${ic('bank')}Verify bank account</button>`}
+ if(s.review){const d=w.d,row=(l,v)=>`<div class="li"><span class="mut">${l}</span><b>${esc(v||'—')}</b></div>`;
+  const sec=(i,rows)=>`<div class="card wrv"><div class="row between"><h3>${steps[i].st}</h3><button class="lnkb" data-a="wizGo" data-v="${i}">Edit</button></div><div class="list sm">${rows}</div></div>`;
+  h+=sec(0,row('Name',`${d.first} ${d.last}`)+row('Mobile',d.verified?d.phone:`${d.cc} ${d.phone}`)+row('Email',d.email)+row('Date of birth',d.dob)+row('City',`${d.city}, ${d.country}`))
+   +sec(1,row(d.doc,'•••'+String(d.idNo||'').slice(-3))+row('Licence',d.lic)+row('Documents','ID, licence, PrDP, photo uploaded')+row('Face match',w.score||'—'))
+   +sec(2,row('Vehicle',`${d.car} (${d.year})`)+row('Colour',d.colour)+row('Registration',String(d.plate||'').toUpperCase())+row('Ownership',d.own)+row('Cameras',`${d.camC} · ${d.camD}`))
+   +sec(3,row('Bank',d.bank)+row('Account','••••'+String(d.acc||'').slice(-4))+row('Payout',d.payout));}
+ if(w.err)h+=`<p class="sm" style="color:var(--sos);margin-top:12px;font-weight:520" role="alert">${esc(w.err)}</p>`;
+ if(ui.legal)h+=`<div class="aulegal" role="dialog"><div><h3>${ui.legal==='terms'?'Terms of Service':'Privacy Policy'}</h3><p class="sm mut" style="margin-top:8px">${ui.legal==='terms'?'The full Terms of Service are being finalised by FUO\'s legal team and will be published here before launch.':'FUO follows POPIA. Your ID, documents and bank details are encrypted, and only verification staff can see them. The full Privacy Policy will be published here before launch.'}</p><button class="btn pri full" data-a="aulegal" data-v="" style="margin-top:14px">Close</button></div></div>`;
+ return h+`<button class="btn pri full xl" data-a="wizNext" style="margin-top:18px">${w.step===steps.length-1?(drv?'Submit application':'Create account'):'Continue'}</button></div>`;
 }
 function wizNext(){
  const w=ui.wiz,s=WZ[w.kind][w.step];w.err='';
- for(const [k,l] of s.f)if(!String(w.d[k]||'').trim()&&!(k==='doc'||k==='bank')){w.err=`${l} is required.`;return}
- if(s.otp){if(!/^0\d{9}$/.test(w.d.phone.replace(/\s/g,''))){w.err='Enter a 10-digit South African mobile number.';return}if(!/^\S+@\S+\.\S+$/.test(w.d.email)){w.err='Enter a valid email.';return}{const pb=pwBad(String(w.d.pw||''));if(pb){w.err='Password: '+pb;return}}if(S.users.some(u=>u.role===(w.kind==='p'?'Passenger':'Driver')&&(nrm(u.phone)===nrm(w.d.phone)||u.email.toLowerCase()===String(w.d.email).toLowerCase()))){w.err='There is already a FUO account with this number or email. Sign in instead.';return}if(!w.otpOk){w.err='Verify your phone and email first.';return}}
- if(s.f[0][0]==='doc'){const doc=w.d.doc||'South African ID',n=w.d.idNo.replace(/\s/g,'');if(doc==='South African ID'&&!/^\d{13}$/.test(n)){w.err='A South African ID number has 13 digits.';return}if(doc==='Passport'&&!/^[A-Za-z0-9]{6,9}$/.test(n)){w.err='Passport numbers are 6 to 9 letters or digits.';return}const dup=S.users.find(u=>u.idNo===n);if(dup){w.err='This ID number is already linked to another account. Contact support.';S.fraud.unshift({id:nid('F'),t:Date.now(),uid:null,kind:'Duplicate ID at sign-up',detail:`Sign-up attempt by ${w.d.name} reused an ID on file.`,risk:'High',status:'Open'});return}}
+ for(const [k,l] of s.f){if(wzOpt(w,k))continue;if(!String(w.d[k]||'').trim()){w.err=`${l} is required.`;return}}
+ if(s.otp){const d=w.d;
+  if(!d.verified){const n=String(d.phone).replace(/\D/g,'');if(d.cc==='+27'?!/^0?\d{9}$/.test(n):!/^\d{6,12}$/.test(n)){w.err=d.cc==='+27'?'Enter a South African mobile number, like 082 000 0000.':'Enter a valid mobile number.';return}
+   if(!/^\S+@\S+\.\S+$/.test(d.email)){w.err='Enter a valid email.';return}
+   if(!w.prov){const pb=pwBad(String(d.pw||''));if(pb){w.err='Password: '+pb;return}if(d.pw!==d.pw2){w.err='The two passwords don\'t match.';return}}
+   d.name=`${d.first.trim()} ${d.last.trim()}`;d.fullPhone=d.cc==='+27'?'0'+n.replace(/^0/,'').replace(/^(\d{2})(\d{3})(\d{4})$/,'$1 $2 $3'):`${d.cc} ${n}`;
+   if(S.users.some(u=>u.role===(w.kind==='p'?'Passenger':'Driver')&&(nrm(u.phone)===nrm(d.fullPhone)||u.email.toLowerCase()===String(d.email).toLowerCase()))){w.err='There is already a FUO account with this number or email. Sign in instead.';return}
+   if(!w.otpOk){w.err='Verify your mobile number first.';return}}
+  else d.name=`${d.first.trim()} ${d.last.trim()}`;
+  if(s.terms&&!d.terms){w.err='Please agree to the Terms of Service and Privacy Policy.';return}
+  if(d.dob){const b=new Date(d.dob),n=new Date();let age=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))age--;if(!(age>=21&&age<=90)){w.err='Drivers must be at least 21 years old.';return}}}
+ if(s.f[0]&&s.f[0][0]==='doc'){const doc=w.d.doc||'South African ID',n=w.d.idNo.replace(/\s/g,'');if(doc==='South African ID'&&!/^\d{13}$/.test(n)){w.err='A South African ID number has 13 digits.';return}if(doc==='Passport'&&!/^[A-Za-z0-9]{6,9}$/.test(n)){w.err='Passport numbers are 6 to 9 letters or digits.';return}const dup=S.users.find(u=>u.idNo===n&&!(w.d.verified&&u.id===w.d.from));if(dup){w.err='This ID number is already linked to another account. Contact support.';S.fraud.unshift({id:nid('F'),t:Date.now(),uid:null,kind:'Duplicate ID at sign-up',detail:`Sign-up attempt by ${w.d.name} reused an ID on file.`,risk:'High',status:'Open'});return}}
  if(s.face&&!w.score){w.err='Run the face match first.';return}
  if(s.bank&&w.bank<100){w.err='Verify the bank account first.';return}
  if(s.cam&&!(w.d.camOk&&w.d.dressOk)){w.err='Agree to the camera installation and dress code to continue.';return}
- w.step++;
+ w.step++;if(w.back!=null&&w.step<WZ[w.kind].length-1){w.step=w.back;w.back=null}
  if(w.step>=WZ[w.kind].length){
-  const id=nid(w.kind==='p'?'u':'d');
-  S.users.push({id,name:w.d.name,role:w.kind==='p'?'Passenger':'Driver',phone:w.d.phone,email:w.d.email,ph:hp(w.d.pw),idNo:w.d.idNo.replace(/\s/g,''),idv:'verified',face:Number(w.score),status:w.kind==='p'?'active':'pending',joined:'Dec 2026',rating:0});
-  if(w.kind==='d')S.drivers.push({uid:id,cls:'saver',car:w.d.car,color:'',plate:w.d.plate.toUpperCase(),pos:[50,50],online:false,docs:{licence:'review',pdp:'review',vehicle:'review',bank:'ok'},earn:0,trips:0,dashcam:false,camBook:w.d.camC+' · '+w.d.camD});
-  if(!S.sess[w.kind]){ui.auf=ui.auf||{};ui.auf[w.kind]=w.d.phone;ui.au=ui.au||{};ui.au[w.kind]={st:'id'}}
-  feed(w.kind==='p'?`New passenger ${w.d.name} verified and activated`:`New driver application from ${w.d.name} awaiting approval`,'k');
-  audit('system',w.kind==='p'?`Activated passenger ${w.d.name} after ID + face match`:`Driver application received: ${w.d.name}`);
+  const d=w.d,id=nid(w.kind==='p'?'u':'d'),drv=w.kind==='d';
+  S.users.push({id,name:d.name,role:drv?'Driver':'Passenger',phone:d.verified?d.phone:d.fullPhone,email:d.email,ph:w.prov||d.verified?null:hp(d.pw),idNo:String(d.idNo||'').replace(/\s/g,''),idv:drv?'verified':'none',face:Number(w.score)||0,status:drv?'pending':'active',joined:'Dec 2026',rating:0,same:d.from||null});
+  if(drv)S.drivers.push({uid:id,cls:'saver',car:d.car,color:d.colour,plate:d.plate.toUpperCase(),pos:[50,50],online:false,docs:{licence:'review',pdp:'review',vehicle:'review',bank:'ok'},earn:0,trips:0,dashcam:false,camBook:d.camC+' · '+d.camD,city:d.city,year:d.year,own:d.own});
+  if(w.prov){const sec=S.sec[w.kind];sec.links={...(sec.links||{}),[w.prov]:id}}
+  if(S.wsave&&S.wsave.kind===w.kind)S.wsave=null;
+  feed(drv?`New driver application from ${d.name}${d.from?' (applied with their passenger account)':''} awaiting approval`:`New passenger ${d.name} joined FUO`,'k');
+  audit('system',drv?`Driver application received: ${d.name}`:`New passenger account: ${d.name}${w.prov?' via '+(w.prov==='apple'?'Apple':'Google'):''}`);
+  if(!drv){ui.wiz=null;const a=au('p');a.uid=id;a.quick=true;a.trust=true;signIn('p');toast(`Welcome to FUO, ${d.first}`)}
  }
 }
 
@@ -2023,7 +2110,7 @@ function phone(k){
  else if(k==='p'&&!S.trip&&ui.ptab==='ride'&&ui.sh)ov=shOverlay();
  if(!S.sess[k]||(ui.wiz&&ui.wiz.kind===k))ov='';
  const gwl=k==='p'&&S.sess.p&&ui.gwsoon&&!(ui.wiz&&ui.wiz.kind==='p')?gwSoonView():'';
- return `<div class="phone"><div class="in ${k==='d'?'drv':''} ${k==='d'&&!S.dDay?'night':''}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
+ return `<div class="phone"><div class="in ${k==='d'?'drv':''} ${k==='d'&&!S.dDay&&S.sess.d?'night':''} ${S.sess[k]?'':'lite'}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
 }
 function side(k){
  const t=S.trip;
@@ -2438,7 +2525,7 @@ function famCard(){return `<div class="card"><h3>Family</h3><p class="sm mut" st
  <div class="list sm">${S.fam.map(m=>`<div class="li" style="align-items:flex-start"><span class="lrow"><span class="ic"><b style="font-size:calc(12px*var(--fs))">${esc(ini(m.n))}</b></span><span><b>${esc(m.n)}</b> <span class="mut">· ${esc(m.rel)}</span><br><span class="xs mut">${esc(m.last||'Invite sent by SMS')}</span>${m.teen?`<br><span class="xs" style="color:var(--ok);font-weight:580">Teen safety on · PIN · live tracking · no late rides</span>`:''}</span></span><button class="btn sm ghost" data-a="famb" data-v="${m.id}">Book</button></div>`).join('')}</div>
  <button class="btn full" data-a="psh" data-v="fam" style="margin-top:10px">${ic('plus')}Add family member</button></div>`}
 function themeCard(k){if(k==='d')return `<div class="card"><h3>${ic('eye')} Appearance</h3><p class="sm mut" style="margin-top:4px">Night mode is easier on your eyes while driving after dark.</p><div class="langs"><button data-a="dday" data-v="0" aria-pressed="${!S.dDay}">Night</button><button data-a="dday" data-v="1" aria-pressed="${!!S.dDay}">Day</button></div></div>`;
- const t=document.documentElement.dataset.theme||'auto';return `<div class="card"><h3>${ic('eye')} Appearance</h3><p class="sm mut" style="margin-top:4px">Choose light or dark, or follow your phone's setting.</p><div class="langs">${[['light','Light'],['dark','Dark'],['auto','Auto']].map(([v,n])=>`<button data-thm="${v}" aria-pressed="${t===v}">${n}</button>`).join('')}</div></div>`}
+ const t=document.documentElement.dataset.theme||'auto';return `<div class="card"><h3>${ic('eye')} Appearance</h3><p class="sm mut" style="margin-top:4px">Choose light or dark, or follow your phone's setting.</p><div class="langs">${[['light','Light'],['dark','Dark'],['auto','Match phone']].map(([v,n])=>`<button data-thm="${v}" aria-pressed="${t===v}">${n}</button>`).join('')}</div></div>`}
 const SVON={dmc:'Drive My Car',exec:'Executive Shuttle',escort:'VIP Escort',women:'FUO Women · woman driver',assist:'Help getting in and out',pets:'Pet-friendly ride'};
 function svoList(optB){const v=ui.svo,veh=['dmc','exec','escort'].includes(v);return `${veh?'':`<p class="ey osec svoh">${ic('star')} ${SVON[v]}</p>`}<div style="margin-top:4px">${(veh?[v]:['saver','economy','premium']).map(k=>optB(CK[k])).join('')}</div>`}
 function shNoWo(){const u=U(S.me.p);return `<div class="nowo"><span class="nowoi">${ic('shield')}</span><h3>FUO Women is for women only</h3><p class="sm mut">Sorry, ${esc(u.name.split(' ')[0])}. Your profile says you're male, so you can't request a FUO Women ride. This keeps the service safe for the women who use it.</p><button class="btn full xl" data-a="shx" style="margin-top:14px">OK</button></div>`}
@@ -2464,6 +2551,8 @@ function shHire(){const k=HIRE.includes(ui.cls)?ui.cls:'exec',h=ui.hd,n=paxOf(k)
   <div class="li"><span><b>Total</b><br><span class="xs mut">Fuel for ${q.km} km included</span></span><b style="font-size:calc(16px*var(--fs))">${R(q.tot)}</b></div></div>
  <p class="xs mut" style="margin-top:8px">Extra hours R${q.xh}/h · extra km R${q.xkm}/km, settled in the app. Starts ${esc(whenTxt(ui.when)==='Now'?'in 30 min':whenTxt(ui.when))}: change it with When. Free cancellation up to 24 h before. Your driver keeps 80%.</p>
  <div class="row nw" style="gap:8px;margin-top:14px"><button class="btn ghost xl" data-a="hoff" style="flex:1">Single trip</button><button class="btn pri xl" data-a="huse" style="flex:2">Use ${h.days}-day hire</button></div>`}
+const APPLE_IC=`<svg viewBox="0 0 24 24" aria-hidden="true" class="soci"><path fill="currentColor" d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.72-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.63 1.11 8.8.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.31-.89-2.33-3.52zM14.17 6.13c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.59-2.57 1.32-.56.65-1.06 1.69-.93 2.69.98.08 1.98-.5 2.59-1.23z"/></svg>`;
+const GOOGLE_IC=`<svg viewBox="0 0 24 24" aria-hidden="true" class="soci"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.07H2.18A11 11 0 0 0 1 12c0 1.77.42 3.45 1.18 4.93l3.66-2.83z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.96 10.96 0 0 0 12 1 11 11 0 0 0 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>`;
 const LOGO=`<svg class="logo" viewBox="0 -12 1322 384" aria-hidden="true"><g fill="currentColor"><path d="M0 0h356v52H58v46H0zM0 145h266v51H58v164H0z"/><path d="M405 0h58v200a137 112 0 0 0 274 0V0h58v200a195 160 0 0 1-390 0z"/><path fill-rule="evenodd" d="M1027 -8a189 188 0 1 0 0.01 0zM1027 49a131 131 0 1 1-0.01 0z"/><path d="M1262 304h58v56h-58z"/></g></svg>`;
 const nrm=x=>String(x||'').toLowerCase().replace(/[\s-]/g,'').replace(/^\+27/,'0');
 const mask=u=>{const p=u.phone.replace(/\s/g,'');return {sms:`${p.slice(0,3)} ••• ${p.slice(-4)}`,email:u.email.replace(/^(.).*(@.*)$/,'$1•••$2')}};
@@ -2473,15 +2562,15 @@ function sendOtp(k){const a=au(k);a.otp=String(100000+Math.floor(Math.random()*9
 function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.uid&&U(a.uid);
  const err=a.err?`<p class="sm" style="color:var(--sos);margin-top:10px;font-weight:520" role="alert">${esc(a.err)}</p>`:'';
  const back=`<button class="lnkb" data-a="auback" data-v="${k}">${ic('back')}Back</button>`;
- const foot=`<div class="secl">${[['lock','2-step sign-in'],['phone','SIM-swap check'],['eye','New-device alerts'],drv?['camera','Selfie every sign-in']:['shieldc','POPIA encrypted']].map(([i,x])=>`<span class="tag">${ic(i)}${x}</span>`).join('')}</div>`;
+ const foot='';
  if(sec.lock>now&&a.st!=='unlock'){const m=Math.ceil((sec.lock-now)/60000);return `<div class="auth">${LOGO}<div class="alert warn">${ic('lock')}<div><b>Account locked for your safety</b><div class="sm">${sec.lockWhy||'Too many wrong passwords.'} Try again in ${m>90?Math.ceil(m/60)+' hours':m+' min'}. We sent an alert by SMS and email.</div></div></div><button class="btn pri full xl" data-a="auunlock" data-v="${k}" style="margin-top:14px">${ic('camera')}Verify it's me: ID selfie</button>${foot}</div>`}
  if(a.st==='pw')return `<div class="auth">${back}<h3>Welcome back, ${esc(u.name.split(' ')[0])}</h3><p class="sm mut" style="margin-top:4px">${esc(a.via==='email'?mask(u).email:mask(u).sms)}</p>
-  <label for="au-pw">Password</label><div class="pww"><input id="au-pw" type="${a.show?'text':'password'}" autocomplete="current-password"><button type="button" class="pwe" data-a="aushow" data-v="${k}" aria-label="${a.show?'Hide':'Show'} password">${ic('eye')}</button></div>
+  <label for="au-pw">Password</label><div class="pww"><input id="au-pw" type="${a.show?'text':'password'}" autocomplete="current-password" placeholder="Password"><button type="button" class="pwe" data-a="aushow" data-v="${k}" aria-label="${a.show?'Hide':'Show'} password">${ic('eye')}</button></div>
   ${sec.fails?`<p class="xs" style="color:var(--warn);margin-top:6px;font-weight:580">${5-sec.fails} attempt${5-sec.fails>1?'s':''} left before we lock the account for 15 minutes</p>`:''}${err}
-  <button class="btn pri full xl" data-a="aupw" data-v="${k}" style="margin-top:16px">Continue</button><button class="lnkb" data-a="auforgot" data-v="${k}" style="margin-top:10px">Forgot password?</button>${foot}</div>`;
+  <button class="btn pri full xl" data-a="aupw" data-v="${k}" style="margin-top:16px">Continue</button><button class="lnkb" data-a="auforgot" data-v="${k}" style="margin-top:10px">Forgot password?</button><p class="xs mut" style="margin-top:14px">Demo password: <b>Fuo#2026</b></p></div>`;
  if(a.st==='otp'){const left=Math.max(0,Math.round((a.exp-now)/1000)),rs=Math.max(0,Math.ceil((a.rs-now)/1000)),em=a.via==='email';
   return `<div class="auth">${back}<h3>${em?'Check your email':'Check your phone'}</h3><p class="sm mut" style="margin-top:4px">We sent a 6-digit code to <b>${esc(em?mask(u).email:mask(u).sms)}</b>. ${a.otp?(left?`It expires in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}.`:'This code has expired.'):''}</p>
-  ${em?'':`<div class="alert ok" style="margin-top:12px">${ic('phone')}<div><b>SIM-swap check passed</b><div class="sm">Your network confirmed no recent SIM change on this number.</div></div></div>`}
+  
   ${a.otp?`<div class="sms">${ic(em?'msg':'phone')}<span><b>${em?'Email':'SMS'} (demo)</b> Your FUO code is ${a.otp}. FUO will never call you to ask for it.</span></div>`:''}
   <label for="au-otp">6-digit code</label><input id="au-otp" class="otpi" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">${err}
   <button class="btn pri full xl" data-a="auotp" data-v="${k}" style="margin-top:14px">Verify</button>
@@ -2496,12 +2585,42 @@ function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.u
   <p class="xs mut" style="margin-top:10px">${ic('msg')} We'll send a "New sign-in" alert by SMS and email. Not you? Tap the link in it to lock the account straight away.</p>
   <button class="btn pri full xl" data-a="audone" data-v="${k}" style="margin-top:14px">Finish sign-in</button></div>`;
  const lu=sec.last&&U(sec.last),fid=lu&&sec.bio&&sec.devs.some(x=>x.me);
- return `<div class="auth">${LOGO}<div class="langs sm">${LANGS.map(([k,n])=>`<button data-a="lang" data-v="${k}" aria-pressed="${(S.lang||'en')===k}">${k.toUpperCase()}</button>`).join('')}</div><h3>${drv?'FUO Driver':T('Welcome to FUO')}</h3><p class="sm mut" style="margin-top:4px">${drv?'Sign in to start driving. Ride safe. Drive fair.':'Ride safe. Drive fair.'}</p>
-  ${fid?`<button class="btn full xl fidb" data-a="aufid" data-v="${k}" style="margin-top:16px">${ic('eye')}${a.fid?'Scanning…':`Continue as ${esc(lu.name.split(' ')[0])} with Face ID`}</button><div class="or">or</div>`:''}
-  <label for="au-id">Mobile number or email</label><input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" autocomplete="username" inputmode="email" placeholder="082 000 0000">${err}
+ const ln=S.lang||'en';
+ if(!(ui.started||{})[k])return welcomeView(k);
+ if(a.st==='link'){return `<div class="auth">${back}<h3>Confirm your phone number</h3><p class="sm mut" style="margin-top:4px">Link ${a.prov==='apple'?'Apple':'Google'} to your existing FUO account. We send a code to the phone number on the account to prove it's yours. Next time, ${a.prov==='apple'?'Apple':'Google'} signs you straight in.</p>
+  <label for="au-id">Phone number</label><input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" inputmode="tel" autocomplete="tel" placeholder="082 000 0000">${err}
+  <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:16px">Send code</button><button class="lnkb audemo" data-a="audemo" data-v="${k}">Use the demo number</button></div>`}
+ if(a.st==='type'){const t=a.type;return `<div class="auth au1">${back}
+  <h2 class="auw" style="margin-top:14px">How would you like to use FUO?</h2><p class="aust">Choose how you want to experience FUO.</p>
+  <div class="atype" role="radiogroup" aria-label="Account type">
+   <button role="radio" aria-checked="${t==='p'}" data-a="autype" data-v="${k}:p"><img src="car/fuo/economy.webp" alt=""><span><b>Ride with FUO</b><span>Request rides, explore destinations and access FUO mobility services.</span></span><i aria-hidden="true"></i></button>
+   <button role="radio" aria-checked="${t==='d'}" data-a="autype" data-v="${k}:d"><img src="car/fuo/wheel.webp" alt="" class="whl"><span><b>Drive with FUO</b><span>Earn on your own schedule and connect with passengers through FUO.</span></span><i aria-hidden="true"></i></button>
+  </div>
+  ${a.prov?`<p class="aunew" style="margin-top:16px">Already have a FUO account? <button class="lnkb" data-a="aulinkold" data-v="${k}">Link it instead</button></p>`:''}
+  <button class="btn pri full xl" data-a="autypego" data-v="${k}" style="margin-top:auto" ${t?'':'disabled'}>Continue</button></div>`}
+ if(a.st==='phone')return `<div class="auth au1">${back}<h2 class="auw" style="margin-top:14px">Your phone number or email</h2><p class="aust">Use the one on your FUO account.</p>
+  ${fid?`<button class="btn full xl fidb" data-a="aufid" data-v="${k}" style="margin-top:18px">${ic('eye')}${a.fid?'Scanning…':`Continue as ${esc(lu.name.split(' ')[0])} with Face ID`}</button><div class="or">or</div>`:''}
+  <input id="au-id" data-m="auf.${k}" value="${esc((ui.auf||{})[k]||'')}" autocomplete="username" inputmode="email" placeholder="Phone number or email" aria-label="Phone number or email" style="margin-top:18px">${err}
+  ${a.nf?`<button class="btn full" data-a="ausignup" data-v="${k}" style="margin-top:10px">Create a new account</button>`:''}
   <button class="btn pri full xl" data-a="auid" data-v="${k}" style="margin-top:14px">${T('Continue')}</button>
-  <div class="or">New to FUO?</div><button class="btn ghost full" data-a="wiz" data-v="${k}">${drv?'Apply to drive with FUO':'Create an account'}</button>
-  <div class="sms">${ic('lock')}<span><b>Demo sign-in</b> ${drv?'079 555 0111 or thabo@example.com':'082 555 0101 or amahle@example.com'} · password <b>Fuo#2026</b></span></div>${foot}</div>`}
+  <button class="lnkb audemo" data-a="audemo" data-v="${k}">Use the demo account</button></div>`;
+ const sv=S.wsave&&S.wsave.kind===k?S.wsave:null;
+ return `<div class="auth au1"><div class="aut">${LOGO}<div class="aulw"><button class="aulb" data-a="aulang" aria-expanded="${!!ui.aul}" aria-label="Language">${ic('globe')}${LANGS.find(x=>x[0]===ln)[1]}${ic('chev')}</button>${ui.aul?`<div class="aulm" role="menu">${LANGS.map(([c,n])=>`<button role="menuitemradio" data-a="lang" data-v="${c}" aria-checked="${ln===c}">${n}${ln===c?ic('check'):''}</button>`).join('')}</div>`:''}</div></div>
+  <h2 class="auw">${T('Welcome to FUO')}</h2><p class="aust">Your next journey starts here.</p>
+  ${sv?`<button class="aures" data-a="wizresume" data-v="${k}">${ic('clock')}<span><b>Continue your driver application</b><span>Saved at step ${sv.step+1} of ${WZ.d.length}. Pick up where you left off.</span></span>${ic('chev')}</button>`:''}
+  <div class="ausoc"><button class="btn full xl soc google" data-a="ausoc" data-v="${k}:google">${a.soc==='google'?'Connecting…':GOOGLE_IC+'Continue with Google'}</button><button class="btn full xl soc apple" data-a="ausoc" data-v="${k}:apple">${a.soc==='apple'?'Connecting…':APPLE_IC+'Continue with Apple'}</button><button class="btn full xl soc sph" data-a="auphone" data-v="${k}">${ic('phone')}Continue with phone number or email</button></div>${err}
+  <p class="aunew">New to FUO? <button class="lnkb" data-a="ausignup" data-v="${k}">Sign up</button></p>
+  <p class="xs mut auterms">By continuing you agree to FUO's <button class="lnkb" data-a="aulegal" data-v="terms">Terms of Service</button> and <button class="lnkb" data-a="aulegal" data-v="privacy">Privacy Policy</button>.</p>
+  ${ui.legal?`<div class="aulegal" role="dialog" aria-label="${ui.legal==='terms'?'Terms of Service':'Privacy Policy'}"><div><h3>${ui.legal==='terms'?'Terms of Service':'Privacy Policy'}</h3><p class="sm mut" style="margin-top:8px">${ui.legal==='terms'?'The full Terms of Service are being finalised by FUO\'s legal team and will be published here before launch.':'FUO follows POPIA. Your ID, documents and bank details are encrypted, and only verification staff can see them. The full Privacy Policy will be published here before launch.'}</p><button class="btn pri full" data-a="aulegal" data-v="" style="margin-top:14px">Close</button></div></div>`:''}</div>`}
+function welcomeView(k){const drv=k==='d';const t0=(ui.welT0||(ui.welT0={}))[k]??=Date.now();
+ return `<div class="auth auwel2" style="--e:${Date.now()-t0}ms"><div class="wsc" aria-hidden="true">
+  <div class="wbrand">${LOGO}</div><div class="wroad"><i></i></div>
+  <svg class="wroute" viewBox="0 0 340 220"><path d="M40 170 C 110 120, 160 200, 230 110 S 300 60, 310 40"/></svg>
+  <span class="wpin p1"><b></b></span><span class="wpin p2"><b></b></span><span class="wpin p3"><b></b></span>
+  <img class="wcar c2" src="car/fuo/w_premium.webp" alt=""><img class="wcar c1" src="car/fuo/w_economy.webp" alt="">
+ </div>
+ <div class="wtx"><h2>Your world.<br>Your way.</h2><p>Safe rides. Seamless journeys. Endless possibilities.</p>
+ <button class="btn pri full xl" data-a="austart" data-v="${k}">Let's start your journey with FUO</button></div></div>`}
 function signIn(k){const a=au(k),sec=S.sec[k],u=U(a.uid);S.sess[k]=true;S.me[k]=a.uid;sec.last=a.uid;sec.fails=0;if(a.bio!=null)sec.bio=!!a.bio;
  if(a.trust!==false&&!a.quick){sec.devs=sec.devs.filter(x=>!x.me);sec.devs.unshift({id:nid('v'),nm:k==='d'?'iPhone 15 · FUO Driver':'iPhone 15 · FUO',where:'Johannesburg',t:Date.now(),me:true})}
  if(!a.quick)feed(`New sign-in for ${u.name} on this device (Johannesburg). Alert sent by SMS and email`,'k');audit(u.name,a.quick?'Signed in with Face ID':'Signed in: password + one-time code'+(k==='d'?' + selfie':''));
@@ -3274,11 +3393,15 @@ const A={
  hday:v=>{ui.hd.days=Math.max(1,Math.min(30,+v))},hhrs:v=>{ui.hd.hrs=+v},haway:()=>{ui.hd.away=!ui.hd.away},
  huse:()=>{ui.hire={...ui.hd,on:true};ui.sh=null;toast(`${ui.hd.days}-day hire selected`)},hoff:()=>{ui.hire={...ui.hd,on:false};ui.sh=null},
  auid:k=>{const a=au(k),id=nrm((ui.auf||{})[k]||val('au-id'));a.err='';if(!id){a.err='Enter your mobile number or email.';return}const role=k==='p'?'Passenger':'Driver';const u=S.users.find(x=>x.role===role&&(nrm(x.phone)===id||x.email.toLowerCase()===id));
-  if(!u){a.err=`We couldn't find a FUO ${k==='p'?'passenger':'driver'} account for that. Check it, or create an account.`;return}
+  if(!u){a.err=`We couldn't find a FUO ${k==='p'?'passenger':'driver'} account for that. Check it, or create a new account.`;a.nf=true;return}a.nf=false;
   if(u.status==='pending'){a.err=k==='d'?'Your application is still being checked. We will SMS you when you can sign in.':'Finish verifying your ID before you sign in.';return}
   if(u.status==='suspended'){a.err='This account is suspended. Contact the FUO help desk.';return}
   if(k==='d'&&!D(u.id)){a.err='No vehicle is linked to this driver account yet.';return}
-  a.uid=u.id;a.via=id.includes('@')?'email':'sms';a.st='pw';a.reset=false;a.show=false},
+  a.uid=u.id;a.via=id.includes('@')?'email':'sms';a.reset=false;a.show=false;
+  if(a.st==='link'){a.via='sms';sendOtp(k);a.st='otp';return}a.st='pw';a.prov=null},
+ austart:k=>{ui.started=ui.started||{};ui.started[k]=true},
+ ausoc:v=>{const [k,prov]=v.split(':'),a=au(k);if(a.soc)return;a.soc=prov;a.err='';setTimeout(()=>{a.soc=null;const links=S.sec[k].links||{};
+  if(links[prov]&&U(links[prov])){a.uid=links[prov];a.quick=true;if(k==='d'){a.st='selfie';a.face=null}else{signIn(k);toast(`Signed in with ${prov==='apple'?'Apple':'Google'} (demo)`)}}else{a.st='type';a.prov=prov;a.type=null;a.prof=prov==='apple'?{first:'Lerato',last:'Mokoena',email:'x7k2p9@privaterelay.appleid.com'}:{first:'Lerato',last:'Mokoena',email:'lerato.mokoena@gmail.com'}}save();render()},900)},
  aushow:k=>{const a=au(k);a.show=!a.show},
  aupw:k=>{const a=au(k),sec=S.sec[k],u=U(a.uid);if(sec.lock>Date.now())return;const pw=val('au-pw');if(!pw){a.err='Enter your password.';return}
   if(hp(pw)===(u.ph||PWD0)){sec.fails=0;sendOtp(k);a.st='otp';return}
@@ -3287,9 +3410,9 @@ const A={
  auforgot:k=>{const a=au(k);a.reset=true;sendOtp(k);a.st='otp'},
  auresend:k=>{const a=au(k);if(Date.now()<a.rs)return;sendOtp(k);toast('New code sent')},
  auvia:k=>{const a=au(k);a.via=a.via==='email'?'sms':'email';sendOtp(k)},
- auback:k=>{const a=au(k);a.st='id';a.err='';a.otp=null;a.face=null},
+ auback:k=>{const a=au(k);a.st=a.st==='otp'||a.st==='pw'?(a.prov?'link':'phone'):'id';a.err='';a.otp=null;a.face=null;a.nf=false},
  auotp:k=>{const a=au(k),c=val('au-otp');if(!a.otp){a.err='Tap "Resend code" for a new code.';return}if(Date.now()>a.exp){a.err='That code has expired. Tap "Resend code".';a.otp=null;return}
-  if(c===a.otp){a.otp=null;a.err='';a.st=a.reset?'newpw':k==='d'?'selfie':'dev';a.face=null;a.bio=S.sec[k].bio;return}
+  if(c===a.otp){a.otp=null;a.err='';if(a.prov){const sec=S.sec[k];sec.links={...(sec.links||{}),[a.prov]:a.uid};feed(`${a.prov==='apple'?'Apple ID':'Google account'} linked to ${U(a.uid).name}'s FUO account`,'k');audit(U(a.uid).name,`Linked ${a.prov==='apple'?'Sign in with Apple':'Google sign-in'} after phone code`);a.prov=null}a.st=a.reset?'newpw':k==='d'?'selfie':'dev';a.face=null;a.bio=S.sec[k].bio;return}
   a.tries++;if(a.tries>=3){a.otp=null;a.err='3 wrong codes. For your safety that code no longer works. Tap "Resend code".';return}a.err=`That code doesn't match. ${3-a.tries} tr${3-a.tries>1?'ies':'y'} left.`},
  aunpw:k=>{const a=au(k),p=val('au-npw'),b=pwBad(p);if(b){a.err=b;return}U(a.uid).ph=hp(p);S.sec[k].devs=[];a.err='';a.reset=false;feed(`Password changed for ${U(a.uid).name}. Signed out on all other devices`,'k');audit(U(a.uid).name,'Password reset with one-time code');a.st=k==='d'?'selfie':'dev';a.face=null;a.bio=S.sec[k].bio},
  auface:k=>{const a=au(k);a.face='run';setTimeout(()=>{a.face='ok';a.score=(0.95+Math.random()*0.04).toFixed(2);save();render()},1700)},
@@ -3318,7 +3441,10 @@ const A={
  famb:v=>{const m=S.fam.find(x=>x.id===v);if(!m)return;ui.rider={n:m.n,ph:m.ph};ui.ptab='ride';if(!P(ui.to))ui.wto='to';toast(`Booking for ${m.n.split(' ')[0]}`)},
  fmteen:()=>{const f=ui.fm=ui.fm||{};f.teen=!f.teen},
  famadd:()=>{const f=ui.fm=ui.fm||{};f.err='';if(!String(f.n||'').trim()){f.err='Add their name.';return}if(!/^0\d{9}$/.test(String(f.p||'').replace(/\s/g,''))){f.err='Enter a 10-digit mobile number.';return}S.fam.push({id:nid('f'),n:f.n.trim(),rel:f.r||'Son',teen:!!f.teen,ph:f.p,last:'Invite sent by SMS'});feed(`Family invite sent to ${f.n.trim()}`,'k');ui.fm={};ui.psh=null},
- lang:v=>{S.lang=v;toast(LANGS.find(x=>x[0]===v)[1])},
+ aurole:v=>{go(v==='d'?'driver':'passenger')},
+ audemo:k=>{ui.auf=ui.auf||{};ui.auf[k]=k==='d'?'079 555 0111':'082 555 0101'},
+ aulang:()=>{ui.aul=!ui.aul},
+ lang:v=>{S.lang=v;ui.aul=false;toast(LANGS.find(x=>x[0]===v)[1])},
  pass:()=>{if(S.pass.on){S.pass.on=false;feed('FUO Pass cancelled. Benefits last until the end of the month','');return}S.pass.on=true;const p=S.pay;if(p.def==='wallet'&&p.wallet>=99)p.wallet-=99;p.tx.unshift({t:Date.now(),d:'FUO Pass · first month',a:-99,how:pmTxt()});feed('Joined FUO Pass: 10% off every ride','k');toast('FUO Pass active')},
  redeem:()=>{if((S.pts||0)<500)return;S.pts-=500;S.pay.vouch+=50;feed('500 points redeemed for R50 ride credit','k');toast('R50 credit added')},
  sh:v=>{ui.sh=v;if(v==='hire')ui.hd={...(ui.hire||{days:3,hrs:10,away:false})};if(v==='when')ui.whd={...(ui.when||{day:'now'})};if(v==='fl')ui.fld=ui.flight?{...ui.flight}:null;if(v==='who')ui.who={}},shx:()=>{ui.sh=null},
@@ -3361,10 +3487,18 @@ const A={
  delc:v=>{S.contacts.splice(Number(v),1)},
  report:()=>{const t=val('r-text');if(t.length<10){toast('Describe what happened in a bit more detail');return}S.reports.unshift({id:nid('R'),t:Date.now(),by:U(S.me.p).name,place:val('r-place'),text:t,status:'Pending'});feed('Community safety report sent to moderation');toast('Thanks. A moderator will review it.')},
  popia:v=>{S.tickets.unshift({id:nid('S-'),t:Date.now(),who:U(S.me.p).name,sub:v+' (POPIA)',status:'Open',msgs:[v+' submitted from the app.']});audit(U(S.me.p).name,v);toast(v+' logged. We respond within 30 days.')},
- wiz:v=>{ui.wiz={kind:v,step:0,d:{doc:'South African ID',bank:'Absa'},otp:null,otpOk:false,face:0,score:null,bank:0}},
+ wiz:v=>{wizStart(v)},
+ wizBack:()=>{const w=ui.wiz;w.err='';w.step=Math.max(0,w.step-1)},wizGo:v=>{const w=ui.wiz;w.back=w.step;w.step=Number(v);w.err=''},
+ wizSave:()=>{S.wsave=JSON.parse(JSON.stringify(ui.wiz));ui.wiz=null;toast('Saved. Continue any time from the sign-in screen')},
+ wizresume:k=>{ui.wiz=S.wsave;S.wsave=null},wterms:()=>{ui.wiz.d.terms=!ui.wiz.d.terms;ui.wiz.err=''},
+ aulegal:v=>{ui.legal=v||null},auphone:k=>{const a=au(k);a.st='phone';a.err='';a.nf=false},
+ ausignup:k=>{const a=au(k);a.st='type';a.prov=null;a.prof=null;a.err='';a.nf=false},
+ autype:v=>{const [k,t]=v.split(':');au(k).type=t},aulinkold:k=>{const a=au(k);a.st='link';ui.auf=ui.auf||{};ui.auf[k]=''},
+ autypego:k=>{const a=au(k);if(!a.type)return;const pre=a.prof||{};if(a.type==='d'&&S.wsave&&S.wsave.kind==='d'&&!a.prov){ui.wiz=S.wsave;S.wsave=null}else wizStart(a.type,pre,a.prov||null);a.st='id';ui.started=ui.started||{};ui.started[a.type]=true;if(a.type!==k)go(a.type==='d'?'driver':'passenger')},
+ applyDrive:()=>{const u=U(S.me.p),[f,...l]=u.name.split(' ');wizStart('d',{first:f,last:l.join(' '),phone:u.phone,email:u.email,verified:true,from:u.id,terms:false});ui.started=ui.started||{};ui.started.d=true;go('driver')},
  wizClose:()=>{ui.wiz=null},dday:v=>{S.dDay=v==='1'},camOk:()=>{ui.wiz.d.camOk=!ui.wiz.d.camOk;ui.wiz.err=''},dressOk:()=>{ui.wiz.d.dressOk=!ui.wiz.d.dressOk;ui.wiz.err=''},
  wizNext,
- otpSend:()=>{const w=ui.wiz;if(!w.d.phone||!w.d.email){w.err='Enter your mobile number and email first.';return}w.err='';w.otp=String(100000+Math.floor(Math.random()*900000))},
+ otpSend:()=>{const w=ui.wiz;if(!w.d.phone){w.err='Enter your mobile number first.';return}w.err='';w.otp=String(100000+Math.floor(Math.random()*900000))},
  otpCheck:()=>{const w=ui.wiz;if((w.d.code||'').trim()===w.otp){w.otpOk=true;w.err=''}else w.err='That code does not match.'},
  face:()=>{const w=ui.wiz;if(!w.d.selfie){w.err='Upload a selfie first.';return}w.err='';w.face=1},
  bankChk:()=>{const w=ui.wiz;if(!/^\d{8,12}$/.test((w.d.acc||'').replace(/\s/g,''))){w.err='Account numbers are 8 to 12 digits.';return}w.err='';w.bank=1},

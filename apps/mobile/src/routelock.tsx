@@ -181,7 +181,7 @@ export function RouteCheck({ t, onDone }: { t: Trip; onDone: () => void }) {
           <T v="h2">Is everything OK?</T>
           <T v="sm">{`Your car has left the route you chose. Enter your trip PIN within ${left} seconds, or FUO sends help.`}</T>
           <TextInput value={pin} onChangeText={(x) => { const v = x.replace(/\D/g, '').slice(0, 4); setPin(v); if (v.length === 4) answer({ pin: v }); }}
-            keyboardType="number-pad" maxLength={4} autoFocus secureTextEntry accessibilityLabel="Your trip PIN" placeholder="PIN" placeholderTextColor={c.mut}
+            keyboardType="number-pad" maxLength={4} autoFocus secureTextEntry accessibilityLabel="Your trip PIN" placeholder="PIN" placeholderTextColor={c.ph}
             style={{ borderWidth: 1, borderColor: c.line, borderRadius: radius.md, paddingVertical: 12, textAlign: 'center', fontSize: 28, letterSpacing: 12, color: c.ink, fontFamily: font.medium, backgroundColor: c.pan }} />
           <T v="xs">The PIN you showed your driver at pickup.</T>
           {err ? <T v="xs" color={c.sos}>{err}</T> : null}

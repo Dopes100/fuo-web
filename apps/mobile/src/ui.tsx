@@ -53,7 +53,7 @@ export function Input(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ gap: 6 }}>
       {p.label ? <T v="ey">{p.label}</T> : null}
-      <TextInput placeholderTextColor={c.mut} {...p}
+      <TextInput placeholderTextColor={c.ph} {...p}
         style={[{ backgroundColor: c.pan, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15.5, color: c.ink, fontFamily: font.regular }, p.style]} />
     </View>
   );
@@ -79,6 +79,19 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
   return (
     <Pressable onPress={onPress} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? c.ink : c.line, backgroundColor: on ? c.ink : c.pan }}>
       <Text style={{ color: on ? c.bg : c.ink, fontFamily: font.regular, fontSize: 13 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A checkbox with its label (terms, confirmations). */
+export function Check({ on, onPress, children }: { on: boolean; onPress: () => void; children: React.ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+      <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: on ? c.ink : c.line, backgroundColor: on ? c.ink : c.pan, alignItems: 'center', justifyContent: 'center' }}>
+        {on ? <Text style={{ color: c.pan, fontSize: 13, fontFamily: font.bold }}>✓</Text> : null}
+      </View>
+      <Text style={{ flex: 1, fontFamily: font.regular, fontSize: 13.5, lineHeight: 19, color: c.mut }}>{children}</Text>
     </Pressable>
   );
 }
