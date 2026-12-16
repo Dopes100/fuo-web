@@ -1,7 +1,7 @@
 {
   "name": "@fuo/mobile",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.3",
     "expo": "~58.1.3",

@@ -64,3 +64,22 @@ Play Store. Use EAS (it manages the upload key) or add your own keystore for sto
 | App opens but sign-in times out / "Network request failed" | `EXPO_PUBLIC_API_URL` is `localhost` or `http://`. Use the server's HTTPS address |
 
 The build prints `[fuo] ...` warnings when the key or API address is missing.
+
+## If the installed app closes straight away ("FUO keeps stopping")
+
+1. Make sure the APK was built from the latest `main` with `--clean` (or a fresh EAS build).
+   Older builds had R8 strip WorkManager's constructors, which crashes the app at launch,
+   before any FUO screen appears.
+2. JavaScript errors now show on screen ("FUO hit an error" / "Something went wrong")
+   instead of closing the app. Screenshot it and send it.
+3. If the app still just closes, it is a native crash. Connect the phone with USB
+   debugging on and run:
+
+   ```bash
+   adb logcat -c
+   # open the app on the phone, wait for it to close, then:
+   adb logcat -d -b crash > fuo-crash.txt
+   adb logcat -d | grep -E "AndroidRuntime|ReactNativeJS|FATAL" >> fuo-crash.txt
+   ```
+
+   Send `fuo-crash.txt`. The first lines after `FATAL EXCEPTION` name the cause.
