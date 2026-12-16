@@ -16,19 +16,23 @@ type Role = 'rider' | 'driver';
 
 function RoleSwitch({ value, onChange }: { value: Role; onChange: (r: Role) => void }) {
   const { c } = useTheme();
-  const opts: [Role, string][] = [['rider', 'I want to ride'], ['driver', 'I want to drive']];
+  const opts: [Role, string][] = [['rider', 'Ride'], ['driver', 'Drive']];
   return (
-    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: c.pan2 }}>
-      {opts.map(([v, label]) => {
-        const on = value === v;
-        return (
-          <Pressable key={v} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(v)}
-            style={{ flex: 1, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.pan : 'transparent',
-              shadowColor: '#000', shadowOpacity: on ? 0.12 : 0, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: on ? 1 : 0 }}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: on ? c.ink : c.mut }}>{label}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={{ gap: space(2) }}>
+      <T v="sm">I want to</T>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10 }}>
+        {opts.map(([v, label]) => {
+          const on = value === v;
+          return (
+            <Pressable key={v} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`I want to ${label.toLowerCase()}`} onPress={() => onChange(v)}
+              style={{ flex: 1, minHeight: 58, borderRadius: 16, borderWidth: 1.5, borderColor: on ? c.ink : c.line, backgroundColor: c.pan,
+                flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
+              <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: c.ink }}>{label}</Text>
+              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? c.ink : c.line }} />
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -40,6 +44,7 @@ export default function SignIn() {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [as, setAs] = useState<Role>('rider');
+  const [isNew, setIsNew] = useState(false);
   const [challenge, setChallenge] = useState<{ challengeId: string; devCode?: string } | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,7 +57,7 @@ export default function SignIn() {
   const verify = async () => {
     setBusy(true); setErr('');
     try {
-      const r = await api('POST', '/v1/auth/otp/verify', { challengeId: challenge!.challengeId, code, fullName: name || undefined, signUpAs: as, device });
+      const r = await api('POST', '/v1/auth/otp/verify', { challengeId: challenge!.challengeId, code, fullName: (isNew && name) || undefined, signUpAs: as, device });
       await signIn(r.accessToken, r.refreshToken);
       setMode(as);
       router.replace(as === 'driver' ? '/driver' : '/ride');
@@ -67,7 +72,7 @@ export default function SignIn() {
 
       <View style={{ marginTop: space(10), gap: space(2) }}>
         <Text style={{ color: c.ink, fontFamily: font.bold, fontSize: 30, letterSpacing: -0.8 }}>
-          {challenge ? 'Check your phone' : 'Welcome to FUO'}
+          {challenge ? 'Check your phone' : isNew ? 'Create your account' : 'Welcome back'}
         </Text>
         <T v="sm">
           {challenge ? `We sent a 6-digit code to ${phone}.` : drv ? 'Sign in to start driving.' : 'Sign in to continue your journey.'}
@@ -79,8 +84,14 @@ export default function SignIn() {
           <>
             <RoleSwitch value={as} onChange={setAs} />
             <Input label="Phone number" placeholder="e.g. 082 000 0000" keyboardType="phone-pad" value={phone} onChangeText={setPhone} autoComplete="tel" />
-            <Input label="Your name (new accounts only)" placeholder="First and last name" value={name} onChangeText={setName} autoComplete="name" />
-            <Button title="Continue" onPress={send} busy={busy} disabled={phone.replace(/\D/g, '').length < 9} />
+            {isNew ? <Input label="Your name" placeholder="First and last name" value={name} onChangeText={setName} autoComplete="name" /> : null}
+            <Button title="Continue" onPress={send} busy={busy} disabled={phone.replace(/\D/g, '').length < 9 || (isNew && name.trim().length < 2)} />
+            <Text style={{ textAlign: 'center', fontFamily: font.regular, fontSize: 14, color: c.mut }}>
+              {isNew ? 'Already have an account? ' : drv ? 'Not driving with FUO yet? ' : "Don't have an account? "}
+              <Text accessibilityRole="link" onPress={() => setIsNew(!isNew)} style={{ fontFamily: font.semibold, color: c.ink, textDecorationLine: 'underline' }}>
+                {isNew ? 'Sign in' : drv ? 'Apply to drive' : 'Sign up'}
+              </Text>
+            </Text>
           </>
         ) : (
           <>
