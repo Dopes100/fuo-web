@@ -1,6 +1,6 @@
 /**
  * Payment pieces shared by the booking, trip, account and driver screens:
- *  - HoldNote:        the hold wording FUO shows before the rider confirms
+ *  - HoldNote:        the hold wording FUO shows before the rider confirms (a pop-up that fades away)
  *  - BankCheckCard:   3-D Secure - open the bank's page, then FUO asks the gateway how it ended
  *  - TripMoneyCard:   payment status for the trip and every receipt (view items, open PDF, email)
  *  - CardList:        saved cards: make default, remove
@@ -8,7 +8,7 @@
  * All amounts and statuses come from the server; the app never decides that money was received.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { AccessibilityInfo, Animated, Linking, View } from 'react-native';
 import { api } from './api';
 import { useTheme } from './theme';
 import { T, Button, Card, Row, Alert, Chip, errMsg } from './ui';
@@ -22,10 +22,30 @@ const STATUS_TEXT: Record<string, string> = {
 };
 export const paymentStatusText = (s?: string | null) => (s ? STATUS_TEXT[s] ?? s : '');
 
-export function HoldNote({ notice }: { notice?: string }) {
+/** A short pop-up above the payment line: shown when the booking sheet opens and whenever the payment method
+ *  changes (showKey), then fades away after a few seconds so the booking sheet stays uncluttered. */
+export function HoldNote({ notice, showKey }: { notice?: string; showKey?: string }) {
   const { c } = useTheme();
-  if (!notice) return null;
-  return <T v="xs" color={c.mut}>{notice}</T>;
+  const [op] = useState(() => new Animated.Value(0));
+  const [lastKey, setLastKey] = useState<string | undefined>(undefined);
+  const [on, setOn] = useState(false);
+  const key = notice ? showKey ?? '' : undefined;
+  if (key !== undefined && key !== lastKey) { setLastKey(key); setOn(true); }   // new sheet or new payment method: show again
+  useEffect(() => {
+    if (!on) return;
+    if (notice) AccessibilityInfo.announceForAccessibility(notice);
+    Animated.timing(op, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    const t = setTimeout(() => Animated.timing(op, { toValue: 0, duration: 300, useNativeDriver: true }).start(() => setOn(false)), 6000);
+    return () => clearTimeout(t);
+  }, [on, lastKey, notice, op]);
+  if (!notice || !on) return null;
+  return (
+    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: '100%', marginBottom: 10, opacity: op,
+        backgroundColor: c.ink, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 14 }}>
+      <T v="sm" color={c.pan} style={{ textAlign: 'center' }}>{notice}</T>
+    </Animated.View>
+  );
 }
 
 /** The bank asked for 3-D Secure. Open its page; when the rider is back, FUO checks with the gateway. */

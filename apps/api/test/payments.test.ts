@@ -5,6 +5,7 @@
  *   capture retry · signed webhooks and duplicates · disputes · refunds with step-up · receipts · cash
  *   admin payments section (overview, search, CSV, reports, reconciliation, flags)
  */
+import { looksLikeCardData } from '../src/modules/payments/methods';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { setup, T, place, driverSeed } from './helpers.js';
 import { owed } from '../src/modules/payments/ledger.js';
@@ -159,6 +160,10 @@ describe('declines, 3-D Secure and fraud controls', () => {
     const r = await t.call('POST', '/v1/me/payment-methods', tok.visa, { token: '4111 1111 1111 1111', brand: 'Visa', last4: '1111', expMonth: 8, expYear: 2030 });
     expect(r.body.error.code).toBe('raw_card_refused');
     expect((await t.db.query(`SELECT count(*)::int n FROM payment_methods WHERE token LIKE '4111%'`)).rows[0].n).toBe(0);
+    expect(looksLikeCardData('tok_5555555555554444')).toBe(true);     // a card number tucked inside a "token"
+    expect(looksLikeCardData('4111-1111-1111-1111')).toBe(true);
+    expect(looksLikeCardData('tok_test_1797378000123')).toBe(false);  // a timestamp in a token is not a card number
+    expect(looksLikeCardData('tok_test_lq3x9a')).toBe(false);
     const { r: b } = await book('visa');
     const pm = (await hold(b.body.id)).payment_method_id;
     expect((await t.call('DELETE', `/v1/me/payment-methods/${pm}`, tok.visa)).body.error.code).toBe('method_in_use');

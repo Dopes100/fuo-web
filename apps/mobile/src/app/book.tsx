@@ -113,6 +113,7 @@ export default function Book() {
   const [heard, setHeard] = useState('');
   const [bookErr, setBookErr] = useState<{ code: string; msg: string; tripId?: string } | null>(null);   // shown right above the button
   const [pm, setPm] = useState<PayMethods>(null);   // the card or wallet shown on the payment line
+  const payCardId = (pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0])?.id;   // the hold pop-up shows again when this changes
   useFocusEffect(useCallback(() => { api<any>('GET', '/v1/me/payment-methods').then(setPm).catch(() => {}); }, []));
   useEffect(() => { setBookErr(null); }, [sel, when, opt]);
 
@@ -508,7 +509,7 @@ export default function Book() {
               </View>
             ) : null}
             <PayLine pm={pm} />
-            {!orgId && sel !== 'escort' ? <HoldNote notice={chosen.holdNotice} /> : null}
+            {!orgId && sel !== 'escort' ? <HoldNote notice={payCardId ? chosen.holdNotice : undefined} showKey={payCardId} /> : null}
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}

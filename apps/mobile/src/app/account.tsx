@@ -22,7 +22,7 @@ export default function Account() {
 
   // TEST MODE ONLY. In production the card is collected by the payment gateway's own SDK / hosted form
   // (Peach or Paystack) and only the token it returns is sent here. See docs/STATUS.md.
-  const addTestCard = () => api('POST', '/v1/me/payment-methods', { token: `tok_test_${Date.now()}`, brand: 'Visa', last4: '4242', expMonth: 12, expYear: 2030 }).then(load).catch((e) => setErr(errMsg(e)));
+  const addTestCard = () => api('POST', '/v1/me/payment-methods', { token: `tok_test_${Date.now().toString(36)}`, brand: 'Visa', last4: '4242', expMonth: 12, expYear: 2030 }).then(load).catch((e) => setErr(errMsg(e)));
   const topUp = () => api('POST', '/v1/me/wallet/top-up', { cents: 20000, idempotencyKey: Crypto.randomUUID() }).then(load).catch((e) => setErr(errMsg(e)));
 
   return (

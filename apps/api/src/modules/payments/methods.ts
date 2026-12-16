@@ -14,9 +14,17 @@ const NEW_CARDS_PER_DAY = 5;
 const FLAG_AT = 3;
 
 /** Anything that looks like a raw card number (or a CVV-sized field) is refused outright, never stored or logged. */
+const luhn = (d: string) => {
+  let sum = 0;
+  for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2) { n *= 2; if (n > 9) n -= 9; } sum += n; }
+  return sum % 10 === 0;
+};
+/** Anything that could be a card number: all digits (12 to 19), or a 13 to 19 digit run inside the token that passes
+ *  the card checksum. Gateway tokens with other long numbers (ids, timestamps) are not refused. */
 export function looksLikeCardData(token: string) {
-  const digits = token.replace(/[\s-]/g, '');
-  return /^\d{12,19}$/.test(digits) || /\d{13,}/.test(token.replace(/[\s-]/g, ''));
+  const t = token.replace(/[\s-]/g, '');
+  if (/^\d{12,19}$/.test(t)) return true;
+  return (t.match(/\d{13,}/g) ?? []).some((run) => run.length <= 19 && luhn(run));
 }
 
 export async function listMethods(ctx: Ctx, user: AuthUser) {
