@@ -171,15 +171,16 @@ export function TripPassButton({ t, onOpen }: { t: Trip; onOpen: () => void }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5 }}>Trip pass</Text>
-        <Text style={{ color: c.mut, fontSize: 12.5 }}>{t.status === 'in_progress' ? 'Route, car, driver checks and fare' : 'PIN, car, plate and driver checks'}</Text>
+        <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5 }}>{t.status === 'in_progress' ? 'Route, car and driver checks' : 'PIN, car and driver checks'}</Text>
       </View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0.85 }}><Barcode seed={t.ref} color={c.ink} scale={0.42} /></View>
       <Text style={{ color: c.mut, fontSize: 20 }}>›</Text>
     </Pressable>
   );
 }
 
 /** Boarding-pass style barcode drawn from the trip reference. Decorative: it is not meant to be scanned. */
-function Barcode({ seed, color }: { seed: string; color: string }) {
+function Barcode({ seed, color, scale = 1 }: { seed: string; color: string; scale?: number }) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return (h >>> 0) / 4294967296; };
@@ -188,8 +189,8 @@ function Barcode({ seed, color }: { seed: string; color: string }) {
   while (x < 110) { const w = 1 + Math.floor(rnd() * 3), g = 1 + Math.floor(rnd() * 2.4); bars.push({ x, w }); x += w + g; }
   bars.push({ x: 114, w: 1 }, { x: 116, w: 2 });
   return (
-    <View style={{ width: 118, height: 28 }}>
-      {bars.map((b, i) => <View key={i} style={{ position: 'absolute', left: b.x, width: b.w, top: 0, bottom: 0, backgroundColor: color }} />)}
+    <View style={{ width: 118 * scale, height: scale < 1 ? 20 : 28 }}>
+      {bars.map((b, i) => <View key={i} style={{ position: 'absolute', left: b.x * scale, width: Math.max(0.75, b.w * scale), top: 0, bottom: 0, backgroundColor: color }} />)}
     </View>
   );
 }
