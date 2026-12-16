@@ -1,6 +1,7 @@
 // FUO staff console: sign-in, role-based navigation and section loading.
 import * as api from './api.js';
 import { html, set, ic, toast, errMsg, ROLE_LABEL } from './ui.js';
+import { appDownloadPanel, appDownloadCompact } from './download.js';
 import control from './sections/control.js';
 import drivers from './sections/drivers.js';
 import verifications from './sections/verifications.js';
@@ -53,6 +54,7 @@ function showSignIn(msg) {
   if (cleanup) { cleanup(); cleanup = null; }
   clearInterval(badgeTimer);
   set($who, '');
+  set(document.getElementById('getapp'), '');
   set($app, html`<div class="signin"><div class="card">
     <svg class="logo" viewBox="0 -12 1322 384" role="img" aria-label="FUO"><g fill="currentColor"><path d="M0 0h356v52H58v46H0zM0 145h266v51H58v164H0z"/><path d="M405 0h58v200a137 112 0 0 0 274 0V0h58v200a195 160 0 0 1-390 0z"/><path fill-rule="evenodd" d="M1027 -8a189 188 0 1 0 0.01 0zM1027 49a131 131 0 1 1-0.01 0z"/><path d="M1262 304h58v56h-58z"/></g></svg>
     <h1>Staff sign-in</h1><p class="mut" style="margin-top:8px">For FUO staff: control room, help desk, approvals, payments and company accounts.</p>
@@ -64,7 +66,7 @@ function showSignIn(msg) {
       <button class="btn brand full xl" type="submit">Sign in</button>
     </form>
     <p class="note">Five wrong passwords lock the account for a while. You stay signed in until you close this tab.</p>
-  </div></div>`);
+  </div>${appDownloadPanel()}</div>`);
   const form = document.getElementById('si');
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -100,6 +102,7 @@ async function start() {
   set($who, html`<span class="nm"><b>${me.full_name || me.email || 'Staff member'}</b><span>${r.filter((x) => STAFF_ROLES.includes(x)).map((x) => ROLE_LABEL[x]).join(', ')}</span></span>
     <button class="btn" type="button" id="signout">${ic('power')}Sign out</button>`);
   document.getElementById('signout').onclick = () => api.signOut();
+  set(document.getElementById('getapp'), appDownloadCompact());
   window.removeEventListener('hashchange', route);
   window.addEventListener('hashchange', route);
   route();

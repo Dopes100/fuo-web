@@ -8,6 +8,7 @@ import { api } from '../api';
 import { useSession } from '../session';
 import { useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Alert, errMsg } from '../ui';
+import { AppDownloadCard } from '../app-download';
 import { NavBar } from '../nav';
 import { R } from '../money';
 import { CardList, HoldInfoSheet } from '../payments';
@@ -66,6 +67,7 @@ export default function Account() {
           <Button title={mode === 'driver' ? 'Switch to riding' : 'Switch to driving'} kind="acc" onPress={() => { const m = mode === 'driver' ? 'rider' : 'driver'; setMode(m); router.replace(m === 'driver' ? '/driver' : '/ride'); }} />
         ) : null}
         <Button title="Sign out" kind="ghost" onPress={() => signOut().then(() => router.replace('/sign-in'))} />
+        <AppDownloadCard />
         {err ? <Alert tone="sos" title={err} /> : null}
       </Screen>
       <NavBar />
