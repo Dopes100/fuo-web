@@ -1,4 +1,5 @@
 import { requireUpload } from '../uploads/service.js';
+import { driverLaunchOffer } from '../../lib/settings.js';
 import { driverEarnings } from '../payments/earnings.js';
 import { riderNeedsView } from '../trips/access.js';
 import { photoFor } from '../vehiclelib/service.js';
@@ -41,7 +42,7 @@ export async function profile(ctx: Ctx, user: AuthUser) {
   if (!dp) throw forbidden('Not registered as a driver');
   const r = await readiness(ctx, user.id);
   const online = !!(await ctx.redis.exists(`driver:${user.id}:state`));
-  return { ...dp, online, readiness: r };
+  return { ...dp, online, readiness: r, launchOffer: await driverLaunchOffer(ctx.db, user.id) };
 }
 
 export async function goOnline(ctx: Ctx, user: AuthUser, at: LatLng) {
@@ -122,5 +123,9 @@ export async function currentOffer(ctx: Ctx, user: AuthUser) {
   if (!o) return o;
   // Blind, guide dog, deaf: the driver knows before accepting.
   const { rider_needs, ...rest } = o;
-  return { ...rest, riderNeeds: riderNeedsView(rider_needs) };
+  // The commission this driver would pay if they accept (the launch offer is applied at accept).
+  const lo = await driverLaunchOffer(ctx.db, user.id);
+  const std = Number(o.platform_fee_bps);
+  const launch = lo.active && lo.feeBps < std;
+  return { ...rest, platform_fee_bps: launch ? lo.feeBps : std, launchOffer: launch ? { feeBps: lo.feeBps, rideNumber: lo.used + 1, rides: lo.rides } : null, riderNeeds: riderNeedsView(rider_needs) };
 }

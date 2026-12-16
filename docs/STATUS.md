@@ -42,6 +42,7 @@ Labels used here:
 | Prices for every class, airport fee, passengers, multi-stop | ✅ | |
 | Executive Shuttle multi-day hire | ✅ | |
 | 20% / 80% split; admin can change it (audited, new trips only) | ✅ | |
+| Launch offer for new drivers: FUO takes 10% (driver keeps 90%) on each driver's first 20 rides, then 20% | ✅ | Setting `launch_offer` (`active`, `feeBps`, `rides`); admin `GET/PUT /v1/admin/settings/launch-offer` (step-up code, audited). The rate is fixed on the trip when the driver accepts (`trips.launch_offer`, `standard_fee_bps`); a trip passed to another driver goes back to the standard rate; a cancelled ride frees its place. Shown to drivers on the home card, every offer ("Launch ride 3 of 20 · you keep 90%") and the trip-complete screen (demo + app). Ride-hailing trips only: Getaway bookings use the standard rate. Tests: `test/launch-offer.test.ts` (5). The 20-ride count runs per driver with no end date; set `active: false` to end the offer. |
 | Booking: now, scheduled, for someone else, company account | ✅ | |
 | Driver matching, offers, women-only rides | ✅ | |
 | Nearest drivers first, widening circles | ✅ | Offers go one driver at a time, nearest first. The search widens 1.5 → 3 → 5 → 8 → 12 km only when no closer suitable driver is free or all said no. 15 s per driver. Tested with drivers at 1, 4 and 10 km. Circles set in `.env` (`DISPATCH_RINGS_M`). |
@@ -79,7 +80,7 @@ Labels used here:
 
 ## Matching other ride-hailing apps (added 15 December 2026)
 
-Checked against what riders and drivers expect from the big ride-hailing apps. Money rule everywhere: **FUO keeps 20% of the fare, the driver gets 80%**, plus 100% of tips and waiting fees.
+Checked against what riders and drivers expect from the big ride-hailing apps. Money rule everywhere: **FUO keeps 20% of the fare, the driver gets 80%**, plus 100% of tips and waiting fees. During the launch offer a driver keeps 90% on their first 20 rides.
 
 | Feature | Status | Notes |
 |---|---|---|

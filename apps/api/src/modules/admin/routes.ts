@@ -6,7 +6,7 @@ import { route, IdParam, LatLng } from '../../http/route.js';
 import { one, many, tx } from '../../db/pool.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
-import { platformFeeBps } from '../../lib/settings.js';
+import { platformFeeBps, launchOffer } from '../../lib/settings.js';
 import * as pay from '../payments/service.js';
 import * as hz from '../hotspots/service.js';
 
@@ -111,6 +111,19 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`, [JSON.stringify(body.platformFeeBps), user.id]);
     await audit(c, user, 'settings.platform_fee_changed', 'platform_settings', 'platform_fee_bps', { from: old, to: body.platformFeeBps, reason: body.reason });
     return { platformFeeBps: body.platformFeeBps, previous: old };
+  }); });
+
+  route(app, ctx, { method: 'GET', url: '/v1/admin/settings/launch-offer', tags, roles, summary: 'Launch offer for new drivers: commission on their first rides (default 10% on 20 rides)' },
+    async () => launchOffer(ctx.db));
+  route(app, ctx, { method: 'PUT', url: '/v1/admin/settings/launch-offer', tags, roles, summary: 'Change or stop the launch offer. Applies to trips accepted from now on; audited.',
+    body: z.object({ active: z.boolean(), feeBps: z.number().int().min(0).max(5000), rides: z.number().int().min(0).max(1000), reason: z.string().min(5).max(300) }) },
+  async ({ user, body, req }) => { await requireStepUp(ctx, user, 'commission', req.headers[STEP_UP_HEADER]); return tx(ctx.db, async (c) => {
+    const old = await launchOffer(c);
+    const next = { active: body.active, feeBps: body.feeBps, rides: body.rides };
+    await c.query(`INSERT INTO platform_settings (key, value, description, updated_by, updated_at) VALUES ('launch_offer', $1, 'Launch offer for new drivers', $2, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`, [JSON.stringify(next), user.id]);
+    await audit(c, user, 'settings.launch_offer_changed', 'platform_settings', 'launch_offer', { from: old, to: next, reason: body.reason });
+    return { ...next, previous: old };
   }); });
 
   // Money

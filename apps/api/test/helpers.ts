@@ -23,7 +23,7 @@ export const place = (k: string) => { const p = data.places.find((x: any) => x.k
 export const driverSeed = (k: string) => data.drivers.find((x: any) => x.key === k)!;
 export const hotspot = (k: string) => data.hotspots.find((x: any) => x.key === k)!;
 
-export async function setup() {
+export async function setup(opts: { launchOffer?: boolean } = {}) {
   const cfg = loadConfig({
     NODE_ENV: 'test', OTP_DEV_ECHO: true, RATE_LIMIT_PER_MIN: 100000, MAX_DISPATCH_ATTEMPTS: 3, OFFER_TIMEOUT_S: 15,
     DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://fuo:fuo@localhost:5432/fuo_test',
@@ -32,6 +32,9 @@ export async function setup() {
   const db = createPool(cfg.DATABASE_URL);
   await migrate(db, { reset: true });
   await seed(db, { staffPassword: STAFF_PASSWORD });
+  // Most suites check the standard 20% / 80% split, so the launch offer for new drivers is off unless a suite turns it on
+  // (test/launch-offer.test.ts does, through the admin endpoint).
+  if (!opts.launchOffer) await db.query(`UPDATE platform_settings SET value = jsonb_set(value, '{active}', 'false') WHERE key = 'launch_offer'`);
   const redis = new Redis(cfg.REDIS_URL);
   await redis.flushdb();
   const clock = { t: Date.now() };

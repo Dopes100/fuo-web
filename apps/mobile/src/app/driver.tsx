@@ -6,7 +6,7 @@ import { NavMap } from '../navmap';
 import { DriverRouteNote } from '../routelock';
 import { DriverCancel } from '../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Switch } from 'react-native';
+import { View, Switch, Text } from 'react-native';
 import * as Location from 'expo-location';
 import { api, Offer, Trip } from '../api';
 import { subscribe, send } from '../realtime';
@@ -94,6 +94,7 @@ export default function Driver() {
           <View><T v="ey">FUO Driver</T><T v="h2">{online ? 'You are online' : 'You are offline'}</T></View>
           <Switch value={online} onValueChange={toggle} disabled={!ready || !!trip} trackColor={{ true: c.ok, false: c.line }} />
         </Row>
+        {me.launchOffer?.active ? <LaunchOfferCard o={me.launchOffer} /> : null}
         {!ready ? (
           <Card>
             <T v="h3">Before you can drive</T>
@@ -106,6 +107,7 @@ export default function Driver() {
           <Card selected>
             <Row style={{ justifyContent: 'space-between' }}><T v="ey">New trip · {offer.ride_class}</T><T v="h3" color={left < 6 ? c.sos : c.ink}>{left}s</T></Row>
             <T v="h2">{`You earn ${R(driverShare(offer.fare_cents, offer.platform_fee_bps) + offer.waiting_fee_cents)}`}</T>
+            {offer.launchOffer ? <T v="sm" color={c.ok}>{`Launch ride ${offer.launchOffer.rideNumber} of ${offer.launchOffer.rides} · you keep ${100 - offer.launchOffer.feeBps / 100}%`}</T> : null}
             <T v="sm">{`Fare ${R(offer.fare_cents)} · FUO fee ${offer.platform_fee_bps / 100}%${offer.waiting_fee_cents ? ` · +${R(offer.waiting_fee_cents)} waiting fee (all yours)` : ''}`}</T>
             <T v="h3">{offer.pickup_address}</T>
             <T v="sm">{`${km(offer.distance_m)} away · ${offer.pax} ${offer.pax > 1 ? 'people' : 'person'}`}</T>
@@ -175,6 +177,24 @@ export default function Driver() {
         {err ? <Alert tone="sos" title={err} /> : null}
       </Screen>
       <NavBar />
+    </View>
+  );
+}
+
+/** Launch offer for new drivers: a lower FUO fee on their first rides. Numbers come from GET /v1/driver/me. */
+function LaunchOfferCard({ o }: { o: { driverPercent: number; rides: number; used: number; left: number } }) {
+  return (
+    <View accessibilityLabel={`Launch offer: keep ${o.driverPercent}% on your first ${o.rides} rides. ${o.left} left.`}
+      style={{ backgroundColor: '#201E19', borderRadius: 18, padding: 16, gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Text style={{ color: '#D9BE86', fontSize: 11, letterSpacing: 1.4, fontWeight: '700' }}>LAUNCH OFFER</Text>
+        <Text style={{ color: '#ffffffb3', fontSize: 12.5 }}>{`${o.left} of ${o.rides} rides left`}</Text>
+      </View>
+      <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>{`Keep ${o.driverPercent}%`}<Text style={{ color: '#ffffffb3', fontSize: 15, fontWeight: '500' }}>{` on your first ${o.rides} rides`}</Text></Text>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: '#ffffff26', overflow: 'hidden' }}>
+        <View style={{ width: `${Math.min(100, (o.used / o.rides) * 100)}%`, height: 6, backgroundColor: '#D9BE86' }} />
+      </View>
+      <Text style={{ color: '#ffffff99', fontSize: 12 }}>{'Then the standard FUO fee of 20% applies. Tips and waiting fees are always 100% yours.'}</Text>
     </View>
   );
 }

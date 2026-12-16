@@ -139,4 +139,4 @@ export interface Trip {
     dueAt: string | null; late: boolean; stillOkAsked: boolean; security: 'control_room' | 'recovery' | null;
   } | null;
 }
-export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null }
+export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null; launchOffer?: { feeBps: number; rideNumber: number; rides: number } | null }

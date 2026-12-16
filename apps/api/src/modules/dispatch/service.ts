@@ -7,6 +7,7 @@
  * database allows only one pending offer per trip and per driver.
  */
 import type { Ctx } from '../../context.js';
+import { driverLaunchOffer } from '../../lib/settings.js';
 import { riderNeedsView } from '../trips/access.js';
 import { ch } from '../../context.js';
 import { one, many, tx, Tx } from '../../db/pool.js';
@@ -189,6 +190,14 @@ export async function respond(ctx: Ctx, driverId: string, offerId: string, accep
     const v = await one(c, 'SELECT id FROM vehicles WHERE driver_id = $1 AND active', [driverId]);
     await c.query(`UPDATE trip_offers SET status = 'accepted', responded_at = now() WHERE id = $1`, [offerId]);
     await c.query(`UPDATE trips SET status = 'accepted', driver_id = $2, vehicle_id = $3, accepted_at = now() WHERE id = $1`, [t.id, driverId, v?.id ?? null]);
+    // Launch offer: a lower commission on this driver's first rides, fixed on the trip now. A trip that moved
+    // from another driver goes back to the standard rate first, so the offer never carries over.
+    await c.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [driverId]);
+    const std = t.standard_fee_bps ?? t.platform_fee_bps;
+    const lo = await driverLaunchOffer(c, driverId);
+    const useOffer = lo.active && lo.feeBps < std;
+    await c.query('UPDATE trips SET platform_fee_bps = $2, launch_offer = $3, standard_fee_bps = $4 WHERE id = $1',
+      [t.id, useOffer ? lo.feeBps : std, useOffer, useOffer ? std : t.standard_fee_bps]);
     // A trip that moved to a new driver (the first one cancelled or was late) gets a fresh PIN.
     await c.query(`INSERT INTO pins (trip_id, pin) VALUES ($1,$2)
       ON CONFLICT (trip_id) DO UPDATE SET pin = EXCLUDED.pin, attempts = 0, verified_at = NULL, duress_at = NULL`, [t.id, newPin(randomInt)]);
