@@ -158,10 +158,11 @@ button.rlh{cursor:pointer}button.rlh:disabled{cursor:default}
 .m-amb{fill:none;stroke:#f08a24;opacity:.55}
 .zfx{position:absolute;inset:0;pointer-events:none;z-index:20;border-radius:inherit}
 .zfx.red{background:#e3342f;animation:zred 1s ease-in-out infinite}
+.zfx.red.calm{background:none;animation:zredc 2.4s ease-in-out infinite}
 .zfx.red::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 7px #ff3b30,inset 0 0 70px 14px #ff3b30cc}
 .zfx.amber{box-shadow:inset 0 0 0 5px #f59e0b,inset 0 0 90px 22px #f59e0b88;background:#f59e0b14;animation:zamb 1.8s ease-in-out infinite}
 .zfx.green{box-shadow:inset 0 0 0 5px #1fb36b,inset 0 0 90px 24px #1fb36b88;background:#1fb36b26;animation:zgrn 3s ease-out forwards}
-@keyframes zred{0%,100%{opacity:.08}50%{opacity:.42}}
+@keyframes zred{0%,100%{opacity:.08}50%{opacity:.42}}@keyframes zredc{0%,100%{opacity:.45}50%{opacity:.85}}
 @keyframes zamb{0%,100%{opacity:.45}50%{opacity:1}}
 @keyframes zgrn{0%{opacity:1}16%{opacity:.25}32%{opacity:1}50%{opacity:.25}66%{opacity:.8}100%{opacity:0}}
 .zbar{position:absolute;left:12px;right:12px;top:50px;z-index:21;border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;font-size:calc(12px*var(--fs));line-height:1.35;box-shadow:0 10px 30px -10px #0008}
@@ -173,7 +174,7 @@ button.rlh{cursor:pointer}button.rlh:disabled{cursor:default}
 .zpill .i{width:15px;height:15px}
 .night .zpill{top:182px;bottom:auto;left:auto;right:12px}
 .zdot{animation:zamb 1s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){.zfx{animation:none!important}.zfx.red{opacity:.3}.zfx.green{opacity:.6}.zdot{animation:none}}
+@media(prefers-reduced-motion:reduce){.zfx{animation:none!important}.zfx.red{opacity:.3}.zfx.red.calm{opacity:.7}.zfx.green{opacity:.6}.zdot{animation:none}}
 .sheet{background:var(--pan);border-radius:26px 26px 0 0;margin:-26px -16px 0;padding:10px 16px 6px;position:relative;z-index:2;box-shadow:0 -10px 30px -18px #0005}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
 .card{background:var(--pan);border-radius:var(--r);padding:16px;margin-top:12px;box-shadow:var(--sh)}
@@ -1972,7 +1973,7 @@ function zoneUI(k){
  if(k==='p'&&!(t&&t.state==='ontrip')&&z.z==='green')return '';
  const el=Date.now()-z.t,ph=p=>`animation-delay:-${Date.now()%p}ms`;
  const h=z.h,km=z.d!=null?(z.d*KM).toFixed(1):'';
- if(z.z==='red')return `<div class="zfx red" style="${ph(1000)}"></div><div class="zbar red" role="alert">${ic('alert')}<div><b>High-risk zone · ${esc(h.label)}</b>Keep doors locked and windows up. ${k==='d'?'Don\'t stop for anyone; the control room is watching.':'Don\'t open the door until you arrive.'} SOS is one tap away.</div></div>`;
+ if(z.z==='red')return `<div class="zfx red${el>2600?' calm':''}" style="${el>2600?ph(2400):ph(1000)}"></div><div class="zbar red" role="alert">${ic('alert')}<div><b>High-risk zone · ${esc(h.label)}</b>Keep doors locked and windows up. ${k==='d'?'Don\'t stop for anyone; the control room is watching.':'Don\'t open the door until you arrive.'} SOS is one tap away.</div></div>`;
  if(z.z==='amber')return `<div class="zfx amber" style="${ph(1800)}"></div><div class="zbar amber" role="status">${ic('alert')}<div><b>${k==='p'&&!(t&&t.state==='ontrip')?'Pickup is near':'Approaching'} a high-risk zone · ${km} km</b>${esc(h.label)}, ${h.n} verified reports in 30 days.${live&&t.state==='ontrip'&&!t.avoid?`<br><button class="btn" data-a="avoid">${ic('route')}Avoid this zone</button>`:''}</div></div>`;
  if(!live&&!(k==='p'&&t&&t.state==='ontrip'))return '';
  if(el<3200&&!z.first)return `<div class="zfx green" style="animation-delay:-${el}ms"></div><div class="zbar green" role="status">${ic('shieldc')}<div><b>Safe zone</b>You've left the high-risk area. No recent reports here.</div></div>`;
