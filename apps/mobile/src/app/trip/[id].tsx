@@ -4,12 +4,13 @@ import { ChangeDestination } from '../../promo';
 import { RiderCancel } from '../../cancel';
 import { RouteSummary, ReferralStrip, RideDetailsSheet, TripPassButton } from '../../ridedetails';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, View, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, Trip } from '../../api';
 import { subscribe } from '../../realtime';
-import { carRear, font, radius, useTheme } from '../../theme';
+import { radius, useTheme } from '../../theme';
+import { CarDot } from '../../cardot';
 import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../../ui';
 import { SosButton, SosNote } from '../../sos';
 import { TripChat } from '../../chat';
@@ -79,7 +80,7 @@ function Radar({ bottom }: { bottom: number }) {
   );
 }
 
-/** Compass bearing (degrees) from a to b, to point the 3D map the way the car is driving. */
+/** Compass bearing (degrees) from a to b, to point the car marker the way it is driving. */
 function bearing(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
   const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
@@ -90,7 +91,7 @@ export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const [t, setT] = useState<Trip | null>(null);
-  const [car, setCar] = useState<{ lat: number; lng: number } | null>(null);
+  const [car, setCar] = useState<{ lat: number; lng: number; heading: number } | null>(null);
   const [zone, setZone] = useState<{ zone: string; label?: string } | null>(null);
   const [receipt, setReceipt] = useState<any>(null);
   const [rated, setRated] = useState(false);
@@ -112,8 +113,6 @@ export default function TripScreen() {
     if (wasSearching.current && !s) { enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }
     wasSearching.current = s;
   }, [status, enter]);
-  const [tilt, setTilt] = useState(true);                // 3D: tilted, heading-up, buildings on, following the car
-  const heading = useRef(0);
   const map = useRef<MapView>(null);
   const moving = useRef(false);
 
@@ -136,18 +135,17 @@ export default function TripScreen() {
     if (ev.tripId !== id) return;
     if (['trip_status', 'payment', 'gps_poor', 'gps_ok', 'parcel_photo', 'route_check', 'route_sos', 'route_changed', 'destination_changed'].includes(ev.type)) load();
     if (ev.type === 'driver_location') {
-      setCar((prev) => { if (typeof ev.heading === 'number') heading.current = ev.heading; else if (prev) heading.current = bearing(prev, ev); return { lat: ev.lat, lng: ev.lng }; }); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
+      setCar((prev) => ({ lat: ev.lat, lng: ev.lng, heading: typeof ev.heading === 'number' ? ev.heading : prev ? bearing(prev, ev) : 0 })); if (ev.zone) setZone({ zone: ev.zone, label: ev.zoneLabel }); }
   }), [id, load]);
   useEffect(() => {
     const at = car ?? t?.pickup;
     const searchingNow = !car && (t?.status === 'requested' || t?.status === 'offered');
     if (!follow || !at) return;
     moving.current = true;
-    if (car && tilt && map.current?.animateCamera) map.current.animateCamera({ center: { latitude: at.lat, longitude: at.lng }, pitch: 55, heading: heading.current, zoom: 16.5 }, { duration: 800 });
     // While searching, the pickup sits in the middle of the map above the lowered sheet, under the pulse.
-    else map.current?.animateToRegion({ latitude: at.lat - (searchingNow ? 0.03 * (SEARCH_PEEK / 2) / Math.max(winH, 1) : 0), longitude: at.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 500);
+    map.current?.animateToRegion({ latitude: at.lat - (searchingNow ? 0.03 * (SEARCH_PEEK / 2) / Math.max(winH, 1) : 0), longitude: at.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 500);
     setTimeout(() => { moving.current = false; }, 700);
-  }, [car, t?.pickup?.lat, t?.status, follow, tilt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [car, t?.pickup?.lat, t?.status, follow]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (t?.status === 'completed' && !receipt) api('GET', `/v1/me/receipts/${id}`).then(setReceipt).catch(() => {}); }, [t?.status, id, receipt]);
 
   if (!t) return <Screen><T v="h2">Loading trip…</T>{err ? <Alert tone="sos" title={err} /> : null}</Screen>;
@@ -293,16 +291,16 @@ export default function TripScreen() {
   return (
     <MapSheet snap={snap} onSnap={setSnap} peek={searching ? SEARCH_PEEK : live ? 290 : 200} header={header}
       map={
-        <MapView ref={map} style={{ flex: 1 }} zoomEnabled scrollEnabled rotateEnabled={tilt} pitchEnabled={tilt} showsBuildings
+        <MapView ref={map} style={{ flex: 1 }} zoomEnabled scrollEnabled rotateEnabled={false} pitchEnabled={false} showsBuildings={false}
           initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
           onPanDrag={() => { if (!moving.current) setFollow(false); }}>
           {!searching && t.routeLock?.line?.length ? <Polyline coordinates={t.routeLock.line.map(([a, b]) => ({ latitude: a, longitude: b }))} strokeColor={c.route} strokeWidth={5} /> : null}
           <Marker coordinate={{ latitude: t.pickup.lat, longitude: t.pickup.lng }} title="Pickup" description={t.pickup.address} pinColor={c.ink} />
           {t.dropoff.lat != null ? <Marker coordinate={{ latitude: t.dropoff.lat!, longitude: t.dropoff.lng! }} title="Destination" description={t.dropoff.address} pinColor={c.acc} /> : null}
-          {car && tilt ? (
+          {car ? (
             <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined}
-              anchor={{ x: 0.5, y: 0.62 }} flat={false} tracksViewChanges={false}><Image source={carRear} style={{ width: 56, height: 49 }} resizeMode="contain" /></Marker>
-          ) : car ? <Marker coordinate={{ latitude: car.lat, longitude: car.lng }} title={t.driver?.plate} description={t.driver ? `${t.driver.colour} ${t.driver.vehicle}` : undefined} pinColor={c.ok} /> : null}
+              anchor={{ x: 0.5, y: 0.5 }} flat rotation={car.heading} tracksViewChanges={false}><CarDot /></Marker>
+          ) : null}
         </MapView>
       }
       overlay={<>{searching ? <Radar bottom={SEARCH_PEEK} /> : null}{!follow ? (
@@ -312,11 +310,7 @@ export default function TripScreen() {
           </View>
         </MapButton>
       ) : null}
-      {car ? (
-        <MapButton label={tilt ? 'Flat map' : '3D map'} onPress={() => setTilt(!tilt)} style={{ position: 'absolute', right: 16, top: follow ? 48 : 104 }}>
-          <Text style={{ fontFamily: font.bold, fontSize: 12, color: c.ink }}>{tilt ? '2D' : '3D'}</Text>
-        </MapButton>
-      ) : null}</>}>
+      </>}>
       {body}
     </MapSheet>
   );
