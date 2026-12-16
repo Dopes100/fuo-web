@@ -46,7 +46,7 @@ describe('pricing matches the prototype', () => {
       const pax = DEFAULT_RULES.maxPax[c.key] ? Math.min(n, DEFAULT_RULES.maxPax[c.key]) : 1;
       const o = { childSeats: Math.floor(rnd() * 3), pet: rnd() < 0.3, escortVehicles: 1 + Math.floor(rnd() * 3) };
       const air = rnd() < 0.3, pass = rnd() < 0.3;
-      const ours = quote({ cls: c, distanceM: km * 1000, pax, options: o, isAirport: air, passActive: pass, platformFeeBps: 1800 });
+      const ours = quote({ cls: c, distanceM: km * 1000, pax, options: o, isAirport: air, passActive: pass, platformFeeBps: 2000 });
       const theirs = P_priceOf(km, proto(c), pax, { child: o.childSeats, pet: o.pet, esc: o.escortVehicles }, air, pass);
       const msg = `${c.key} ${km}km pax${pax} ${JSON.stringify(o)} air=${air} pass=${pass}`;
       // The prototype rounds in floating point: e.g. 59.3 × 24 = 1423.1999…, so an exact half (R1822.75)
@@ -64,14 +64,14 @@ describe('pricing matches the prototype', () => {
     expect(distanceFare(C('saver'), 10000, 1)).toBe(9700);        // R12 + 10 km × R8.50
     expect(distanceFare(C('business'), 10000, 6)).toBe(34400);      // (R35 + 10 × R24) × 1.25 = R343.75 -> R344.00 (prototype rounds halves up)
     expect(paxMultiplier('shuttle', 8)).toBe(0.82);
-    const air = quote({ cls: C('economy'), distanceM: 17300, pax: 1, options: {}, isAirport: true, passActive: false, platformFeeBps: 1800 });
+    const air = quote({ cls: C('economy'), distanceM: 17300, pax: 1, options: {}, isAirport: true, passActive: false, platformFeeBps: 2000 });
     expect(air.fareCents % 500).toBe(0);
     expect(air.fixed).toBe(true);
   });
 
   it('FUO VIP Escort: R2,000 base + R45/km for each escort vehicle, nothing else added', () => {
     const q = (km: number, n: number, extra: Partial<Parameters<typeof quote>[0]> = {}) =>
-      quote({ cls: C('escort'), distanceM: km * 1000, pax: 1, options: { escortVehicles: n }, isAirport: false, passActive: false, platformFeeBps: 1800, ...extra });
+      quote({ cls: C('escort'), distanceM: km * 1000, pax: 1, options: { escortVehicles: n }, isAirport: false, passActive: false, platformFeeBps: 2000, ...extra });
     expect(q(6, 1).fareCents).toBe(227000);            // R2,000 + 6 km × R45 (the client's example)
     expect(q(0, 1).fareCents).toBe(200000);            // the base is always paid
     expect(q(50, 1).fareCents).toBe(425000);           // R2,000 + 50 km × R45
@@ -103,14 +103,14 @@ describe('pricing matches the prototype', () => {
   });
 
   it('deliveries never get child-seat, pet, airport or Pass adjustments', () => {
-    const q = quote({ cls: C('parcel'), distanceM: 8000, pax: 1, options: { childSeats: 2, pet: true, waitUntilInside: true }, isAirport: true, passActive: true, platformFeeBps: 1800 });
+    const q = quote({ cls: C('parcel'), distanceM: 8000, pax: 1, options: { childSeats: 2, pet: true, waitUntilInside: true }, isAirport: true, passActive: true, platformFeeBps: 2000 });
     expect(q.lines.map((l) => l.code)).toEqual(['distance']);
     expect(q.fareCents).toBe(1500 + 8 * 700);
     expect(q.waitingFeeCents).toBe(0);
   });
 
   it('every quote line adds up to the total, and the split is disclosed', () => {
-    const q = quote({ cls: C('premium'), distanceM: 12345, pax: 1, options: { childSeats: 1, pet: true, waitUntilInside: true }, isAirport: true, passActive: true, platformFeeBps: 1800 });
+    const q = quote({ cls: C('premium'), distanceM: 12345, pax: 1, options: { childSeats: 1, pet: true, waitUntilInside: true }, isAirport: true, passActive: true, platformFeeBps: 2000 });
     expect(q.lines.reduce((s, l) => s + l.cents, 0)).toBe(q.totalCents);
     expect(q.commission.platformFeeCents + q.commission.driverCents).toBe(q.totalCents);
     expect(q.waitingFeeCents).toBe(1000);
@@ -120,12 +120,12 @@ describe('pricing matches the prototype', () => {
 describe('money', () => {
   it('20% / 80% split: always adds up, driver share rounded half-up', () => {
     for (let fare = 0; fare <= 200000; fare += 37) {
-      const s = splitFare(fare, 1800);
+      const s = splitFare(fare, 2000);
       expect(s.platformFee + s.driverFromFare).toBe(fare);
-      expect(s.driverFromFare).toBe(Math.floor((fare * 8200 + 5000) / 10000));
+      expect(s.driverFromFare).toBe(Math.floor((fare * 8000 + 5000) / 10000));
     }
-    expect(splitFare(10000, 1800)).toMatchObject({ platformFee: 1800, driverFromFare: 8200 });
-    expect(splitFare(9700, 1800, 1500)).toMatchObject({ platformFee: 1746, driverTotal: 7954 + 1500 });
+    expect(splitFare(10000, 2000)).toMatchObject({ platformFee: 2000, driverFromFare: 8000 });
+    expect(splitFare(9700, 2000, 1500)).toMatchObject({ platformFee: 1940, driverTotal: 7760 + 1500 });
   });
   it('the fee is configurable', () => {
     expect(splitFare(10000, 1500).platformFee).toBe(1500);
@@ -137,15 +137,15 @@ describe('money', () => {
     for (let a = 0; a < 5000; a += 7) for (let n = 1; n <= 5; n++) expect(allocate(a, n).reduce((x, y) => x + y, 0)).toBe(a);
   });
   it('refuses fractional cents', () => {
-    expect(() => splitFare(10.5, 1800)).toThrow();
+    expect(() => splitFare(10.5, 2000)).toThrow();
     expect(roundTo(1225, 50)).toBe(1250);
-    expect(bpsOf(333, 1800)).toBe(60);
+    expect(bpsOf(333, 2000)).toBe(67);
   });
   it('trip journal is balanced and the card fee is FUO’s cost, not the driver’s', () => {
-    const lines = tripPaymentLines({ fareCents: 9700, waitingFeeCents: 1000, platformFeeBps: 1800, driverId: 'd', source: { kind: 'card', gatewayFeeCents: 410 } });
+    const lines = tripPaymentLines({ fareCents: 9700, waitingFeeCents: 1000, platformFeeBps: 2000, driverId: 'd', source: { kind: 'card', gatewayFeeCents: 410 } });
     expect(lines.reduce((s, l) => s + l.cents, 0)).toBe(0);
-    expect(lines.find((l) => l.account === 'driver_payable:d')!.cents).toBe(-(7954 + 1000));
-    expect(lines.find((l) => l.account === 'platform_revenue')!.cents).toBe(-1746);
+    expect(lines.find((l) => l.account === 'driver_payable:d')!.cents).toBe(-(7760 + 1000));
+    expect(lines.find((l) => l.account === 'platform_revenue')!.cents).toBe(-1940);
     expect(lines.find((l) => l.account === 'gateway_fees')!.cents).toBe(410);
   });
 });

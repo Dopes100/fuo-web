@@ -19,7 +19,7 @@ describe('Getaway pricing rules', () => {
     expect(nightsBetween(new Date('2027-03-05T23:30:00+02:00'), new Date('2027-03-06T00:30:00+02:00'))).toBe(1);
   });
   it('A · dedicated chauffeur: R7/km incl. local driving, R700 every day, R700 every night', () => {
-    const q = quote('dedicated', base, R, 1800);
+    const q = quote('dedicated', base, R, 2000);
     expect(q.nights).toBe(7); expect(q.days).toBe(8);
     expect(q.km).toMatchObject({ outbound: 600, return: 600, empty: 0, local: 6 * 60 });        // 8 days − 2 travel days = 6 holiday days × 60 km
     expect(q.serviceDays).toBe(8); expect(q.accommodationNights).toBe(7);
@@ -27,38 +27,38 @@ describe('Getaway pricing rules', () => {
     expect(line('km_outbound')).toBe(600 * 700); expect(line('km_local')).toBe(360 * 700);
     expect(line('service_days')).toBe(8 * 70000); expect(line('accommodation')).toBe(7 * 70000);
     expect(q.totalCents).toBe(q.lines.reduce((s, l) => s + l.cents, 0));
-    // Driver: 82% of km + service days, 100% of the accommodation allowance and the tolls/parking they pay.
+    // Driver: 80% of km + service days, 100% of the accommodation allowance and the tolls/parking they pay.
     expect(q.driver.payoutCents).toBe(q.driver.commissionableCents - q.driver.platformFeeCents + q.driver.allowanceCents + q.driver.reimbursedCents);
-    expect(q.driver.platformFeeCents).toBe(Math.floor((q.driver.commissionableCents * 1800 + 5000) / 10000));
+    expect(q.driver.platformFeeCents).toBe(Math.floor((q.driver.commissionableCents * 2000 + 5000) / 10000));
     expect(q.vatCents).toBe(Math.round(q.totalCents * 15 / 115));
   });
   it('B · stay, park & return: service days only when driving, standby disclosed for idle days', () => {
-    const q = quote('stay_park', base, R, 1800);
+    const q = quote('stay_park', base, R, 2000);
     expect(q.serviceDays).toBe(2); expect(q.standbyDays).toBe(6); expect(q.accommodationNights).toBe(7);
     expect(q.km.local).toBe(0);
     expect(q.notes.join(' ')).toMatch(/Standby fee/);
   });
   it('C · drop off & collect: four journeys charged (two empty), no allowance while the customer is on holiday', () => {
-    const q = quote('drop_collect', base, R, 1800);
+    const q = quote('drop_collect', base, R, 2000);
     expect(q.km).toMatchObject({ outbound: 600, return: 600, empty: 1200, total: 2400 + 0 });
     expect(q.serviceDays).toBe(4);                 // 1 200 km drop round trip = 2 days, same for collection
     expect(q.accommodationNights).toBe(2);         // one overnight stop on each round trip
   });
   it('D · one-way: repositioning charged, nothing after', () => {
-    const q = quote('one_way', { ...base, returnAt: null }, R, 1800);
+    const q = quote('one_way', { ...base, returnAt: null }, R, 2000);
     expect(q.km).toMatchObject({ outbound: 600, return: 0, empty: 600 });
     expect(q.serviceDays).toBe(2); expect(q.accommodationNights).toBe(1);
   });
   it('customer-provided accommodation removes the nightly charge at the destination only', () => {
     const far = { ...base, outboundKm: 1400, returnKm: 1400 };    // Cape Town: one night on the road each way
-    const inc = quote('dedicated', far, R, 1800), own = quote('dedicated', { ...far, accommodation: 'customer' }, R, 1800);
+    const inc = quote('dedicated', far, R, 2000), own = quote('dedicated', { ...far, accommodation: 'customer' }, R, 2000);
     expect(inc.accommodationNights).toBe(7);
     expect(own.accommodationNights).toBe(2);
     expect(inc.totalCents - own.totalCents).toBe(5 * 70000);
   });
   it('compares all four arrangements and flags drop & collect when the holiday is too short', () => {
     const short = { ...base, outboundKm: 1400, returnKm: 1400, returnAt: new Date('2027-03-07T09:00:00+02:00') };
-    const all = compare(short, R, 1800);
+    const all = compare(short, R, 2000);
     expect(all.map((a) => a.letter)).toEqual(['A', 'B', 'C', 'D']);
     expect(all.find((a) => a.arrangement === 'drop_collect')!.available).toBe(false);
   });
