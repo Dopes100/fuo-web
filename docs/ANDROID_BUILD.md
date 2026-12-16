@@ -3,6 +3,11 @@
 The app is an Expo (SDK 58) project in `apps/mobile`. There is no `android/` folder in the
 repository: it is generated at build time. Do not commit it.
 
+The browser version can also be installed as a web app on HTTPS: Android offers the browser
+install prompt (with menu instructions as a fallback), and iOS Safari shows Share → Add to
+Home Screen. This does not create or publish an APK or an App Store release; native download
+links are configured separately in `apps/mobile/src/downloads.ts`.
+
 ## Before the first build you need
 
 | What | Why | Where it goes |
