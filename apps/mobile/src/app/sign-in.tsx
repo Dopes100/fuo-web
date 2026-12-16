@@ -10,7 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, device } from '../api';
 import { useSession } from '../session';
 import { T, Input, Button, Alert, errMsg } from '../ui';
-import { font, space, useTheme } from '../theme';
+import { StatusBar } from 'expo-status-bar';
+import { ForceLight, font, space, useTheme } from '../theme';
 
 type Role = 'rider' | 'driver';
 
@@ -37,7 +38,12 @@ function RoleSwitch({ value, onChange }: { value: Role; onChange: (r: Role) => v
   );
 }
 
+/** Sign-in is always light; dark mode is a choice inside the app (Account > Appearance). */
 export default function SignIn() {
+  return <ForceLight.Provider value><StatusBar style="dark" /><SignInScreen /></ForceLight.Provider>;
+}
+
+function SignInScreen() {
   const { signIn, setMode } = useSession();
   const { c } = useTheme();
   const inset = useSafeAreaInsets();

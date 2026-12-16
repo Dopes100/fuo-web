@@ -2,7 +2,9 @@
  * FUO design tokens, copied from the prototype's CSS (index.html :root).
  * Do not invent new colours: add them here first, matching the prototype.
  */
+import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
+import { useAppearance } from './appearance';
 
 const light = {
   bg: '#EBEAE6', ink: '#25221B', mut: '#6A6555', pan: '#FAF9F6', pan2: '#F1EFEA', line: '#DEDBD2',
@@ -23,9 +25,15 @@ export const space = (n: number) => n * 4;
 // Lighter than before, to match the prototype's clean type: each name is one step lighter than its label.
 export const font = { regular: 'Inter_400Regular', medium: 'Inter_500Medium', semibold: 'Inter_500Medium', bold: 'Inter_600SemiBold', black: 'Inter_700Bold' };
 
+/** Wrap a screen in <ForceLight.Provider value> to keep it light whatever the setting (used by sign-in). */
+export const ForceLight = createContext(false);
+
 export function useTheme() {
-  const scheme = useColorScheme();
-  return { c: scheme === 'dark' ? dark : light, dark: scheme === 'dark' };
+  const system = useColorScheme();
+  const pref = useAppearance();
+  const forced = useContext(ForceLight);
+  const isDark = !forced && (pref === 'system' ? system === 'dark' : pref === 'dark');
+  return { c: isDark ? dark : light, dark: isDark };
 }
 
 export const carImages: Record<string, number> = {
