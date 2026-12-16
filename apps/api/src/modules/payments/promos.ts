@@ -22,6 +22,8 @@ export async function evaluate(q: Q, userId: string, rawCode: string, fareCents:
   if (!p || !p.active) throw badRequest('promo_invalid', "That code doesn't exist. Check the spelling.");
   if (p.expires_at && new Date(p.expires_at).getTime() <= now.getTime()) throw badRequest('promo_expired', 'That code has expired');
   if (p.uses_left !== null && p.uses_left <= 0) throw badRequest('promo_used_up', 'That code has been fully used');
+  // Same ID number found on another account: promotions wait until a FUO agent has checked it.
+  if ((await one(q, 'SELECT promo_hold FROM users WHERE id = $1', [userId]))?.promo_hold) throw badRequest('promo_hold', 'Promotions are paused on your account while we check your details. Contact FUO Support.');
   if (p.owner_id === userId) throw badRequest('promo_own_code', 'Share your code with friends: it is for their first trip');
   const mine = Number((await one(q, `SELECT count(*) n FROM promo_redemptions r JOIN trips t ON t.id = r.trip_id WHERE r.user_id = $1 AND r.code = $2 AND ${LIVE}`, [userId, code]))!.n);
   if (mine >= p.per_user) throw badRequest('promo_already_used', 'You have already used this code');

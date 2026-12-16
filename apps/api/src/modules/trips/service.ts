@@ -1,6 +1,8 @@
 /**
  * Trips: quote -> request -> (dispatch) -> accept -> arrive -> PIN -> in progress -> complete -> charge.
  */
+import { riderCard } from './rider-card.js';
+import { requireRiderState, loadAccount, womenEligibility } from '../identity/state.js';
 import { newTrackToken, trackUrl, type ParcelContact } from './share.js';
 import { routeLockView } from './routelock.js';
 import { riderNeedsView } from './access.js';
@@ -55,6 +57,8 @@ export const HIGH_DEMAND_NOTE = 'Higher demand in your area.';
 
 export async function createQuote(ctx: Ctx, user: AuthUser, r: QuoteRequest, shared?: { pricing: Pricing; level: ZoneLevel; demand: { counted: boolean; reason?: string }; pickup: Awaited<ReturnType<typeof pickupEstimate>> }) {
   if (r.stops.length < 2 || r.stops.length > 6) throw badRequest('stops', 'Give a pickup, a destination and up to 4 stops in between');
+  // Unverified riders may compare fares; a completed profile is needed (quoteAll checks once for the whole list).
+  if (!shared) await requireRiderState(ctx.db, user.id, 'quote');
   const cls = await one(ctx.db, 'SELECT * FROM ride_classes WHERE key = $1 AND active', [r.rideClass]);
   if (!cls) throw badRequest('ride_class', 'Unknown ride class');
   const rules = await priceRules(ctx.db);
@@ -120,6 +124,7 @@ async function holdPreview(ctx: Ctx, fareCents: number, waitingFeeCents: number)
 /** All classes at once for the booking screen (prototype: the class list with prices). */
 export async function quoteAll(ctx: Ctx, user: AuthUser, r: Omit<QuoteRequest, 'rideClass'>) {
   const classes = await many(ctx.db, 'SELECT key FROM ride_classes WHERE active ORDER BY sort');
+  await requireRiderState(ctx.db, user.id, 'quote');
   if (r.stops.length < 2 || r.stops.length > 6) throw badRequest('stops', 'Give a pickup, a destination and up to 4 stops in between');
   // One city, one demand level and one demand signal for the whole list (the rider is one request, not 13).
   const pricing = await liveRules(ctx.db, await cityAt(ctx.db, r.stops[0]));
@@ -147,6 +152,8 @@ export interface TripRequest {
 }
 
 export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
+  // Identity verified before the first ride (server-enforced; the app opens verification and keeps the booking).
+  await requireRiderState(ctx.db, user.id, 'book');
   // A trip that was not paid (card declined, wallet empty) is settled first, as on other ride-hailing apps.
   const owing = await unpaidTrip(ctx.db, user.id);
   if (owing) throw badRequest('unpaid_trip', `Your trip ${owing.ref} was not paid. Pay it with another card or your wallet, then book again.`, { tripId: owing.id });
@@ -160,10 +167,18 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     if (q.price_sig && !checkQuote(ctx.cfg.JWT_SECRET, q)) throw conflict('quote_invalid', 'This price could not be confirmed. Get a new price.');
     const live = await one(c, `SELECT id FROM trips WHERE rider_id = $1 AND status IN ('requested','offered','accepted','arrived','in_progress')`, [user.id]);
     if (live && !r.scheduledFor && !q.hire && !(q.ride_class === 'escort' && r.vipMode === 'quote')) throw conflict('trip_in_progress', 'Finish your current trip first');
-    const u = await one(c, 'SELECT status, gender, gender_verified FROM users WHERE id = $1', [user.id]);
+    const u = await loadAccount(c, user.id);
     if (u.status !== 'active') throw forbidden('Your account must be verified before you can ride');
-    if (q.options.womenOnly && u.gender !== 'female') throw badRequest('women_only', 'Women-only rides are for women riders');
-    if (q.options.womenOnly && !u.gender_verified) throw badRequest('verify_first', 'Verify your ID and selfie once to book women-only rides');
+    // FUO Women: decided from verified ID data or a confidential review, never from what the app sends.
+    if (q.options.womenOnly) {
+      const w = await womenEligibility(c, u);
+      if (!w.eligible) {
+        if (w.reason === 'market') throw badRequest('women_unavailable', w.message!);
+        if (w.reason === 'under_review') throw badRequest('women_under_review', w.message!);
+        if (u.gender !== 'female' || w.reason === 'women_only') throw badRequest('women_only', w.message ?? 'FUO Women is for women riders');
+        throw badRequest('verify_first', 'Verify your identity once to book FUO Women rides');
+      }
+    }
     if (q.ride_class === 'dmc' && !r.dmc) throw badRequest('dmc_details', 'Tell us the make, registration and gearbox of your car');
     if (r.dmc && q.ride_class !== 'dmc') throw badRequest('dmc_details', 'Car details are only for Drive My Car');
     const vipOpt = q.ride_class === 'escort' ? (q.options?.vip ?? null) : null;
@@ -294,7 +309,7 @@ function actorFor(user: AuthUser, trip: any): Actor {
 export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
   const t = await one(ctx.db, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, ST_Y(t.dropoff::geometry) AS dlat, ST_X(t.dropoff::geometry) AS dlng,
       du.full_name AS driver_name, du.rating AS driver_rating, du.photo_key AS driver_photo_key, du.phone AS driver_phone, v.make_model, v.colour, v.plate,
-      ru.full_name AS rider_name, ru.access_needs AS rider_needs, coalesce(ru.chat_lang, ru.locale) AS rider_lang, coalesce(du.chat_lang, du.locale) AS driver_lang, p.pin, p.verified_at AS pin_verified_at, dp.support_partner
+      ru.full_name AS rider_name, ru.rating AS rider_rating, ru.photo_key AS rider_photo_key, ru.identity_status AS rider_identity, ru.access_needs AS rider_needs, coalesce(ru.chat_lang, ru.locale) AS rider_lang, coalesce(du.chat_lang, du.locale) AS driver_lang, p.pin, p.verified_at AS pin_verified_at, dp.support_partner
     FROM trips t LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_id LEFT JOIN users du ON du.id = t.driver_id LEFT JOIN vehicles v ON v.id = t.vehicle_id
     JOIN users ru ON ru.id = t.rider_id LEFT JOIN pins p ON p.trip_id = t.id WHERE t.id = $1`, [id]);
   if (!t) throw notFound('Trip');
@@ -326,7 +341,9 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
         // The driver's own face photo: a short-lived link, only in the trip view of the people on the trip.
         avatarUrl: t.driver_photo_key ? (await ctx.storage.signDownload(t.driver_photo_key, 3600)).url : null }; })() : null,
     // Confidential VIP bookings: the driver and provider never see the client's name.
-    rider: who !== 'rider' ? { name: t.options?.vip?.confidential && !['admin', 'security'].includes(who) ? 'Confidential client' : (t.rider_name || '').split(' ')[0] } : undefined,
+    // Drivers see the rider card only (first name, photo, rating, completed rides, Identity Verified badge).
+    rider: who !== 'rider' ? { name: t.options?.vip?.confidential && !['admin', 'security'].includes(who) ? 'Confidential client' : (t.rider_name || '').split(' ')[0],
+      ...(who === 'driver' ? await (async () => { const { firstName, ...card } = await riderCard(ctx, t); return card; })() : {}) } : undefined,
     // What the driver should know (blind, guide dog, deaf). Riders see their own so they know what was shared.
     riderNeeds: riderNeedsView(t.rider_needs),
     // The language each side reads chat in. Shown so both know messages are translated.

@@ -11,6 +11,7 @@ import { evaluate, myReferral } from '../payments/promos.js';
 import { LANGUAGES } from '../../providers/ai.js';
 import { requireUpload } from '../uploads/service.js';
 import { audit } from '../../lib/audit.js';
+import { accountView } from '../identity/profile.js';
 
 /** What a rider can tell the driver before pickup. */
 export const AccessNeeds = z.object({
@@ -27,7 +28,8 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
       FROM users u LEFT JOIN rider_profiles rp ON rp.user_id = u.id WHERE u.id = $1`, [user.id]);
     if (!u) throw notFound('User');
     const pk = (await one(ctx.db, 'SELECT photo_key FROM users WHERE id = $1', [user.id]))?.photo_key;
-    return { ...u, roles: user.roles, photoUrl: pk ? (await ctx.storage.signDownload(pk, 3600)).url : null };
+    // accountState, profile, identity (badge) and women (FUO Women eligibility) are decided here, never in the app.
+    return { ...u, roles: user.roles, photoUrl: pk ? (await ctx.storage.signDownload(pk, 3600)).url : null, ...(await accountView(ctx, ctx.db, user.id)) };
   });
 
   // Profile photo. Drivers: riders see it, with the car photo and plate, once you accept their trip.
@@ -51,7 +53,7 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'PATCH', url: '/v1/me', tags, summary: 'Update my name, language, gender and ride preferences',
     body: z.object({
       fullName: z.string().trim().min(2).max(80).optional(), locale: z.enum(['en', 'zu', 'af', 'st', 'xh']).optional(),
-      gender: z.enum(['female', 'male', 'other', 'undisclosed']).optional(), email: z.string().email().optional(),
+      gender: z.enum(['female', 'male', 'non_binary', 'self_describe', 'other', 'undisclosed']).optional(), email: z.string().email().optional(),
       womenOnlyPref: z.boolean().optional(), waitUntilInside: z.boolean().optional(), recordAudio: z.boolean().optional(),
       chatPref: z.enum(['any', 'quiet', 'chatty']).optional(),
       // Messages from the driver are translated into this language (null = same as the app language).
@@ -60,8 +62,10 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
     }) },
   async ({ user, body: b }) => {
     if (b.gender) {
-      const cur = await one(ctx.db, 'SELECT gender, gender_verified FROM users WHERE id = $1', [user.id]);
+      const cur = await one(ctx.db, 'SELECT gender, gender_verified, profile_completed_at FROM users WHERE id = $1', [user.id]);
       if (cur?.gender_verified && cur.gender !== b.gender) throw badRequest('gender_locked', 'Your gender was confirmed from your ID. Contact FUO Support to change it.');
+      // After "Tell us about yourself", gender changes go through a confidential review (POST /v1/me/women-review).
+      if (cur?.profile_completed_at && cur.gender !== b.gender) throw badRequest('gender_change_support', 'To change your gender, ask for a confidential review. Our Support team will help you.');
     }
     await ctx.db.query(`UPDATE users SET full_name = coalesce($2, full_name), locale = coalesce($3, locale), gender = coalesce($4, gender), email = coalesce($5, email) WHERE id = $1`,
       [user.id, b.fullName ?? null, b.locale ?? null, b.gender ?? null, b.email ?? null]);
