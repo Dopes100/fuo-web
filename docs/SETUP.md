@@ -50,7 +50,9 @@ npm test
 ```
 
 The tests run against a real PostgreSQL database (`fuo_test`) and Redis database 15. They never touch your `fuo` data.
-Expected result: **306 passed** in 19 files under `apps/api/test` (unit, integration, coverage, payments, cancellation, Route Lock, parcels, Getaway, VIP Escort, launch offer and more).
+Expected result: **316 passed** in 20 files under `apps/api/test` (unit, integration, coverage, payments, cancellation, Route Lock, parcels, Getaway, VIP Escort, launch offer, pre-launch sign-ups and more).
+
+If anything fails, run `npm run doctor` first: it checks every part of the setup and prints the fix.
 
 ## Load test
 

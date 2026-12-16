@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FUO website brief</title>
+<meta name="claude:search" content="A brief for developers building the FUO pre-launch website: sitemap, page layouts drawn as wireframes with real app images, the driver, rider and partner pre-registration forms, the sign-up API and database, promotions, international rules, an image kit and a delivery checklist. Looks like a premium product spec in warm stone and gold.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#F4F2EC,#151310);--pan:light-dark(#FFFFFF,#201D18);--pan2:light-dark(#EBE8E0,#2A2620);
+ --ink:light-dark(#25221B,#ECE9E1);--mut:light-dark(#6A6555,#A9A38E);--line:light-dark(#DDD8CC,#3A352B);
+ --brand:#25221B;--olive:#78725A;--sand:#B5AD8B;--gold:light-dark(#9A7A3C,#D9BE86);--ok:light-dark(#0e7a54,#46c58e);--warn:light-dark(#9a5b00,#f0b35a);--sos:#e3342f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{line-height:1.08;margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3.2vw,38px);font-weight:800;margin-bottom:10px}
+h3{font-size:19px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.lede{font-size:clamp(17px,1.6vw,20px);color:var(--mut);max-width:62ch}
+.mut{color:var(--mut)}.sm{font-size:14px}
+code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--pan2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:#1d1b16;color:#ECE7DA;border-radius:14px;padding:16px 18px;overflow-x:auto;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0}
+.scroll{overflow-x:auto}
+nav.toc{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.toc .in{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:10px max(5vw,16px);scrollbar-width:none}
+nav.toc a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:99px;color:var(--mut)}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--pan2);color:var(--ink);outline:none}
+nav.toc .logo{height:20px;color:var(--ink);margin-right:8px;flex:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,3vw,40px);align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--pan2);color:var(--mut);white-space:nowrap}
+.tag.ok{color:var(--ok)}.tag.todo{color:var(--warn)}
+button.copy{font:600 13px Inter,sans-serif;border:1px solid var(--line);background:var(--pan);color:var(--ink);border-radius:10px;padding:8px 12px;min-height:36px;cursor:pointer;float:right;margin:-4px 0 8px 8px}
+button.copy:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+/* hero */
+.hero{background:var(--brand);color:#F1EDE2}
+.hero .lede{color:#CFC8B4}
+.hero h1{color:#fff}
+.must{display:grid;gap:10px;margin:22px 0 0;padding:0;list-style:none}
+.must li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;font-size:16px}
+.must b{color:#fff}
+.must i{font-style:normal;width:28px;height:28px;border-radius:50%;background:#D9BE86;color:#25221B;display:grid;place-items:center;font-weight:800;font-size:14px}
+/* browser mock */
+.browser{background:#FBFAF6;color:#25221B;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px -30px #000c,0 0 0 1px #0000001a}
+.browser .bar{display:flex;gap:6px;align-items:center;padding:10px 12px;background:#E9E5DA}
+.browser .bar span{width:10px;height:10px;border-radius:50%;background:#cfc8b6}
+.browser .bar em{font-style:normal;font-size:12px;color:#6A6555;background:#fff;border-radius:8px;padding:3px 10px;margin-left:8px;flex:1;max-width:260px}
+.site{font-size:12px}
+.site .hd{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#25221B;color:#EDE8DA}
+.site .hd svg{height:13px;color:#fff;flex:none}
+.site .hd .nv{display:flex;gap:12px;flex:1;opacity:.85;overflow:hidden;white-space:nowrap}
+.site .hd .pr{background:#D9BE86;color:#25221B;border-radius:99px;padding:4px 10px;font-weight:700;white-space:nowrap}
+.site .hr{display:grid;grid-template-columns:1.1fr .9fr;background:#25221B;color:#fff;min-height:250px}
+.site .hr .tx{padding:22px 18px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.site .hr b.h{font-size:clamp(20px,2.6vw,30px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.site .hr .tabs{display:flex;gap:4px;background:#ffffff1a;border-radius:99px;padding:3px;width:max-content}
+.site .hr .tabs span{padding:4px 12px;border-radius:99px}.site .hr .tabs span:first-child{background:#fff;color:#25221B;font-weight:700}
+.site .hr .fld{background:#fff;color:#6A6555;border-radius:10px;padding:8px 10px}
+.site .hr .go{background:#D9BE86;color:#25221B;border-radius:10px;padding:8px 10px;font-weight:700;text-align:center}
+.site .hr .ph{background:url(img/hero_coast.webp) center/cover}
+.site .offer{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px;background:#F1EBDD;border-bottom:1px solid #e2dccd}
+.site .offer b{font-size:14px}
+.site .offer span.c{background:#25221B;color:#fff;border-radius:99px;padding:5px 12px;font-weight:700;white-space:nowrap}
+.site .svc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 18px}
+.site .svc div{background:#F1EFEA;border-radius:10px;padding:6px;text-align:center;font-weight:600;font-size:11px}
+.site .svc img{aspect-ratio:16/9;object-fit:contain;width:100%}
+/* wireframes */
+.wf{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.wf .blk{border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.35;border:1.5px dashed var(--line);background:var(--bg)}
+.wf .blk b{display:block;font-size:14px}
+.wf .blk.dark{background:#25221B;color:#EDE8DA;border-style:solid;border-color:#25221B}
+.wf .blk.gold{background:#F1EBDD;color:#25221B;border-style:solid;border-color:#E3D7BC}
+.wf .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.wf .num{float:left;width:22px;height:22px;border-radius:50%;background:var(--olive);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;margin-right:8px}
+.wf img.thumb{width:100%;border-radius:8px;margin-top:6px;aspect-ratio:16/10;object-fit:cover;object-position:top}
+/* phones */
+.phones{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px}
+.phones figure{flex:none;width:min(190px,44vw);margin:0;scroll-snap-align:start}
+.phones img{border-radius:22px;border:6px solid #1c1a15;box-shadow:0 16px 40px -22px #000a;background:#fff}
+.phones figcaption{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.35}
+.phones figcaption code{font-size:12px}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;counter-reset:s}
+.steps div{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px;position:relative}
+.steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#D9BE86;font-weight:800;margin-bottom:10px}
+:root[data-theme=dark] .steps div::before{background:#D9BE86;color:#25221B}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .steps div::before{background:#D9BE86;color:#25221B}}
+/* form mock */
+.form{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:10px}
+.form label{font-size:13px;font-weight:600;color:var(--mut);display:block;margin-bottom:4px}
+.form .in2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.form .f{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;min-height:44px}
+.form .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.form .pick div{border:1.5px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-weight:700;font-size:14px}
+.form .pick div.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--pan))}
+.form .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.form .chk i{flex:none;width:20px;height:20px;border-radius:5px;border:1.5px solid var(--line);margin-top:2px}
+.form .chk i.on{background:var(--brand);border-color:var(--brand)}
+.form .btn{background:var(--brand);color:#fff;border-radius:12px;padding:12px;text-align:center;font-weight:700}
+:root[data-theme=dark] .form .btn{background:#D9BE86;color:#25221B}
+/* status bars */
+.bars{display:grid;gap:8px}
+.bars div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
+.bars span.t{height:12px;border-radius:99px;background:var(--pan2);overflow:hidden}
+.bars span.t i{display:block;height:100%;background:var(--olive);border-radius:99px}
+.kit{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.kit figure{margin:0;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:8px}
+.kit img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#F1EFEA;border-radius:8px}
+.kit figcaption{font:12px/1.35 ui-monospace,Menlo,monospace;color:var(--mut);margin-top:6px;overflow-wrap:anywhere}
+.do{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
+.do ul{margin:0;padding-left:20px}.do li{margin-bottom:6px}
+.swatch{display:flex;gap:10px;flex-wrap:wrap}
+.swatch div{width:118px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--pan);font-size:12.5px}
+.swatch div i{display:block;height:56px}
+.swatch div span{display:block;padding:6px 8px}
+footer{background:var(--brand);color:#CFC8B4}
+footer img{height:46px;background:#fff;border-radius:8px;padding:4px 8px}
+@media(max-width:720px){.site .hr{grid-template-columns:1fr}.site .hr .ph{min-height:140px}.site .svc{grid-template-columns:repeat(2,minmax(0,1fr))}.site .hd .nv{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}.bars div{grid-template-columns:1fr auto}.bars span.t{grid-column:1/-1;grid-row:2}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav class="toc" aria-label="Sections"><div class="in">
+ <svg class="logo" viewBox="0 -12 1322 384" aria-label="FUO"><g fill="currentColor"><path d="M0 0h356v52H58v46H0zM0 145h266v51H58v164H0z"/><path d="M405 0h58v200a137 112 0 0 0 274 0V0h58v200a195 160 0 0 1-390 0z"/><path fill-rule="evenodd" d="M1027 -8a189 188 0 1 0 0.01 0zM1027 49a131 131 0 1 1-0.01 0z"/><path d="M1262 304h58v56h-58z"/></g></svg>
+ <a href="#status">Status</a><a href="#sitemap">Sitemap</a><a href="#home">Home page</a><a href="#pages">Other pages</a><a href="#forms">Pre-registration</a><a href="#api">API &amp; database</a><a href="#promos">Promotions</a><a href="#intl">International</a><a href="#brand">Brand</a><a href="#kit">Image kit</a><a href="#tech">Build</a><a href="#plan">Plan</a><a href="#questions">Questions</a>
+</div></nav>
+
+<header class="band hero"><div class="in grid2">
+ <div>
+  <p class="sm" style="color:#D9BE86;font-weight:600;margin-bottom:14px">Developer brief · Draft 1 · 16 Dec 2026 · Confidential</p>
+  <h1>Build one international website that signs up FUO's first drivers and riders before launch day.</h1>
+  <p class="lede" style="margin-top:16px">Working name <b style="color:#fff">fuo.com</b> (domain still to be confirmed). Every sign-up goes straight into the FUO database, so on launch day we can invite everyone who registered.</p>
+  <ul class="must">
+   <li><i>1</i><span><b>Explain FUO</b> to riders and drivers in a clean, premium, international style. Use FUO's own look, not a copy of another company's site.</span></li>
+   <li><i>2</i><span><b>Collect pre-registrations</b> from drivers, riders and partners. The sign-up API is already built and tested; the website only has to call it.</span></li>
+   <li><i>3</i><span><b>Show promotions</b> such as the driver launch offer from a content manager, so the team can change them without a developer.</span></li>
+   <li><i>4</i><span><b>Work in many countries and languages</b> from day one: country, city, language, phone format and privacy rules.</span></li>
+  </ul>
+ </div>
+ <div class="browser" aria-label="Sketch of the fuo.com home page">
+  <div class="bar"><span></span><span></span><span></span><em>fuo.com/za/en</em></div>
+  <div class="site">
+   <div class="hd"><svg viewBox="0 -12 1322 384"><use href="#lg"/></svg><div class="nv"><span>Ride</span><span>Drive</span><span>Safety</span><span>Business</span><span>Promotions</span></div><span>🌐 EN · ZA</span><span class="pr">Pre-register</span></div>
+   <div class="hr"><div class="tx"><span class="tabs"><span>Drive</span><span>Ride</span></span><b class="h">Drive with FUO.<br>Keep more.</b><span style="opacity:.8">Keep 90% on your first 20 rides.</span><span class="fld">+27 · Mobile number</span><span class="fld">City</span><span class="go">Pre-register to drive</span></div><div class="ph" role="img" aria-label="Coastal road photo"></div></div>
+   <div class="offer"><b>Launch offer: drivers keep 90% on their first 20 rides</b><span class="c">See terms</span></div>
+   <div class="svc"><div><img src="img/car_saver.webp" alt="">Rides</div><div><img src="img/car_exec.webp" alt="">Executive</div><div><img src="img/car_escort.webp" alt="">VIP Escort</div><div><img src="img/car_parcel.webp" alt="">Parcels</div></div>
+  </div>
+ </div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="lg" fill="currentColor"><path d="M0 0h356v52H58v46H0zM0 145h266v51H58v164H0z"/><path d="M405 0h58v200a137 112 0 0 0 274 0V0h58v200a195 160 0 0 1-390 0z"/><path fill-rule="evenodd" d="M1027 -8a189 188 0 1 0 0.01 0zM1027 49a131 131 0 1 1-0.01 0z"/><path d="M1262 304h58v56h-58z"/></g></defs></svg>
+</header>
+
+<section class="band" id="status"><div class="in">
+ <h2>What is ready and what the developers build</h2>
+ <p class="mut">The database side is done. The website, the content manager and the confirmation messages are still to build.</p>
+ <div class="bars" style="margin-top:18px">
+  <div><span>Sign-up API and database table</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · 10 tests pass</span></div>
+  <div><span>Staff counts, list, CSV export, delete</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · tested</span></div>
+  <div><span>Self-service withdraw</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · tested</span></div>
+  <div><span>Website pages and forms</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
+  <div><span>Content manager for promotions</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
+  <div><span>Confirmation SMS or email</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
+  <div><span>Sign-up page in the staff console</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
+ </div>
+ <p class="sm mut" style="margin-top:14px">Code: <code>apps/api/src/modules/prelaunch/</code>, migration <code>db/migrations/029_prelaunch_signups.sql</code>, tests <code>apps/api/test/prelaunch.test.ts</code> in the <code>Takarima/fuo-platform</code> repository.</p>
+</div></section>
+
+<section class="band" id="sitemap" style="background:var(--pan)"><div class="in">
+ <h2>Sitemap: twelve pages at launch, three later</h2>
+ <p class="mut">Every page lives under a country and language, for example <code>/za/en/drive</code> or <code>/ng/en/drive</code>. The bare <code>fuo.com</code> picks them from the visitor's location and browser language, and the visitor can change both in the header.</p>
+ <div class="scroll" style="margin-top:18px">
+ <table class="stack">
+  <thead><tr><th>Page</th><th>Address</th><th>Purpose</th><th>Phase</th></tr></thead>
+  <tbody>
+   <tr><td><b>Home</b></td><td><code>/</code></td><td>What FUO is, launch offer, services, safety, pre-register for both audiences</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Drive</b></td><td><code>/drive</code></td><td>Earnings, launch offer, driver safety, requirements, driver sign-up</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Ride</b></td><td><code>/ride</code></td><td>Services and ride types, how a trip works, rider sign-up</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Safety</b></td><td><code>/safety</code></td><td>SOS, Route Lock, PIN at pickup, trip pass, women-only rides</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Promotions</b></td><td><code>/promotions</code></td><td>Current offers from the content manager, each with its terms</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Partners</b></td><td><code>/partners</code></td><td>Fleet owners, licensed security companies, corporate clients</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Pre-register</b></td><td><code>/pre-register?as=driver</code></td><td>The two-step form (driver, rider, partner)</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Thank you</b></td><td><code>/pre-register/done</code></td><td>Referral code, share buttons, what happens next</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>About</b></td><td><code>/about</code></td><td>FUO, proudly by Intellik Africa</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Help and FAQ</b></td><td><code>/help</code></td><td>Questions, contact details</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Legal</b></td><td><code>/legal/privacy</code>, <code>/terms</code>, <code>/cookies</code>, <code>/promo-terms</code></td><td>One version per country where the law differs</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Withdraw</b></td><td><code>/pre-register/withdraw</code></td><td>Remove my sign-up (phone number and code)</td><td><span class="tag ok">Launch</span></td></tr>
+   <tr><td><b>Cities</b></td><td><code>/cities/johannesburg</code></td><td>One page per launch city, for search engines</td><td><span class="tag">Later</span></td></tr>
+   <tr><td><b>Business</b></td><td><code>/business</code></td><td>Corporate accounts and invoicing</td><td><span class="tag">Later</span></td></tr>
+   <tr><td><b>Newsroom</b></td><td><code>/news</code></td><td>Launch news and press kit</td><td><span class="tag">Later</span></td></tr>
+  </tbody>
+ </table>
+ </div>
+</div></section>
+
+<section class="band" id="home"><div class="in">
+ <h2>Home page, top to bottom</h2>
+ <p class="mut">Wide bands that reach the screen edges, one clear action per band, and lots of space. On a phone, every row stacks into one column and the pre-register button stays pinned to the bottom.</p>
+ <div class="grid2" style="margin-top:20px">
+  <div class="wf" aria-label="Home page wireframe">
+   <div class="blk dark"><span class="num">1</span><b>Header</b>FUO logo · Ride · Drive · Safety · Promotions · Partners · language and country picker · <u>Pre-register</u> button</div>
+   <div class="blk dark" style="min-height:120px"><span class="num">2</span><b>Hero, with a Drive / Ride switch</b>Drive: "Drive with FUO. Keep more." Ride: "Ride safe. Arrive calm." Mobile number with country code, city, one gold button. Photo on the right (desktop) or above (phone).</div>
+   <div class="blk gold"><span class="num">3</span><b>Launch offer strip</b>"Drivers keep 90% on their first 20 rides, then 80%." Link to the promotion terms.</div>
+   <div class="blk"><span class="num">4</span><b>Services</b>Card grid with the real FUO car images: Rides, Executive and Shuttle, Drive My Car, VIP Escort, FUO Women, FUO Assist, Pets, Parcels, Holiday &amp; Getaway (marked "Coming soon").<img class="thumb" src="img/app_special.webp" alt="Special services screen from the app" style="aspect-ratio:16/7"></div>
+   <div class="blk"><span class="num">5</span><b>Safety, shown with the app</b>Three phone screens: One-tap SOS, Route Lock, PIN at pickup. Link to /safety.</div>
+   <div class="blk"><span class="num">6</span><b>For drivers</b>Earnings in plain numbers, tips and waiting fees 100% theirs, heading-home trips, Day and Night mode.</div>
+   <div class="blk"><span class="num">7</span><b>The app is coming</b>Phone screens plus "Coming soon to iPhone and Android". No store badges until the apps are live.</div>
+   <div class="blk"><span class="num">8</span><b>FAQ</b>Six to eight questions, opened one at a time.</div>
+   <div class="blk dark"><span class="num">9</span><b>Footer</b>Proudly by Intellik Africa logo, page links, social links, legal links, country and language picker, © year.</div>
+  </div>
+  <div>
+   <h3>Words for the home page</h3>
+   <p class="mut sm">Starting copy, to be checked by the owner. Short sentences; no claims we can't prove.</p>
+   <div class="card" style="margin-bottom:14px"><p><b>Hero, Drive:</b> Drive with FUO. Keep more.<br><span class="mut">Keep 90% of every fare on your first 20 rides, then 80%. Tips and waiting fees are always 100% yours.</span></p>
+   <p style="margin:0"><b>Hero, Ride:</b> Ride safe. Arrive calm.<br><span class="mut">Fair fixed prices, a PIN at pickup and one-tap SOS on every trip.</span></p></div>
+   <div class="card" style="margin-bottom:14px"><p style="margin:0"><b>Do not say</b></p><ul class="sm" style="margin:6px 0 0;padding-left:18px">
+    <li>"24/7 monitored": the control room is not finished.</li>
+    <li>"Verified riders only": rider ID is only required for women-only rides.</li>
+    <li>Any competitor's name. Say "other ride-hailing apps" if a comparison is needed.</li>
+    <li>Sign-up counts or "join 10,000 drivers" unless the number is real and current.</li>
+    <li>Photos of real people who have not signed a model release.</li>
+   </ul></div>
+   <div class="phones" aria-label="App screens to use on the home page">
+    <figure><img src="img/app_home.webp" alt="Rider home screen" loading="lazy"><figcaption>Rider home<br><code>app_home.webp</code></figcaption></figure>
+    <figure><img src="img/app_driver_safety.webp" alt="Driver safety screen with Emergency SOS" loading="lazy"><figcaption>Safety and SOS<br><code>app_driver_safety.webp</code></figcaption></figure>
+    <figure><img src="img/app_driver_enroute.webp" alt="Driver trip screen with flat map and turn banner" loading="lazy"><figcaption>Trip with Route Lock<br><code>app_driver_enroute.webp</code></figcaption></figure>
+   </div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="pages" style="background:var(--pan)"><div class="in">
+ <h2>Drive, Ride, Safety and Partners pages</h2>
+ <div class="grid3" style="margin-top:18px">
+  <div class="wf"><h3>Drive</h3>
+   <div class="blk dark"><b>Hero</b>"Drive with FUO. Keep more." · Pre-register to drive</div>
+   <div class="blk gold"><b>Earnings</b>90% on your first 20 rides, then 80%. Tips and waiting fees 100%. No hidden deductions.<img class="thumb" src="img/promo_keep90.jpg" alt="Keep 90% frame from the driver ad"></div>
+   <div class="blk"><b>Driver safety</b>SOS, "I feel unsafe" silent alert, rider PIN at pickup, red-zone alerts</div>
+   <div class="blk"><b>What you need</b>Driver's licence, professional permit (PrDP in South Africa), roadworthy car. Final list per country to be confirmed.</div>
+   <div class="blk"><b>How it works</b>Pre-register → we contact you at launch → finish sign-up in the app (ID, selfie, documents, car check) → drive</div>
+   <div class="blk dark"><b>Form</b>Driver pre-registration</div>
+  </div>
+  <div class="wf"><h3>Ride</h3>
+   <div class="blk dark"><b>Hero</b>"Ride safe. Arrive calm." · Pre-register to ride</div>
+   <div class="blk"><b>Ways to ride</b>Car cards from the image kit. No prices on the website: fares differ by city and are shown in the app.<img class="thumb" src="img/car_premium.webp" alt="FUO Premium car" style="object-fit:contain;background:#F1EFEA"></div>
+   <div class="blk"><b>How a trip works</b>Book → see your driver and car → share the PIN → Route Lock watches the route → pay in the app</div>
+   <div class="blk"><b>For women</b>FUO Women: women drivers for women riders</div>
+   <div class="blk dark"><b>Form</b>Rider pre-registration</div>
+  </div>
+  <div class="wf"><h3>Safety</h3>
+   <div class="blk dark"><b>Hero</b>"Safety is built into every trip."</div>
+   <div class="blk"><b>Before</b>Verified drivers, car and plate shown, trip pass with checks</div>
+   <div class="blk"><b>During</b>PIN at pickup, Route Lock, share your trip, one-tap SOS, audio recording (opt-in)<img class="thumb" src="img/app_driver_enroute.webp" alt="Trip screen"></div>
+   <div class="blk"><b>After</b>Lost items, help desk, rating</div>
+   <div class="blk"><b>Honest wording</b>Say what each feature does. No "24/7 monitored".</div>
+  </div>
+  <div class="wf"><h3>Partners</h3>
+   <div class="blk dark"><b>Hero</b>"Grow with FUO."</div>
+   <div class="blk"><b>Fleet owners</b>Put your cars and drivers on FUO</div>
+   <div class="blk"><b>Security companies</b>VIP Escort is offered only through licensed security partners<img class="thumb" src="img/svc_escort.webp" alt="VIP Escort image" style="object-fit:contain;background:#F1EFEA"></div>
+   <div class="blk"><b>Corporate</b>Staff travel with monthly invoices</div>
+   <div class="blk dark"><b>Form</b>Partner pre-registration</div>
+  </div>
+  <div class="wf"><h3>Promotions</h3>
+   <div class="blk dark"><b>Hero</b>"Offers"</div>
+   <div class="blk gold"><b>Promotion card</b>Image, title, who it is for, country and city, dates, button, "Terms" link<img class="thumb" src="img/promo_endcard.jpg" alt="Driver ad end card"></div>
+   <div class="blk"><b>Empty state</b>"No offers in your city yet. Pre-register and we will tell you first."</div>
+  </div>
+  <div class="wf"><h3>Thank you</h3>
+   <div class="blk dark"><b>"You're on the list, Sipho."</b>We will message you when FUO launches in Johannesburg.</div>
+   <div class="blk gold"><b>Your code: K7M2QXA</b>Copy link · WhatsApp · SMS · Email. Link: fuo.com/?ref=K7M2QXA</div>
+   <div class="blk"><b>What happens next</b>Three short steps, same as the Drive page</div>
+   <div class="blk"><b>Changed your mind?</b>Link to Withdraw</div>
+  </div>
+ </div>
+ <p class="sm mut" style="margin-top:12px">Names and codes on this page are examples.</p>
+</div></section>
+
+<section class="band" id="forms"><div class="in">
+ <h2>Pre-registration: two short steps, then a referral code</h2>
+ <p class="mut">Ask only what we need to invite people on launch day. ID numbers, licences, photos and bank details are collected later, inside the app, during full sign-up.</p>
+ <div class="grid2" style="margin-top:20px">
+  <div class="form" aria-label="Form sketch, step 1">
+   <p class="sm mut" style="margin:0">Step 1 of 2</p>
+   <div class="pick"><div class="on">Drive</div><div>Ride</div><div>Partner</div></div>
+   <div class="in2"><div><label>First name</label><div class="f">Sipho</div></div><div><label>Last name</label><div class="f">Dlamini</div></div></div>
+   <div><label>Mobile number</label><div class="f">🇿🇦 +27 &nbsp;82 555 0701</div></div>
+   <div><label>Email (optional)</label><div class="f">sipho@example.com</div></div>
+   <div class="in2"><div><label>Country</label><div class="f">South Africa</div></div><div><label>City</label><div class="f">Johannesburg</div></div></div>
+   <div class="btn">Continue</div>
+  </div>
+  <div class="form" aria-label="Form sketch, step 2 for drivers">
+   <p class="sm mut" style="margin:0">Step 2 of 2 · driver questions</p>
+   <div><label>Your car</label><div class="pick"><div class="on">My own car</div><div>Fleet owner's car</div><div>I need a car</div></div></div>
+   <div class="in2"><div><label>Make</label><div class="f">Toyota</div></div><div><label>Model</label><div class="f">Corolla</div></div><div><label>Year</label><div class="f">2021</div></div></div>
+   <div><label>Professional driving permit (PrDP)</label><div class="pick"><div class="on">Yes</div><div>Applying</div><div>No</div></div></div>
+   <div class="chk"><i class="on"></i><span>I agree that FUO may contact me about the launch and use my details as described in the <u>privacy notice</u>. <b>Required</b></span></div>
+   <div class="chk"><i></i><span>Send me FUO news and offers. Optional, unticked by default.</span></div>
+   <div class="btn">Pre-register</div>
+  </div>
+ </div>
+ <div class="scroll" style="margin-top:24px">
+ <table class="stack">
+  <thead><tr><th>Field</th><th>Who</th><th>Rule</th><th>API name</th></tr></thead>
+  <tbody>
+   <tr><td>I want to</td><td>All</td><td>Drive, Ride or Partner. Preselect from <code>?as=driver</code></td><td><code>role</code></td></tr>
+   <tr><td>First and last name</td><td>All</td><td>Required, 1 to 60 characters each</td><td><code>firstName</code>, <code>lastName</code></td></tr>
+   <tr><td>Mobile number</td><td>All</td><td>Country code picker plus number; send in international format <code>+27825550701</code>. Validate with libphonenumber-js</td><td><code>phone</code></td></tr>
+   <tr><td>Email</td><td>All</td><td>Optional</td><td><code>email</code></td></tr>
+   <tr><td>Country and city</td><td>All</td><td>Country as a two-letter code (ZA, NG, KE ...). City from a list per country, plus "Other"</td><td><code>country</code>, <code>city</code></td></tr>
+   <tr><td>Language</td><td>All</td><td>The page language, sent automatically (<code>en</code>, <code>en-NG</code>, <code>fr</code> ...)</td><td><code>locale</code></td></tr>
+   <tr><td>Car</td><td>Driver</td><td><code>own</code>, <code>fleet</code> or <code>none</code>; make, model and year if own</td><td><code>driver.vehicle</code>, <code>.make</code>, <code>.model</code>, <code>.year</code></td></tr>
+   <tr><td>Professional permit</td><td>Driver</td><td><code>yes</code>, <code>applying</code>, <code>no</code>. Label per country</td><td><code>driver.prdp</code></td></tr>
+   <tr><td>Experience</td><td>Driver</td><td>Optional: <code>new</code>, <code>under_1</code>, <code>1_3</code>, <code>over_3</code> years</td><td><code>driver.experience</code></td></tr>
+   <tr><td>Services of interest</td><td>Driver, rider</td><td>Any of: rides, parcels, shuttle, executive, women, assist, pets, escort, holiday, drive_my_car</td><td><code>driver.services</code>, <code>rider.services</code></td></tr>
+   <tr><td>Business travel</td><td>Rider</td><td>Yes or no</td><td><code>rider.business</code></td></tr>
+   <tr><td>Partner type and company</td><td>Partner</td><td><code>fleet</code>, <code>security</code>, <code>corporate</code>, <code>other</code>; company name; optional size</td><td><code>partner.type</code>, <code>.company</code>, <code>.size</code></td></tr>
+   <tr><td>Privacy consent</td><td>All</td><td>Required tick box; must be <code>true</code></td><td><code>consent</code></td></tr>
+   <tr><td>News and offers</td><td>All</td><td>Optional tick box, off by default</td><td><code>marketing</code></td></tr>
+   <tr><td>Referral code</td><td>All</td><td>Filled from <code>?ref=</code> in the link; editable</td><td><code>referralCode</code></td></tr>
+   <tr><td>Campaign</td><td>All</td><td>Copy <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code> from the link</td><td><code>utm</code></td></tr>
+   <tr><td>Bot trap</td><td>All</td><td>A hidden field named <code>website</code>; people never see it, so it stays empty</td><td><code>website</code></td></tr>
+  </tbody>
+ </table>
+ </div>
+</div></section>
+
+<section class="band" id="api" style="background:var(--pan)"><div class="in">
+ <h2>API and database: already built, the website only calls it</h2>
+ <p class="mut">The website talks to the FUO API. Sign-ups land in the <code>prelaunch_signups</code> table in the same PostgreSQL database the app uses. Signing up twice with the same phone number for the same role updates the details and keeps the referral code.</p>
+ <div class="grid2" style="margin-top:18px">
+  <div>
+   <h3>Send a sign-up</h3>
+   <button class="copy" data-copy="req">Copy</button>
+<pre id="req">POST https://api.fuo.com/v1/prelaunch/signups
+Content-Type: application/json
+
+{
+  "role": "driver",
+  "firstName": "Sipho",
+  "lastName": "Dlamini",
+  "phone": "+27825550701",
+  "email": "sipho@example.com",
+  "country": "ZA",
+  "city": "Johannesburg",
+  "locale": "en",
+  "consent": true,
+  "marketing": false,
+  "referralCode": "K7M2QXA",
+  "website": "",
+  "utm": { "utm_source": "billboard" },
+  "driver": {
+    "vehicle": "own", "make": "Toyota", "model": "Corolla",
+    "year": 2021, "prdp": "yes", "services": ["rides", "parcels"]
+  }
+}
+
+200 OK
+{ "ok": true, "referralCode": "Q4TZ8RM", "already": false }</pre>
+   <p class="sm mut" style="margin-top:10px">The API address is an example. Errors come back as <code>400</code> with <code>error.details[].path</code> and a message for each wrong field, or <code>429</code> after more than 10 tries a minute from one address.</p>
+  </div>
+  <div>
+   <h3>All endpoints</h3>
+   <div class="scroll"><table class="stack">
+    <thead><tr><th>Call</th><th>Who</th><th>Does</th></tr></thead>
+    <tbody>
+     <tr><td><code>POST /v1/prelaunch/signups</code></td><td>Public</td><td>Sign up or update; returns the referral code</td></tr>
+     <tr><td><code>POST /v1/prelaunch/withdraw</code></td><td>Public</td><td>Delete my sign-up with phone and code. Gives the same answer whether or not it matched</td></tr>
+     <tr><td><code>GET /v1/admin/prelaunch/summary</code></td><td>Admin, analyst</td><td>Counts by role, country, city and the last 7 days. No names</td></tr>
+     <tr><td><code>GET /v1/admin/prelaunch/signups</code></td><td>Admin</td><td>Search and page through sign-ups. Every view is written to the audit log</td></tr>
+     <tr><td><code>GET /v1/admin/prelaunch/export.csv</code></td><td>Admin</td><td>CSV for launch invitations; <code>marketingOnly=true</code> for offers. Audited</td></tr>
+     <tr><td><code>POST /v1/admin/prelaunch/signups/:id/status</code></td><td>Admin</td><td>new, contacted, invited, joined</td></tr>
+     <tr><td><code>DELETE /v1/admin/prelaunch/signups/:id</code></td><td>Admin</td><td>Delete on a privacy request. Audited</td></tr>
+    </tbody>
+   </table></div>
+   <h3 style="margin-top:20px">Settings to add when the website goes live</h3>
+   <ul class="sm" style="padding-left:18px;margin:0">
+    <li>Add the website's address to <code>CORS_ORIGINS</code> in the API's settings, or the browser blocks the form.</li>
+    <li>Put a bot check (Cloudflare Turnstile or hCaptcha) on the form before launch advertising starts.</li>
+    <li>Change <code>CONSENT_VERSION</code> in <code>prelaunch/service.ts</code> whenever the privacy notice changes.</li>
+    <li>Pre-launch referral codes record who invited whom. They pay no reward. The in-app R50 referral reward is separate.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="promos"><div class="in grid2">
+ <div>
+  <h2>Promotions are content, not code</h2>
+  <p class="mut">Use a headless content manager so the marketing team can publish, schedule and end offers per country and city without a developer.</p>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>Field</th><th>Example</th></tr></thead>
+   <tbody>
+    <tr><td>Title</td><td>Keep 90% on your first 20 rides</td></tr>
+    <tr><td>For</td><td>Drivers</td></tr>
+    <tr><td>Countries, cities</td><td>ZA · Johannesburg, Pretoria</td></tr>
+    <tr><td>Starts, ends</td><td>Launch day; no end date</td></tr>
+    <tr><td>Image</td><td><code>promo_keep90.jpg</code></td></tr>
+    <tr><td>Button</td><td>Pre-register to drive → <code>/pre-register?as=driver</code></td></tr>
+    <tr><td>Terms</td><td>Link to the promotion's terms page (required)</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+ <div>
+  <h3>Offers that exist today</h3>
+  <div class="card" style="margin-bottom:12px"><span class="tag ok">Built in the app and server</span><p style="margin:8px 0 0"><b>Driver launch offer.</b> FUO takes 10% instead of 20% on each driver's first 20 completed rides, so the driver keeps 90%; then the standard 80%.</p></div>
+  <div class="card" style="margin-bottom:12px"><span class="tag ok">Built in the app and server</span><p style="margin:8px 0 0"><b>Refer a friend.</b> The app shows "Give R50. Get R50.": the friend gets R50 off their first trip, and the person who invited them gets R50 when the friend rides. Confirm the amount before it goes on the website.</p></div>
+  <div class="card"><span class="tag todo">Owner to decide</span><p style="margin:8px 0 0"><b>Pre-launch rewards.</b> For example, a rider credit for signing up early. Nothing like this is built. Decide the rules first, then the website can show it.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="intl" style="background:var(--brand);color:#E9E4D6"><div class="in">
+ <h2 style="color:#fff">International from day one</h2>
+ <p style="color:#CFC8B4">Building these in from the start is far cheaper than adding them after launch.</p>
+ <div class="grid3" style="margin-top:18px">
+  <div class="card" style="background:#2F2B23;border-color:#3e392e;color:#E9E4D6"><h3 style="color:#fff">Country and language</h3><p class="sm" style="margin:0">Addresses like <code style="background:#3e392e;color:#fff">/za/en/</code>, a picker in the header, and <code>hreflang</code> tags for search engines. Start with English; plan for French, Portuguese, Swahili, isiZulu and Afrikaans. Keep all text in translation files, never in the code.</p></div>
+  <div class="card" style="background:#2F2B23;border-color:#3e392e;color:#E9E4D6"><h3 style="color:#fff">Phones, cities, money</h3><p class="sm" style="margin:0">Country code picker with flags, numbers saved in international format, a city list per country, and local date formats. Show prices, if ever shown, in local currency.</p></div>
+  <div class="card" style="background:#2F2B23;border-color:#3e392e;color:#E9E4D6"><h3 style="color:#fff">Privacy law per country</h3><p class="sm" style="margin:0">POPIA in South Africa, GDPR in the EU and UK, Nigeria's and Kenya's data protection acts. One privacy notice per country, a cookie banner where required, and analytics only after consent.</p></div>
+  <div class="card" style="background:#2F2B23;border-color:#3e392e;color:#E9E4D6"><h3 style="color:#fff">Fast everywhere</h3><p class="sm" style="margin:0">Served from a global CDN. Targets: page ready in under 2.5 s on a mid-range phone on 3G, under 200 KB of JavaScript on the home page, and WebP images with set sizes.</p></div>
+  <div class="card" style="background:#2F2B23;border-color:#3e392e;color:#E9E4D6"><h3 style="color:#fff">Everyone can use it</h3><p class="sm" style="margin:0">WCAG 2.2 AA: keyboard use, visible focus, labels on every field, 4.5:1 text contrast, 44 px touch targets, and form errors read aloud by screen readers.</p></div>
+  <div class="card" style="background:#2F2B23;border-color:#3e392e;color:#E9E4D6"><h3 style="color:#fff">Light and dark</h3><p class="sm" style="margin:0">Follow the visitor's phone setting, the same as the app. Both versions use the same layout.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="brand"><div class="in">
+ <h2>Brand: FUO's own look, warm and calm</h2>
+ <p class="mut">Same colours, type and tone as the app and the driver ad. Inspired by the polish of large international sites, but never a copy of another company's layout, wording or images.</p>
+ <div class="swatch" style="margin:18px 0 22px">
+  <div><i style="background:#25221B"></i><span><b>Ink</b><br>#25221B</span></div>
+  <div><i style="background:#78725A"></i><span><b>Olive</b><br>#78725A</span></div>
+  <div><i style="background:#B5AD8B"></i><span><b>Sand</b><br>#B5AD8B</span></div>
+  <div><i style="background:#D9BE86"></i><span><b>Gold</b><br>#D9BE86</span></div>
+  <div><i style="background:#B08D4A"></i><span><b>Deep gold</b><br>#B08D4A</span></div>
+  <div><i style="background:#F4F2EC"></i><span><b>Paper</b><br>#F4F2EC</span></div>
+  <div><i style="background:#e3342f"></i><span><b>SOS red</b><br>#E3342F only</span></div>
+ </div>
+ <div class="do">
+  <div class="card"><h3>Do</h3><ul class="sm">
+   <li>Use the Inter typeface (the app's font, file in <code>design-reference/fonts</code>).</li>
+   <li>Use the FUO logo files as they are, with clear space around them.</li>
+   <li>Use real app screens and the FUO car images from the kit below.</li>
+   <li>Use gold for the main action and offers. Red only for SOS.</li>
+   <li>Write short sentences in sentence case.</li>
+  </ul></div>
+  <div class="card"><h3>Don't</h3><ul class="sm">
+   <li>Use another brand's colours, fonts, icons or page layout.</li>
+   <li>Use stock photos that look like ads for other ride apps.</li>
+   <li>Use fake reviews, ratings, sign-up counts or press logos.</li>
+   <li>Show people in photos without a signed model release.</li>
+   <li>Stretch or recolour the logo.</li>
+  </ul></div>
+  <div class="card"><h3>Photography to commission</h3><ul class="sm">
+   <li>A real FUO driver in a clean car, daylight and night.</li>
+   <li>Riders arriving home, at an airport, at a shopping centre.</li>
+   <li>A wide landscape city or road shot for the desktop hero. The coast photo in the kit is portrait and only fits phones.</li>
+   <li>Get a model release for everyone recognisable.</li>
+  </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="kit" style="background:var(--pan)"><div class="in">
+ <h2>Image kit</h2>
+ <p class="mut">Ready to use. In the repository under <code>docs/website/img/</code>. App screens are 540 px wide, in light mode with the flat map.</p>
+ <h3 style="margin-top:18px">App screens</h3>
+ <div class="phones">
+  <figure><img src="img/app_home.webp" alt="Rider home" loading="lazy"><figcaption><code>app_home.webp</code></figcaption></figure>
+  <figure><img src="img/app_special.webp" alt="Special services" loading="lazy"><figcaption><code>app_special.webp</code></figcaption></figure>
+  <figure><img src="img/app_driver_home.webp" alt="Driver home with launch offer card" loading="lazy"><figcaption><code>app_driver_home.webp</code></figcaption></figure>
+  <figure><img src="img/app_driver_offer.webp" alt="Driver ride request" loading="lazy"><figcaption><code>app_driver_offer.webp</code></figcaption></figure>
+  <figure><img src="img/app_driver_enroute.webp" alt="Driver trip with turn banner" loading="lazy"><figcaption><code>app_driver_enroute.webp</code></figcaption></figure>
+  <figure><img src="img/app_driver_safety.webp" alt="Driver safety with SOS" loading="lazy"><figcaption><code>app_driver_safety.webp</code></figcaption></figure>
+  <figure><img src="img/app_driver_earn2.webp" alt="How drivers are paid" loading="lazy"><figcaption><code>app_driver_earn2.webp</code></figcaption></figure>
+  <figure><img src="img/app_driver_home_night.webp" alt="Driver home in Night mode" loading="lazy"><figcaption><code>app_driver_home_night.webp</code></figcaption></figure>
+  <figure><img src="img/app_p_appear.webp" alt="Rider Appearance setting" loading="lazy"><figcaption><code>app_p_appear.webp</code></figcaption></figure>
+ </div>
+ <h3 style="margin-top:18px">Cars and services</h3>
+ <div class="kit" id="kit-cars"></div>
+ <h3 style="margin-top:22px">Logos, photo and ad frames</h3>
+ <div class="kit" id="kit-brand"></div>
+</div></section>
+
+<section class="band" id="tech"><div class="in grid2">
+ <div>
+  <h2>Suggested build</h2>
+  <p class="mut">A suggestion, not a rule. The developers may choose differently if they meet the same targets.</p>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>Part</th><th>Suggestion</th></tr></thead>
+   <tbody>
+    <tr><td>Framework</td><td>Next.js with static pages and built-in language routing</td></tr>
+    <tr><td>Content</td><td>A headless CMS (Sanity, Contentful or Strapi) for pages, FAQs and promotions</td></tr>
+    <tr><td>Hosting</td><td>Vercel, Cloudflare Pages or AWS CloudFront: a global CDN</td></tr>
+    <tr><td>Forms</td><td>Post to the FUO API from the browser; libphonenumber-js for phone numbers</td></tr>
+    <tr><td>Bot check</td><td>Cloudflare Turnstile or hCaptcha</td></tr>
+    <tr><td>Analytics</td><td>Privacy-friendly (Plausible), or GA4 with consent mode</td></tr>
+    <tr><td>Messages</td><td>Confirmation by SMS or email through the API's existing SMS and email providers (to build)</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+ <div>
+  <h2>Done means</h2>
+  <ul class="sm" style="padding-left:18px">
+   <li>A driver, a rider and a partner can each pre-register on a phone in under a minute, and the row appears in <code>prelaunch_signups</code>.</li>
+   <li>Wrong fields show a clear message next to the field; nothing is lost when the visitor fixes it.</li>
+   <li>The thank-you page shows the referral code, and the share link fills in the code for the next visitor.</li>
+   <li>Withdraw removes the sign-up.</li>
+   <li>Every page works at 360 px wide, in light and dark, with a keyboard, and with a screen reader.</li>
+   <li>Lighthouse scores of 90 or more for performance, accessibility, best practices and SEO on the home page.</li>
+   <li>The privacy notice, cookie banner and promotion terms are live for every country the site is open to.</li>
+   <li>No secret keys in the website code. The website only uses the public sign-up endpoints.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="band" id="plan" style="background:var(--pan)"><div class="in">
+ <h2>Plan: about five weeks for one designer and two developers</h2>
+ <p class="mut">An estimate. It depends on the team and how fast the content and legal texts are approved.</p>
+ <div class="steps" style="margin-top:18px">
+  <div><h3>Week 1</h3><p class="sm" style="margin:0">Design the home, Drive and form pages from this brief; set up the CMS, language routing and hosting.</p></div>
+  <div><h3>Weeks 2–3</h3><p class="sm" style="margin:0">Build all launch pages and the forms against the API, the thank-you and withdraw pages, and the cookie banner.</p></div>
+  <div><h3>Week 4</h3><p class="sm" style="margin:0">Content and translations, legal pages per country, bot check, analytics, staff console page for sign-ups.</p></div>
+  <div><h3>Week 5</h3><p class="sm" style="margin:0">Testing on real phones, accessibility and speed checks, owner sign-off, go live.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="questions"><div class="in">
+ <h2>Questions for the owner before building</h2>
+ <div class="grid3" style="margin-top:16px">
+  <div class="card"><h3>Domain</h3><p class="sm" style="margin:0">Is it fuo.com, or another domain such as a country one? Who owns it?</p></div>
+  <div class="card"><h3>Launch countries and cities</h3><p class="sm" style="margin:0">Which countries can sign up at launch, and which cities appear in the list for each?</p></div>
+  <div class="card"><h3>Contact details</h3><p class="sm" style="margin:0">The registration email address and phone number to show on the site.</p></div>
+  <div class="card"><h3>Legal details</h3><p class="sm" style="margin:0">Company name and registration number, information officer for POPIA, and approved privacy and promotion terms.</p></div>
+  <div class="card"><h3>Languages</h3><p class="sm" style="margin:0">Which languages at launch, and who translates?</p></div>
+  <div class="card"><h3>Pre-launch rewards</h3><p class="sm" style="margin:0">Any reward for early sign-ups or referrals before launch? None is built.</p></div>
+ </div>
+</div></section>
+
+<footer class="band"><div class="in" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+ <div style="display:flex;gap:14px;align-items:center"><img src="img/ia-logo.png" alt="Intellik Africa"><span class="sm">FUO · Proudly by Intellik Africa · Confidential draft for the development team</span></div>
+ <span class="sm">Files: <code style="background:#3e392e;color:#fff">docs/website/</code> in the repository</span>
+</div></footer>
+
+<script>
+{
+ const cars=[['car_saver.webp','FUO Saver'],['car_economy.webp','Economy'],['car_premium.webp','Premium'],['car_business.webp','Business'],['car_electric.webp','FUO Electric'],['car_shuttle.webp','Shuttle'],['car_exec.webp','Executive Shuttle'],['car_escort.webp','VIP Escort'],['car_parcel.webp','Parcel'],['car_bakkie.webp','Open bakkie'],['car_van.webp','Van'],['svc_women.webp','FUO Women'],['svc_assist.webp','FUO Assist'],['svc_pets.webp','Pets'],['svc_dmc.webp','Drive My Car'],['svc_exec.webp','Executive'],['svc_escort.webp','VIP Escort'],['gw_bakkie.webp','Holiday & Getaway'],['gw_giraffe.webp','Getaway, safari']];
+ const brand=[['fuo-logo-brown.svg','FUO logo, brown'],['fuo-logo-white.svg','FUO logo, white'],['ia-logo.png','Intellik Africa logo'],['hero_coast.webp','Coast road photo (portrait)'],['promo_keep90.jpg','Ad frame: keep 90%'],['promo_endcard.jpg','Ad frame: end card']];
+ const fig=([f,n])=>`<figure><img src="img/${f}" alt="${n}" loading="lazy"${f.includes('white')?' style="background:#25221B"':''}><figcaption>${n}<br>${f}</figcaption></figure>`;
+ document.getElementById('kit-cars').innerHTML=cars.map(fig).join('');
+ document.getElementById('kit-brand').innerHTML=brand.map(fig).join('');
+ for(const b of document.querySelectorAll('button.copy'))b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied'}catch{b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1800)});
+}
+</script>
+</body>
+</html>

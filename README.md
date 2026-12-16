@@ -49,7 +49,24 @@ npm run db:seed
 npm run dev                 # http://localhost:8080/health and /docs
 ```
 
-Run the tests (needs the `fuo_test` database and Redis): `npm test`. Expected: 306 passed.
+Check the setup in one go: `npm run doctor`. It checks Node, `.env`, PostgreSQL and PostGIS, migrations, seed data, Redis and the test database, and says how to fix anything that fails.
+
+Run the tests (needs the `fuo_test` database and Redis): `npm test`. Expected: 316 passed in 20 files.
+
+### If the backend "does not work"
+
+Run `npm run doctor` first and send its output. Common causes:
+
+- PostgreSQL without the PostGIS extension (`CREATE EXTENSION postgis` fails).
+- Node older than 22.
+- PostgreSQL or Redis not running, or `DATABASE_URL` / `REDIS_URL` pointing somewhere else.
+- Migrations not applied (`npm run db:migrate`) or seed not run (`npm run db:seed`).
+- `NODE_ENV=production` with test providers (mock payments, console SMS) or development secrets. The server refuses to start on purpose: production needs real provider keys. Use `NODE_ENV=development` until they exist.
+- Test-mode providers mean no real SMS, payments or ID checks happen yet. That is expected, not a fault.
+
+## Pre-launch website sign-ups
+
+`POST /v1/prelaunch/signups` stores driver, rider and partner pre-registrations in `prelaunch_signups`. Admin endpoints give counts, a list, CSV export and deletion. The website brief, with page layouts and images, is in [docs/website/index.html](docs/website/index.html). Add the website's address to `CORS_ORIGINS`.
 
 ## Mobile app (riders and drivers)
 

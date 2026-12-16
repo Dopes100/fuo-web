@@ -268,6 +268,15 @@ Not done here: a map view (the console links to a map instead); payout bank file
 - **Offline maps** (to build, if wanted).
 - **Promo budget:** decide the welcome and referral amounts (settings `referral_friend_cents`, `referral_reward_cents`) and who may create promo codes.
 
+## Pre-launch website
+
+| Item | Status |
+|---|---|
+| Pre-registration API (driver, rider, partner), referral codes, withdraw, admin counts/list/CSV/delete, audit log | Built, 10 tests pass |
+| `npm run doctor` setup check | Built, checked by hand (good setup, wrong database, Redis down, production mode) |
+| Website front end, content manager, confirmation SMS/email, console sign-ups page, bot check | Not built. Brief in `docs/website/` |
+| Pre-launch referral reward | Not built: codes only record who invited whom |
+
 ## Before launch: checklist
 
 - [ ] Production `.env` (the server refuses development values, see SETUP.md)
