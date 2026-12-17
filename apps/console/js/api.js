@@ -103,6 +103,7 @@ export async function api(path, opts = {}) { return parse(await authed(path, opt
 export const get = (path) => api(path);
 export const post = (path, body = {}) => api(path, { method: 'POST', body });
 export const put = (path, body = {}) => api(path, { method: 'PUT', body });
+export const del = (path) => api(path, { method: 'DELETE' });
 
 /** Fetch a file with the auth header and save it as a download. */
 export async function download(path, filename) {
