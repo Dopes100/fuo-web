@@ -1,9 +1,9 @@
 /**
  * Passenger home (prototype .hmx): full-screen coastal photo, greeting, SOS, and one card at the bottom with
- * "Let's go" and two tiles (Holiday & Getaway · Coming soon, Special services).
+ * "Let's go" and two tiles (Holiday & Getaway, Special services).
  * "Let's go" opens the booking flow: Set pickup location → Set destination → choose a car.
  */
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Image, ImageBackground, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,6 @@ export default function Home() {
   const { me } = useSession();
   const { c } = useTheme();
   const inset = useSafeAreaInsets();
-  const [note, setNote] = useState('');
 
   // Resume a live trip if there is one.
   useFocusEffect(useCallback(() => {
@@ -54,11 +53,6 @@ export default function Home() {
             <Text style={{ color: '#fff', fontFamily: font.regular, fontSize: 12.5 }}>⛨  Your safety is our #1 priority</Text>
           </View>
           <View style={{ flex: 1 }} />
-          {note ? (
-            <View style={{ alignSelf: 'center', marginBottom: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: '#000b' }}>
-              <Text style={{ color: '#fff', fontFamily: font.regular, fontSize: 13 }}>{note}</Text>
-            </View>
-          ) : null}
           <View style={{ backgroundColor: c.bg, borderRadius: 24, padding: 12, gap: 10, marginBottom: space(3) }}>
             {me?.access_needs?.blind ? (
               // Blind or low vision: one large button first, so a screen reader finds it straight away.
@@ -79,13 +73,10 @@ export default function Home() {
               </Pressable>
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Pressable style={tile} accessibilityRole="button" accessibilityLabel="Holiday and Getaway, coming soon"
-                onPress={() => { setNote('Holiday & Getaway is coming soon'); setTimeout(() => setNote(''), 2500); }}>
+              <Pressable style={tile} accessibilityRole="button" accessibilityLabel="Holiday and Getaway"
+                onPress={() => router.push('/getaway')}>
                 <Image source={homeImages.getaway} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
                 <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 60, backgroundColor: '#0007' }} />
-                <View style={{ position: 'absolute', top: 7, left: 7, backgroundColor: '#fff', borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
-                  <Text style={{ color: '#1d1b16', fontFamily: font.medium, fontSize: 9.5, letterSpacing: 0.8 }}>COMING SOON</Text>
-                </View>
                 <View style={{ position: 'absolute', left: 9, bottom: 7, right: 6 }}>
                   <Text style={{ color: '#fff', fontFamily: font.medium, fontSize: 13 }}>Holiday & Getaway</Text>
                   <Text style={{ color: '#ffffffd0', fontFamily: font.regular, fontSize: 10.5 }} numberOfLines={1}>Your driver for the holidays</Text>

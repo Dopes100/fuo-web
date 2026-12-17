@@ -7,6 +7,8 @@ import drivers from './sections/drivers.js';
 import verifications from './sections/verifications.js';
 import helpdesk from './sections/helpdesk.js';
 import payments from './sections/payments.js';
+import getaway from './sections/getaway.js';
+import prelaunch from './sections/prelaunch.js';
 import users from './sections/users.js';
 import risk from './sections/risk.js';
 import network from './sections/network.js';
@@ -14,7 +16,7 @@ import company from './sections/company.js';
 import audit from './sections/audit.js';
 import vehicles from './sections/vehicles.js';
 
-const SECTIONS = [control, drivers, verifications, helpdesk, payments, users, risk, network, vehicles, company, audit];
+const SECTIONS = [control, drivers, verifications, helpdesk, payments, getaway, prelaunch, users, risk, network, vehicles, company, audit];
 const STAFF_ROLES = ['admin', 'security', 'support', 'analyst', 'corporate_admin'];
 
 const $app = document.getElementById('app');

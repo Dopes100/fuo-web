@@ -10,8 +10,9 @@
  *  4. Late-delivery watch (watchParcels, run every minute): once the delivery is past its due time the driver is
  *     asked "Are you still OK?". "Yes" gives 10 more minutes. No answer within 5 minutes, or 30 minutes past the
  *     original due time whatever the driver says, raises a parcel incident in the control room with the driver's
- *     last location; at 30 minutes the nearest response unit is sent to recover the parcel. The rider and the
- *     other person are told by SMS.
+ *     last location; at 30 minutes the nearest response unit is sent to recover the parcel. When the driver does
+ *     not answer, FUO also rings them automatically and reads the message out. The rider and the other person are
+ *     told by SMS.
  */
 import { randomInt } from 'node:crypto';
 import type { Ctx, AuthUser } from '../../context.js';
@@ -112,10 +113,15 @@ export async function watchParcels(ctx: Ctx) {
       out.recovering++;
       continue;
     }
-    // Asked, and no answer within 5 minutes: control room.
+    // Asked, and no answer within 5 minutes: control room, and FUO rings the driver automatically.
     if (pending && !w.alertAt && now.getTime() >= new Date(w.askedAt!).getTime() + ANSWER_WITHIN_MIN * 60000) {
       const inc = await parcelIncident(ctx, t, 'parcel_late', 4, `Driver did not answer "Are you still OK?" within ${ANSWER_WITHIN_MIN} minutes. Call the driver and track the car.`);
       await set({ alertAt: now.toISOString(), incidentId: inc.id });
+      const driver = await one(ctx.db, 'SELECT phone FROM users WHERE id = $1', [t.driver_id]);
+      const call = driver?.phone
+        ? await ctx.calls.say(driver.phone, `This is FUO. Parcel ${t.ref} is late and we could not reach you in the app. Please tap I am OK, or our control room will call you.`).catch((e) => { ctx.log.warn({ err: e, tripId: t.id }, 'automatic driver call failed'); return null; })
+        : null;
+      await ctx.db.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'parcel_call',$2)`, [t.id, { status: call?.status ?? 'no_phone', ref: call?.ref ?? null }]);
       await tellBoth(ctx, t, 'FUO is checking on your parcel', "The driver hasn't answered us. FUO's control room is tracking the car and calling the driver.");
       out.alerted++;
       continue;

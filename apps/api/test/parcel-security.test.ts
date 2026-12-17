@@ -122,6 +122,11 @@ describe('receiving a parcel, and a late delivery', () => {
     expect((await watchParcels(t.ctx)).asked).toBe(1);
     t.clock.t += 5 * MIN;
     expect((await watchParcels(t.ctx)).alerted).toBe(1);
+    // FUO also rings the driver automatically and reads the message out (the console stand-in records it).
+    const said = (t.ctx.calls as any).said as { to: string; message: string }[];
+    expect(said.some((x) => x.to === '+27615550215' && /late/.test(x.message))).toBe(true);
+    const call = (await t.db.query(`SELECT data FROM trip_events WHERE trip_id = $1 AND type = 'parcel_call'`, [id])).rows;
+    expect(call.length).toBe(1);
     const inc = (await t.db.query(`SELECT severity, location IS NOT NULL AS has_loc FROM incidents WHERE trip_id = $1 AND kind = 'parcel_late'`, [id])).rows;
     expect(inc).toEqual([{ severity: 4, has_loc: true }]);
     expect((await t.call('GET', `/v1/track/${token}`)).body.security).toBe('control_room');

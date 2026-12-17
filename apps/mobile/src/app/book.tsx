@@ -21,7 +21,7 @@ import { font, homeImages, listCarImages, PARCEL, radius, space, useTheme } from
 import { T, Input, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
 import { NavBar } from '../nav';
 import { MapSheet, CentrePin, Snap } from '../mapsheet';
-import { R, mins } from '../money';
+import { R, mins, km as kmText } from '../money';
 import { useT } from '../i18n';
 import { SosPill } from '../sos';
 import { WomenOnlyNotice, isWoman } from '../women';
@@ -48,6 +48,11 @@ function km(a: { lat: number; lng: number }, b: { latitude: number; longitude: n
 async function addressOf(lat: number, lng: number, fallback = 'Pinned location') {
   try { return label((await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }))[0]) || fallback; }
   catch { return fallback; }
+}
+/** Arrival clock time for a trip of durationS from now, e.g. 21:31. */
+function arrivalClock(durationS: number) {
+  const d = new Date(Date.now() + durationS * 1000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 /** Minutes from now until 08:00 tomorrow ("Plan my trips" starts on tomorrow, like the prototype). */
 function tomorrowMorning() {
@@ -376,22 +381,37 @@ export default function Book() {
   ) : null;
 
   // ---------- step 3: cars ----------
+  const rideRow = (x: Quote) => {
+    const price = x.rideClass === 'escort' && sel === 'escort' && vipQuote ? vipQuote.totalCents : x.totalCents;
+    const on = sel === x.rideClass;
+    return (
+      <Pressable key={x.rideClass} onPress={() => setSel(x.rideClass)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+        accessibilityLabel={`${x.name}, ${R(price)}, ${mins(x.durationS)} trip, arrives ${arrivalClock(x.durationS)}`}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: c.pan,
+          borderWidth: on ? 2 : 1, borderColor: on ? c.ink : c.line, opacity: pressed ? 0.85 : 1 })}>
+        <Image source={listCarImages[x.rideClass]} style={{ width: 82, height: 46 }} resizeMode="contain" />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>{x.name}</Text>
+          <Text style={{ color: c.mut, fontFamily: font.regular, fontSize: 12 }}>{`${mins(x.durationS)} trip · drop-off ${arrivalClock(x.durationS)} · ${x.pax} seats`}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end', gap: 4 }}>
+          <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>{R(price)}</Text>
+          {x.fixed ? <Text style={{ color: c.ok, fontFamily: font.medium, fontSize: 10, letterSpacing: 0.6 }}>FIXED</Text> : null}
+        </View>
+      </Pressable>
+    );
+  };
   const cars = (
     <>
       {serviceName && !parcel ? <T v="ey" color={c.acc}>{serviceName}</T> : null}
       {pickup && dest && !quotes.length && !err ? <T v="sm">Getting prices…</T> : null}
-      {shown.map((x) => (
-        <Pressable key={x.rideClass} onPress={() => setSel(x.rideClass)} accessibilityRole="radio" accessibilityState={{ selected: sel === x.rideClass }}
-          accessibilityLabel={`${x.name}, ${R(x.totalCents)}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10, borderRadius: radius.xl, backgroundColor: sel === x.rideClass ? c.pan : 'transparent', borderWidth: 2, borderColor: sel === x.rideClass ? c.acc : 'transparent' }}>{/* plain rows; only the chosen ride has a border */}
-          <Image source={listCarImages[x.rideClass]} style={{ width: 76, height: 41 }} resizeMode="contain" />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{x.name}</Text>
-            <Text style={{ color: c.mut, fontFamily: font.regular, fontSize: 12 }}>{`${mins(x.durationS)} trip${x.fixed ? ' · fixed fare' : ''}`}</Text>
-          </View>
-          <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{R(x.rideClass === 'escort' && sel === 'escort' && vipQuote ? vipQuote.totalCents : x.totalCents)}</Text>
-        </Pressable>
-      ))}
+      {shown.filter((x) => !PARCEL.includes(x.rideClass)).map(rideRow)}
+      {shown.some((x) => PARCEL.includes(x.rideClass)) ? (
+        <View style={{ gap: 8, marginTop: space(2) }}>
+          <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>Deliveries &amp; Parcels</Text>
+          {shown.filter((x) => PARCEL.includes(x.rideClass)).map(rideRow)}
+        </View>
+      ) : null}
       {!service && !parcel && quotes.length ? (
         <Pressable onPress={() => { if (!more) setSnap('full'); setMore(!more); }} accessibilityRole="button" style={{ alignSelf: 'center', padding: 6 }}>
           <T v="sm">{more ? 'Show fewer' : 'More rides'}</T>
@@ -507,7 +527,7 @@ export default function Book() {
                 {bookErr.code === 'unpaid_trip' && bookErr.tripId ? <Chip label="Pay that trip" onPress={() => router.push(`/trip/${bookErr.tripId}`)} /> : null}
               </View>
             ) : null}
-            <PayLine pm={pm} />
+            <PayLine pm={pm} trip={chosen ? { distanceM: chosen.distanceM, durationS: chosen.durationS } : null} />
             {sel === 'escort' ? (
               <>
                 {vipNeed === 'quote' ? null : <Button title={vipNeed === 'approve' ? 'Book Now · send for approval' : 'Book Now'} right={R(chosen.totalCents)} onPress={() => book('now')} busy={busy} disabled={!vipCarOk} />}
@@ -515,15 +535,8 @@ export default function Book() {
                 <Button title="Request Custom Quotation" kind={vipNeed === 'quote' ? 'pri' : 'ghost'} onPress={() => book('quote')} busy={busy} disabled={!vipCarOk} />
               </>
             ) : (
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
-              {/* The price is on the chosen row above; the button keeps it only when a promo changes it. */}
-              <Button style={{ flex: 1, paddingVertical: 9 }} title={cta} right={promo ? R(chosen.totalCents - promoOff) : undefined} onPress={() => book()} busy={busy}
-                disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
-              <Pressable onPress={() => { setShowOpts(true); setSnap('full'); }} accessibilityRole="button" accessibilityLabel={when ? 'Change pickup time' : 'Book for later'}
-                style={({ pressed }) => ({ width: 44, borderRadius: 999, backgroundColor: when ? c.acc : c.pan2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
-                <CalIcon color={when ? c.onAcc : c.ink} />
-              </Pressable>
-            </View>
+            <Button title={cta} right={R(chosen.totalCents - (promo ? promoOff : 0))} onPress={() => book()} busy={busy}
+              disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
             )}
             </View>
           ) : null}
@@ -566,22 +579,10 @@ export default function Book() {
   );
 }
 
-/** Small calendar drawn with views (the app has no icon font): a rounded box, a header line and two rings. */
-function CalIcon({ color }: { color: string }) {
-  return (
-    <View style={{ width: 20, height: 20 }}>
-      <View style={{ position: 'absolute', left: 1, right: 1, top: 3, bottom: 1, borderWidth: 1.8, borderColor: color, borderRadius: 4 }} />
-      <View style={{ position: 'absolute', left: 1, right: 1, top: 8, height: 1.8, backgroundColor: color }} />
-      <View style={{ position: 'absolute', left: 5.5, top: 0, width: 1.8, height: 5.5, borderRadius: 1, backgroundColor: color }} />
-      <View style={{ position: 'absolute', right: 5.5, top: 0, width: 1.8, height: 5.5, borderRadius: 1, backgroundColor: color }} />
-    </View>
-  );
-}
-
 type PayMethods = { methods: { id: string; brand: string | null; last4: string | null; is_default: boolean }[]; walletCents: number } | null;
 
-/** One thin line above the main button: how this ride is paid, with the Visa and Mastercard marks. Tap to change. */
-function PayLine({ pm }: { pm: PayMethods }) {
+/** One thin line above the main button: how this ride is paid (with the Visa mark), the trip distance and time, and Change. */
+function PayLine({ pm, trip }: { pm: PayMethods; trip?: { distanceM: number; durationS: number } | null }) {
   const { c } = useTheme();
   const card = pm?.methods?.find((m) => m.is_default) ?? pm?.methods?.[0];
   const label = card?.last4 ? `•••• ${card.last4}` : pm && pm.walletCents > 0 ? `FUO Wallet · ${R(pm.walletCents)}` : 'Add a payment method';
@@ -596,9 +597,10 @@ function PayLine({ pm }: { pm: PayMethods }) {
           : null}
         <View style={{ flex: 1, gap: 3 }}>
           <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.medium, fontSize: 15 }}>{label}</Text>
-          {card ? <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5 }}>Personal payment method</Text> : null}
+          {trip ? <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5 }}>{`${kmText(trip.distanceM)} · ${mins(trip.durationS)}`}</Text>
+            : card ? <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5 }}>Personal payment method</Text> : null}
         </View>
-        <Text style={{ color: c.mut, fontSize: 22, lineHeight: 24 }}>›</Text>
+        <Text style={{ color: c.mut, fontFamily: font.medium, fontSize: 13 }}>Change</Text>
       </Pressable>
     </View>
   );
