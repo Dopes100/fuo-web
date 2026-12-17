@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FUO website</title>
-<meta name="claude:search" content="A one-page website for FUO, a cashless ride-hailing service launching soon. Visitors switch between Ride and Drive, read about services, safety, FUO Women, driver earnings, the company and its news, pre-register, contact support or ask a chat assistant. Dark warm-brown and gold design with two FUO cars on a dotted route, car pictures and app screens with real cars such as a red Mercedes-Benz C-Class and a trip pass, shown in realistic modern phones, like a ride-share landing page.">
+<meta name="claude:search" content="A one-page website for FUO, a cashless ride-hailing service launching soon. Visitors switch between Ride and Drive, read about services, safety, FUO Women, driver earnings, the company and its news, pre-register, contact support or ask a chat assistant. Dark warm-brown and gold design with two FUO cars on a dotted route, app screens with real cars such as a red Mercedes-Benz C-Class and a trip pass, shown in realistic modern phones, like a ride-share landing page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -87,28 +87,27 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--olive);b
 .strip b{font-weight:800}
 
 /* ride classes */
-.cls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:40px}
-.cl{position:relative;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px 20px 20px;display:flex;flex-direction:column;gap:14px}
-.cl img{height:120px;width:100%;object-fit:contain;filter:drop-shadow(0 14px 12px rgba(0,0,0,.18))}
-.cl p{color:var(--mute);font-size:14px;margin-top:2px}
-.cl span{position:absolute;top:14px;right:14px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:light-dark(#F1EEE6,#2E2A22);color:var(--mute)}
-.subh{margin-top:56px;font-size:22px}
-@media(max-width:980px){.cls{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){.cls{grid-template-columns:1fr}}
-.feats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:56px}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px;margin-top:64px}
 .feats div{border-top:2px solid #4A4535;padding-top:14px}
 .feats b{display:block;font-size:17px}.feats span{color:#C8C0A6;font-size:15px}
-@media(max-width:820px){.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.exec .phone{margin-inline:auto;transform:rotate(-3deg)}
-.exec .vc{width:min(420px,100%);margin-top:28px;filter:drop-shadow(0 18px 14px rgba(0,0,0,.2))}
+@media(max-width:820px){.feats{grid-template-columns:1fr}}
 
+/* how-it-works cards */
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
+.how article{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px}
+.how h3{font-size:21px}.how p{color:var(--mute);margin-top:8px;font-size:15.5px}
+.how ol{list-style:none;counter-reset:s;margin:20px 0 0;padding:18px 0 0;border-top:1px solid var(--line);display:grid;gap:12px}
+.how li{counter-increment:s;display:flex;gap:12px;font-size:15px}
+.how li::before{content:counter(s);flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#1E1B15;font-weight:800;font-size:12px}
+@media(max-width:900px){.how{grid-template-columns:1fr}}
+.trio.lt figcaption>span:last-child{color:var(--mute)}
 /* services */
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:40px}
 .svc{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px 18px 20px;display:flex;flex-direction:column;gap:6px}
 .svc img{aspect-ratio:16/10;object-fit:contain;width:100%;margin-bottom:4px}
 .svc p{color:var(--mute);font-size:15px}
 .svc.w{background:var(--wbg);border-color:light-dark(#EFCFDA,#4A2F3A)}
-@media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* safety */
 .trio{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:56px}
@@ -192,7 +191,7 @@ footer a:hover,.fl:hover{color:#fff}
 .ask small{display:block;color:var(--mute);font-size:14px}
 .ask .dot{flex:none;width:12px;height:12px;border-radius:50%;background:#2E9E62;box-shadow:0 0 0 5px rgba(46,158,98,.18)}
 .sos{margin-top:24px;font-size:14px;color:var(--mute)}
-.cform{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;position:relative;max-width:460px}
+.cform{display:grid;grid-template-columns:1fr;gap:8px;margin-top:0;box-shadow:none;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;position:relative;max-width:460px}
 .cform h3{font-size:22px;margin-bottom:6px}
 .cform input,.cform select,textarea{font:15px Inter,sans-serif;min-height:42px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 .cform .btn{min-height:44px;font-size:15px;border-radius:10px}
@@ -231,7 +230,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 
 <header><div class="in">
   <a href="#top" aria-label="FUO home"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"></a>
-  <nav><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#about">About</a><a href="#news">News</a><a href="#support">Support</a></nav>
+  <nav><a href="#ride">Ride</a><a href="#safety">Safety</a><a href="#chauffeur">Chauffeur</a><a href="#drive">Drive</a><a href="#about">About</a><a href="#news">News</a><a href="#support">Support</a></nav>
   <a class="btn" href="#top" id="cta">Pre-register</a>
 </div></header>
 
@@ -275,11 +274,23 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 <div class="strip">Launch offer for drivers: <b>keep 90%</b> of every fare on your first 20 rides, then 80%. Tips are always 100% yours.</div>
 
 <section class="band" id="ride"><div class="in">
-  <h2>Choose your ride.</h2>
-  <p class="lead">From everyday trips to executive travel. See the price before you book.</p>
-  <div class="cls" id="cls"></div>
-  <h3 class="subh">Special services</h3>
+  <h2>One app. Every way to get there.</h2>
+  <p class="lead">Everyday rides, business travel, chauffeurs and parcels, each with the same safety on every trip. Prices are shown in the app before you book.</p>
   <div class="grid" id="svcs"></div>
+</div></section>
+
+<section class="band" id="app" style="padding-top:0"><div class="in">
+  <h2>Ready in a minute.</h2>
+  <p class="lead">Sign in with Google, Apple, or your phone number or email. No new password to remember.</p>
+  <div class="trio lt">
+    <figure><div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/app_welcome.webp" alt="FUO app welcome screen: Your world. Your way." loading="lazy"></div></div></div></div><figcaption><span class="step">1</span><b>Open FUO</b><span>Download the app from the App Store or Google Play.</span></figcaption></figure>
+    <figure><div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/app_signin.webp" alt="FUO sign-in screen with Continue with Google, Continue with Apple and phone number or email" loading="lazy"></div></div></div></div><figcaption><span class="step">2</span><b>Sign in your way</b><span>Google, Apple, or a one-time code to your phone or email.</span></figcaption></figure>
+    <figure><div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/app_book.webp" alt="FUO booking screen: choose FUO Saver, Economy or Premium and see the price" loading="lazy"></div></div></div></div><figcaption><span class="step">3</span><b>Choose and go</b><span>Pick your ride, see the price, and pay by card in the app.</span></figcaption></figure>
+  </div>
+  <div class="store" style="justify-content:center;margin-top:40px">
+    <div class="badge"><svg width="22" height="26" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.05 12.54c-.03-2.86 2.34-4.24 2.44-4.3-1.33-1.95-3.4-2.21-4.13-2.24-1.76-.18-3.43 1.03-4.32 1.03-.9 0-2.27-1.01-3.73-.98-1.92.03-3.69 1.12-4.68 2.83-2 3.46-.51 8.58 1.43 11.39.95 1.37 2.08 2.91 3.56 2.86 1.43-.06 1.97-.92 3.7-.92 1.72 0 2.21.92 3.72.89 1.54-.03 2.51-1.4 3.45-2.78 1.09-1.59 1.54-3.13 1.56-3.21-.03-.02-2.99-1.15-3-4.57zM14.2 4.14c.79-.96 1.32-2.28 1.18-3.6-1.14.05-2.51.76-3.33 1.71-.73.84-1.37 2.19-1.2 3.49 1.27.1 2.56-.64 3.35-1.6z"/></svg><div><small>Coming soon on the</small><b>App Store</b></div></div>
+    <div class="badge"><svg width="22" height="24" viewBox="0 0 24 26" aria-hidden="true"><path fill="#34A853" d="M1 1.5 13.6 13 1 24.5c-.4-.3-.6-.8-.6-1.4V2.9c0-.6.2-1.1.6-1.4z"/><path fill="#FBBC04" d="m17.8 17.2-4.2-4.2 4.2-4.2 4.8 2.7c1.4.8 1.4 2.2 0 3z"/><path fill="#EA4335" d="M17.8 17.2 13.6 13 1 24.5c.5.4 1.2.4 2-.1z"/><path fill="#4285F4" d="M17.8 8.8 3 .6C2.2.1 1.5.1 1 1.5L13.6 13z"/></svg><div><small>Coming soon on</small><b>Google Play</b></div></div>
+  </div>
 </div></section>
 
 <section class="band dark" id="safety"><div class="in">
@@ -292,19 +303,25 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
     <figure><div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/rider_safety.webp" alt="Safety centre with the SOS button"></div></div></div></div><figcaption><span class="step">3</span><b>Help in one tap</b><span>SOS, trusted contacts and live location.</span></figcaption></figure>
   </div>
   <div class="feats">
-    <div><b>PIN at pickup</b><span>Only the right driver starts your trip.</span></div>
-    <div><b>Route Lock</b><span>Alerts if the car leaves your route.</span></div>
-    <div><b>Checked drivers</b><span>ID, licence, PrDP and vehicle.</span></div>
-    <div><b>Share your trip</b><span>Family can follow you live.</span></div>
+    <div><b>Route Lock</b><span>Your approved route is locked in before you go. If the car leaves it, the app checks in with you straight away.</span></div>
+    <div><b>PIN at pickup</b><span>Only the driver with your PIN can start the trip.</span></div>
+    <div><b>Silent alert</b><span>Give your PIN backwards and the trip looks normal, while FUO is quietly alerted.</span></div>
+    <div><b>Checked drivers</b><span>ID and face check, licence, PrDP and vehicle, before the first trip.</span></div>
+    <div><b>Share your trip</b><span>Family and friends follow your trip live.</span></div>
+    <div><b>Private calls and chat</b><span>Talk to your driver without sharing your number.</span></div>
   </div>
 </div></section>
 
-<section class="band exec"><div class="in two">
-  <div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/scr_vclass.webp" alt="FUO app: Executive Shuttle driver Palesa in a black Mercedes-Benz V-Class, plate VC 22 MB GP"></div></div></div></div>
-  <div>
-    <h2>Executive Shuttle.</h2>
-    <p class="lead">A Mercedes-Benz V-Class or similar, with a professional chauffeur, for up to five passengers. For airport runs, meetings and day hire.</p>
-    <img class="vc" src="img/car_vclass.webp" alt="Black Mercedes-Benz V-Class">
+<section class="band" id="chauffeur"><div class="in">
+  <h2>Chauffeur services.</h2>
+  <p class="lead">For the days that need more than a ride. Book in the app, see the price first, and keep every FUO safety feature.</p>
+  <div class="how">
+    <article><h3>Executive and Shuttle</h3><p>A professional chauffeur for airport runs, meetings, events and groups of up to five. Book by the trip or for several days.</p>
+      <ol><li>Choose Executive and Shuttle, and a time or a multi-day hire.</li><li>Add your flight and we plan the pickup around it.</li><li>Your chauffeur meets you and confirms your PIN.</li></ol></article>
+    <article><h3>Drive My Car</h3><p>Been out and would rather not drive? A checked FUO driver takes you home in your own car.</p>
+      <ol><li>Book Drive My Car and add your car.</li><li>Your driver arrives, with a support car following.</li><li>They drive you home; the support car takes the driver back.</li></ol></article>
+    <article><h3>VIP Escort</h3><p>A chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked.</p>
+      <ol><li>Choose a package and how many protection officers you need.</li><li>A licensed partner company assigns the officers and escort vehicle.</li><li>The escort keeps to the rules of the road: no blue lights, no stopping traffic.</li></ol></article>
   </div>
 </div></section>
 
@@ -350,6 +367,17 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
   <div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/app_driver_home.webp" alt="FUO driver app home screen with the launch offer" ></div></div></div></div>
 </div></section>
 
+<section class="band" id="partners" style="background:light-dark(#ECEAE5,#1D1B14)"><div class="in">
+  <h2>Partner with FUO.</h2>
+  <p class="lead">We work with businesses that share our standard of safety.</p>
+  <div class="how">
+    <article><h3>Security companies</h3><p>PSIRA-licensed companies provide VIP Escort on FUO. We check every licence, officer and escort vehicle before the first booking.</p></article>
+    <article><h3>Fleet owners</h3><p>Put your cars and drivers on FUO. Every driver and vehicle is checked before their first trip, and earnings are clear.</p></article>
+    <article><h3>Businesses</h3><p>Safe, cashless travel for your team, guests and events, with a receipt for every trip.</p></article>
+  </div>
+  <a class="btn" href="#support" id="partnerbtn" style="margin-top:28px">Talk to us</a>
+</div></section>
+
 <section class="band" id="about"><div class="in two ab">
   <div>
     <h2>About FUO</h2>
@@ -369,14 +397,6 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
   <div class="news" id="newsl"><p class="lead">Loading news…</p></div>
 </div></section>
 
-<section class="band"><div class="in">
-  <h2>The FUO app is coming soon.</h2>
-  <p class="lead">For iPhone and Android. Pre-register now and we'll send you the link on launch day.</p>
-  <div class="store">
-    <div class="badge"><svg width="22" height="26" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.05 12.54c-.03-2.86 2.34-4.24 2.44-4.3-1.33-1.95-3.4-2.21-4.13-2.24-1.76-.18-3.43 1.03-4.32 1.03-.9 0-2.27-1.01-3.73-.98-1.92.03-3.69 1.12-4.68 2.83-2 3.46-.51 8.58 1.43 11.39.95 1.37 2.08 2.91 3.56 2.86 1.43-.06 1.97-.92 3.7-.92 1.72 0 2.21.92 3.72.89 1.54-.03 2.51-1.4 3.45-2.78 1.09-1.59 1.54-3.13 1.56-3.21-.03-.02-2.99-1.15-3-4.57zM14.2 4.14c.79-.96 1.32-2.28 1.18-3.6-1.14.05-2.51.76-3.33 1.71-.73.84-1.37 2.19-1.2 3.49 1.27.1 2.56-.64 3.35-1.6z"/></svg><div><small>Coming soon on the</small><b>App Store</b></div></div>
-    <div class="badge"><svg width="22" height="24" viewBox="0 0 24 26" aria-hidden="true"><path fill="#34A853" d="M1 1.5 13.6 13 1 24.5c-.4-.3-.6-.8-.6-1.4V2.9c0-.6.2-1.1.6-1.4z"/><path fill="#FBBC04" d="m17.8 17.2-4.2-4.2 4.2-4.2 4.8 2.7c1.4.8 1.4 2.2 0 3z"/><path fill="#EA4335" d="M17.8 17.2 13.6 13 1 24.5c.5.4 1.2.4 2-.1z"/><path fill="#4285F4" d="M17.8 8.8 3 .6C2.2.1 1.5.1 1 1.5L13.6 13z"/></svg><div><small>Coming soon on</small><b>Google Play</b></div></div>
-  </div>
-</div></section>
 
 <section class="band" id="support" style="background:light-dark(#ECE8DC,#1D1B14)"><div class="in sup">
   <div>
@@ -403,7 +423,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
   <div class="fcols">
     <div class="fbrand"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"><p>Safe, cashless rides. Launching soon in South Africa and Zimbabwe.</p></div>
     <div><h4>Company</h4><a href="#about">About us</a><a href="#news">Newsroom</a><button class="fl" data-d="careers">Careers</button></div>
-    <div><h4>Products</h4><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#women">FUO Women</a><a href="#ride">Executive Shuttle</a></div>
+    <div><h4>Products</h4><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#women">FUO Women</a><a href="#chauffeur">Chauffeur services</a><a href="#partners">Partners</a></div>
     <div><h4>Support</h4><a href="#support">Help and contact</a><a href="#safety">Safety</a><button class="fl" id="askfoot">FUO Assistant</button></div>
     <div><h4>Legal</h4><button class="fl" data-d="privacy">Privacy</button><button class="fl" data-d="terms">Terms</button><button class="fl" data-d="cookies">Cookies</button></div>
   </div>
@@ -425,13 +445,9 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 <script>
 {
 const $=id=>document.getElementById(id);
-const classes=[
- ['car_polo','FUO Saver','VW Polo Vivo or similar','4 seats'],
- ['car_corolla','Economy','Toyota Corolla or similar','4 seats'],
- ['car_cclass','Premium','Mercedes-Benz C-Class or similar','4 seats'],
- ['car_vclass','Executive Shuttle','Mercedes-Benz V-Class or similar','Up to 5']];
-$('cls').innerHTML=classes.map(([i,t,m,n])=>`<div class="cl"><img src="img/${i}.webp" alt="${m.replace(' or similar','')}"><div><h3>${t}</h3><p>${m}</p></div><span>${n}</span></div>`).join('');
 const svcs=[
+ ['car_economy','Rides','Everyday trips at a fair, fixed price.'],
+ ['svc_exec','Executive and Shuttle','Business travel and group transfers.'],
  ['svc_women','FUO Women','Women drivers for women passengers.','w'],
  ['svc_dmc','Drive My Car','A driver for your own car.'],
  ['svc_escort','VIP Escort','Protection from registered security companies.'],
@@ -442,6 +458,7 @@ $('svcs').innerHTML=svcs.map(([i,t,d,c])=>`<div class="svc ${c||''}"><img src="i
 const qs=[
  ['When does FUO launch?','Soon. Pre-register and we will send you a message on launch day with the link to the app.'],
  ['Where will FUO be available?','We start in South Africa and add more cities and countries over time. Tell us your city when you pre-register.'],
+ ['How do I sign in?','With Google, Apple, or your phone number or email. We send a one-time code to confirm it\u2019s you, so there\u2019s no new password to remember.'],
  ['Can I pay with cash?','No. FUO is cashless: every fare is paid by card in the app, and you get a receipt after each trip.'],
  ['How much do drivers keep?','90% of each fare on your first 20 rides, then 80%. Tips and waiting fees are always 100% yours.'],
  ['What do I need to drive?','A valid driver\u2019s licence, a professional driving permit (PrDP in South Africa) and a roadworthy car. You finish your application in the app, and you can take trips once it is approved.'],
@@ -449,6 +466,7 @@ const qs=[
  ['Who can book FUO Women?','Women passengers. Riders confirm their details in the app before booking, and only approved women drivers receive these trips.']];
 $('qs').innerHTML=qs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
 $('yr').textContent=new Date().getFullYear();
+$('partnerbtn').onclick=()=>{$('cftopic').value='partner';setTimeout(()=>$('cfname').focus(),400)};
 
 let role='rider';
 const copy={rider:['Ride safe.<br>Arrive calm.','Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we\u2019ll tell you first.','Pre-register to ride'],
@@ -531,10 +549,15 @@ $('cf').addEventListener('submit',async e=>{
 
 // ---------- FUO Assistant ----------
 const TOPICS=[
+ [/escort|bodyguard|body guard|protect|vip|security compan/i,'VIP Escort gives you a chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked. You choose a package and how many officers you need, and the escort keeps to the rules of the road.'],
+ [/drive my car|my own car|my car|drunk|drink/i,'With Drive My Car, a checked FUO driver takes you home in your own car. A support car follows and takes the driver back afterwards.'],
+ [/chauffeur|airport|flight|shuttle|executive|multi.?day|day hire/i,'Executive and Shuttle gives you a professional chauffeur for airport runs, meetings, events and groups of up to five, by the trip or for several days. You can add your flight so the pickup is planned around it.'],
+ [/sign ?in|log ?in|google|apple|account|password|sign ?up|register/i,'You can sign in with Google, Apple, or your phone number or email with a one-time code. To hear when the app is live, pre-register at the top of this page.'],
+ [/partner|fleet|business|corporate|company account/i,'We work with PSIRA-licensed security companies, fleet owners and businesses. Use the Contact us form on this page and choose Partnerships and fleets.'],
  [/cash|card|pay|payment|wallet|receipt/i,'FUO is cashless: every fare is paid by card in the app, and you get a receipt after each trip. You see the price before you book.'],
  [/women|woman|female|lady|ladies/i,'FUO Women matches women passengers only with approved women drivers, subject to driver availability. You confirm your details in the app before booking it.'],
  [/driv(e|er|ing)|earn|commission|keep|prdp|licen[cs]e|join/i,'Drivers keep 90% of each fare on their first 20 rides, then 80%, and 100% of tips and waiting fees. You need a driver\u2019s licence, a PrDP and a roadworthy car; you can take trips once your application is approved. Pre-register at the top of this page to hear first.'],
- [/safe|sos|pin|route|lock|emergenc|danger|crime/i,'You see your driver, car and plate before pickup, share a PIN so only the right driver starts the trip, and Route Lock alerts you if the car leaves the route. SOS is one tap away, and you can share your trip with family.'],
+ [/safe|sos|pin|route|lock|emergenc|danger|crime/i,'You see your driver, car and plate before pickup, share a PIN so only the right driver starts the trip, and Route Lock keeps you on your approved route and checks in with you if the car leaves it. SOS is one tap away, and you can share your trip with family.'],
  [/price|cost|fare|how much|cheap/i,'Prices depend on the city, distance and ride class, and the app shows the fare before you book.'],
  [/class|car|saver|economy|premium|executive|v-class|shuttle|corolla|mercedes/i,'Choose FUO Saver, Economy, Premium (Mercedes-Benz C-Class or similar) or Executive Shuttle (Mercedes-Benz V-Class or similar, up to 5 passengers).'],
  [/launch|when|where|countr|city|cities|zimbabwe|south africa|europe|available/i,'FUO is launching soon, starting in South Africa and Zimbabwe, then more of Africa and Europe. Pre-register at the top of this page and we\u2019ll message you on launch day.'],
