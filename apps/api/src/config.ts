@@ -50,6 +50,8 @@ const Env = z.object({
   // Sign in with Apple / Google: comma-separated client IDs that FUO's ID tokens are issued to. Empty = that button is hidden.
   APPLE_CLIENT_IDS: z.string().optional(),   // iOS bundle id (and the Services ID if Apple sign-in is offered on Android/web)
   GOOGLE_CLIENT_IDS: z.string().optional(),  // the Android, iOS and web OAuth client IDs from Google Cloud
+  WEB_GOOGLE_CLIENT_ID: z.string().optional(),   // the Google 'Web application' client ID for the website sign-in button (also add it to GOOGLE_CLIENT_IDS)
+  WEB_APPLE_SERVICES_ID: z.string().optional(),  // the Apple Services ID for Sign in with Apple on the website (also add it to APPLE_CLIENT_IDS)
 
   // Dispatch
   OFFER_TIMEOUT_S: z.coerce.number().default(15),

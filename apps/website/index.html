@@ -50,6 +50,7 @@ header{position:sticky;top:0;z-index:9;background:rgba(26,24,19,.94);color:#F3EF
 header .in{display:flex;align-items:center;gap:28px;height:68px}
 header nav{display:flex;gap:24px;margin-inline-end:auto}
 header nav a{text-decoration:none;font-weight:500;opacity:.82}header nav a:hover{opacity:1}
+header .signin{text-decoration:none;font-weight:600;white-space:nowrap;opacity:.9}header .signin:hover{opacity:1;text-decoration:underline}
 header .btn{min-height:42px;padding:0 18px;font-size:15px}
 .logo{height:26px;width:auto}
 @media(max-width:780px){header nav{display:none}header .in{gap:12px}.thm{margin-inline-start:auto}}
@@ -260,6 +261,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
   <a href="#top" aria-label="FUO home"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"></a>
   <nav><a href="#ride">Ride</a><a href="#safety">Safety</a><a href="#chauffeur">Chauffeur</a><a href="#drive">Drive</a><a href="#about">About</a><a href="#news">News</a><a href="#support">Support</a></nav>
   <button class="thm" id="thm" type="button" aria-label="Switch light or dark mode"><svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <a class="signin" href="account.html">Sign in</a>
   <a class="btn" href="#top" id="cta">Pre-register</a>
 </div></header>
 
@@ -473,7 +475,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
     <div class="fbrand"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"><p>Safe, cashless rides. Launching soon in South Africa and Zimbabwe.</p></div>
     <div><h4>Company</h4><a href="#about">About us</a><a href="#news">Newsroom</a><button class="fl" data-d="careers">Careers</button></div>
     <div><h4>Products</h4><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#women">FUO Women</a><a href="#chauffeur">Chauffeur services</a><a href="#partners">Partners</a></div>
-    <div><h4>Support</h4><a href="#support">Help and contact</a><a href="#safety">Safety</a><button class="fl" id="askfoot">FUO Assistant</button></div>
+    <div><h4>Support</h4><a href="account.html">Sign in · My account</a><a href="#support">Help and contact</a><a href="#safety">Safety</a><button class="fl" id="askfoot">FUO Assistant</button></div>
     <div><h4>Legal</h4><button class="fl" data-d="privacy">Privacy</button><button class="fl" data-d="terms">Terms</button><button class="fl" data-d="cookies">Cookies</button></div>
   </div>
   <div class="fbot"><a class="totop" href="#top" aria-label="Back to top">↑ Back to top</a><span>© <span id="yr"></span> FUO Technologies. All rights reserved.</span><span>Website designed by <a href="https://www.intellikafrica.com">Intellik Africa</a></span></div>

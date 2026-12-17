@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · FUO</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+:root{color-scheme:light dark;--brand:#25221B;--deep:#1A1813;--olive:#78725A;--sand:#B5AD8B;--gold:#CDB877;--pink:#E7A3B9;--sos:#D92D20;--ok:#2E9E62;
+--bg:light-dark(#F6F4EE,#17150F);--card:light-dark(#fff,#221F18);--ink:light-dark(#1E1B15,#EEEAE0);--mute:light-dark(#68624F,#B1AA94);--line:light-dark(#E2DDD0,#37332A);--soft:light-dark(#F1EEE6,#2A261E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+a{color:inherit}h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.1}h1{font-size:clamp(30px,4vw,40px);font-weight:850}h2{font-size:22px;font-weight:800}h3{font-size:17px}
+p{margin:0}.mute{color:var(--mute)}.sm{font-size:14px}.xs{font-size:12.5px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{position:sticky;top:0;z-index:1000;background:rgba(26,24,19,.96);color:#F3EFE4;padding-inline:max(4vw,16px)}
+header .in{display:flex;align-items:center;gap:16px;height:64px;max-width:1180px;margin-inline:auto}
+.logo{height:24px;width:auto;display:block}header .sp{flex:1}
+header a.back{color:#D8D1BC;text-decoration:none;font-size:14px;font-weight:600}
+.thm{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid #4A4535;background:none;color:#F3EFE4;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:28px max(4vw,16px) 80px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:12px;border:0;font:700 15px Inter,sans-serif;cursor:pointer;text-decoration:none;background:var(--brand);color:#F3EFE4;transition:transform .15s,filter .15s}
+:root[data-theme=dark] .btn.pri,.btn.gold{background:var(--gold);color:#1E1B15}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{background:var(--gold);color:#1E1B15}}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.98)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}.btn.full{width:100%}.btn.sm{min-height:36px;padding:0 14px;font-size:13.5px;border-radius:10px}
+.btn.sos{background:var(--sos);color:#fff}
+input,select{font:15px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input:focus,select:focus{outline:none;border-color:var(--olive)}
+label.lb{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.note{font-size:13.5px;color:var(--mute);margin-top:10px}.err{color:var(--sos);font-size:14px;margin-top:10px}.err:empty,.note:empty{display:none}
+.banner{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:light-dark(#FFF6E0,#2E2817);border:1px solid light-dark(#F0DFAE,#4A3F22);font-size:14px;margin-bottom:16px}
+/* sign in */
+.auth{max-width:440px;margin:4vh auto 0}
+.auth h1{margin-bottom:6px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:4px;margin:20px 0 4px}
+.seg button{flex:1;min-height:38px;border:0;border-radius:9px;background:none;font:600 14px Inter,sans-serif;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tel{display:flex;gap:6px}.tel select{flex:0 0 96px}
+.code{letter-spacing:.5em;font-size:22px;font-weight:700;text-align:center}
+.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:18px 0}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.social{display:grid;gap:10px;margin-top:20px}
+.social button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;border-radius:12px;font:600 15px Inter,sans-serif;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.social .apple{background:#000;color:#fff;border-color:#000}
+/* app */
+.tabs{display:flex;gap:6px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:12px 14px;font:600 15px Inter,sans-serif;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--gold)}
+.hi{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.map{height:min(62vh,560px);border-radius:20px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+@media(max-width:900px){.map{height:320px}}
+.where{position:relative}
+.where .dot{position:absolute;left:14px;top:50%;width:10px;height:10px;border-radius:50%;transform:translateY(-50%);background:var(--olive)}.where .dot.to{background:var(--brand);border-radius:2px}
+.where input{padding-left:34px}
+.sugg{position:absolute;z-index:500;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px -20px rgba(0,0,0,.4);overflow:hidden}
+.sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;font:15px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.sugg button:hover,.sugg button:focus{background:var(--soft)}.sugg small{display:block;color:var(--mute);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:99px;padding:6px 12px;font:500 13px Inter,sans-serif;cursor:pointer}
+.cls{display:grid;gap:8px;margin-top:16px}
+.cl{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;transition:transform .15s,border-color .15s}
+.cl:hover{transform:translateY(-2px)}.cl[aria-pressed=true]{border-color:var(--ink)}
+.cl b{display:block}.cl .p{margin-left:auto;font-weight:800;font-size:17px}
+.hold{font-size:13px;color:var(--mute);margin-top:10px}
+/* trip */
+.status{font-size:24px;font-weight:850;letter-spacing:-.02em}
+.drv{display:flex;gap:14px;align-items:center;margin-top:16px;padding:14px;border-radius:16px;background:var(--soft)}
+.drv img{width:96px;height:60px;object-fit:contain;margin-left:auto}
+.av{width:48px;height:48px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--olive);color:#fff;font-weight:800}
+.plate{display:inline-block;margin-top:4px;padding:3px 8px;border-radius:6px;background:#FFD94A;color:#111;font:800 14px/1.2 Inter,sans-serif;letter-spacing:.06em;border:1px solid #111}
+.pin{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:14px 16px;border-radius:16px;border:1.5px dashed var(--gold)}
+.pin b{font-size:30px;letter-spacing:.3em;font-weight:900}
+.facts{display:grid;gap:8px;margin-top:14px;font-size:14px}.facts div{display:flex;justify-content:space-between;gap:10px}
+.sosbar{position:sticky;bottom:14px;margin-top:16px}
+.rate{display:flex;gap:6px;margin-top:10px}.rate button{font-size:28px;line-height:1;background:none;border:0;cursor:pointer;color:var(--line)}.rate button.on{color:var(--gold)}
+/* lists */
+.list{display:grid;gap:10px}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.row .t{font-weight:600}.row .s{color:var(--mute);font-size:13.5px}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.tag.ok{background:light-dark(#E3F4EA,#1D3326);color:var(--ok)}.tag.bad{background:light-dark(#FDE8E6,#3A1E1B);color:var(--sos)}
+.acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:800px){.acc{grid-template-columns:1fr}}
+dialog{border:0;border-radius:22px;padding:24px;width:min(420px,calc(100vw - 32px));background:var(--card);color:var(--ink);box-shadow:0 40px 90px -30px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(20,18,14,.6)}
+.count{font-size:64px;font-weight:900;text-align:center;color:var(--sos);margin:10px 0}
+.leaflet-container{font:inherit}.pinm{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.carm{width:30px;height:30px;border-radius:50%;background:var(--brand);border:3px solid var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <a href="index.html" aria-label="FUO home"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"></a>
+  <span class="sp"></span>
+  <a class="back" href="index.html">Back to website</a>
+  <button class="thm" id="thm" type="button" aria-label="Switch light or dark mode"></button>
+</div></header>
+
+<main class="wrap">
+  <!-- Not connected (no server address set) -->
+  <section id="vOff" class="auth card" hidden>
+    <h1>Sign in to FUO</h1>
+    <p class="mute" style="margin-top:8px">Signing in on the website opens when FUO launches. Pre-register on the home page and we'll tell you first.</p>
+    <a class="btn full" href="index.html#top" style="margin-top:20px">Pre-register</a>
+  </section>
+
+  <!-- Sign in -->
+  <section id="vIn" class="auth" hidden>
+    <div class="card">
+      <h1>Sign in to FUO</h1>
+      <p class="mute">Book rides, follow your trip and get your receipts.</p>
+      <div class="social" id="social" hidden>
+        <div id="gbtn"></div>
+        <button class="apple" id="abtn" type="button" hidden><svg width="18" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.05 12.54c-.03-2.86 2.34-4.24 2.44-4.3-1.33-1.95-3.4-2.21-4.13-2.24-1.76-.18-3.43 1.03-4.32 1.03-.9 0-2.27-1.01-3.73-.98-1.92.03-3.69 1.12-4.68 2.83-2 3.46-.51 8.58 1.43 11.39.95 1.37 2.08 2.91 3.56 2.86 1.43-.06 1.97-.92 3.7-.92 1.72 0 2.21.92 3.72.89 1.54-.03 2.51-1.4 3.45-2.78 1.09-1.59 1.54-3.13 1.56-3.21-.03-.02-2.99-1.15-3-4.57zM14.2 4.14c.79-.96 1.32-2.28 1.18-3.6-1.14.05-2.51.76-3.33 1.71-.73.84-1.37 2.19-1.2 3.49 1.27.1 2.56-.64 3.35-1.6z"/></svg>Continue with Apple</button>
+        <div class="or">or</div>
+      </div>
+      <form id="fSend" novalidate>
+        <div class="seg" role="group" aria-label="Sign in with"><button type="button" data-m="phone" aria-pressed="true">Phone</button><button type="button" data-m="email" aria-pressed="false">Email</button></div>
+        <div id="byPhone">
+          <label class="lb" for="ph">Mobile number</label>
+          <div class="tel"><select id="cc" aria-label="Country code"><option value="+27">ZA +27</option><option value="+263">ZW +263</option><option value="+267">BW +267</option><option value="+264">NA +264</option><option value="+258">MZ +258</option><option value="+260">ZM +260</option><option value="+254">KE +254</option><option value="+234">NG +234</option><option value="+233">GH +233</option><option value="+44">UK +44</option></select>
+          <input id="ph" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="82 123 4567"></div>
+        </div>
+        <div id="byEmail" hidden>
+          <label class="lb" for="em">Email</label>
+          <input id="em" type="email" autocomplete="email" placeholder="you@example.com">
+          <p class="note">Email sign-in is for existing accounts. New to FUO? Use your mobile number.</p>
+        </div>
+        <button class="btn pri full" id="send" style="margin-top:16px">Send me a code</button>
+        <p class="err" id="sendErr" role="alert"></p>
+      </form>
+      <form id="fCode" novalidate hidden>
+        <p style="margin-top:18px">We sent a 6-digit code to <b id="sentTo"></b>.</p>
+        <label class="lb" for="code">Code</label>
+        <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+        <label class="lb" for="nm">Your name <span class="xs">(new to FUO? we'll create your account)</span></label>
+        <input id="nm" autocomplete="name" placeholder="First and last name">
+        <button class="btn pri full" id="verify" style="margin-top:16px">Sign in</button>
+        <button class="btn ghost full" type="button" id="back" style="margin-top:8px">Use a different number</button>
+        <p class="err" id="codeErr" role="alert"></p>
+        <p class="note" id="devNote"></p>
+      </form>
+    </div>
+    <p class="note" style="text-align:center">By continuing you agree to FUO's <a href="index.html#support">Terms</a> and <a href="index.html#support">Privacy Policy</a>. FUO's website never asks for your card details.</p>
+  </section>
+
+  <!-- Signed in -->
+  <section id="vApp" hidden>
+    <div class="hi"><h1 id="hello">Hello</h1><span class="mute sm" id="acct"></span></div>
+    <div class="tabs" role="tablist"><button role="tab" data-t="ride" aria-selected="true">Ride</button><button role="tab" data-t="trips" aria-selected="false">My trips</button><button role="tab" data-t="account" aria-selected="false">Account</button></div>
+
+    <div id="tRide" class="grid2">
+      <div>
+        <div id="gate" class="banner" hidden></div>
+        <!-- booking -->
+        <div id="book" class="card">
+          <h2>Where to?</h2>
+          <label class="lb" for="from">Pickup</label>
+          <div class="where"><span class="dot"></span><input id="from" autocomplete="off" placeholder="Search a pickup place" aria-autocomplete="list"><div class="sugg" id="sfrom" hidden></div></div>
+          <button class="btn ghost sm" type="button" id="here" style="margin-top:8px">Use my location</button>
+          <label class="lb" for="to">Drop-off</label>
+          <div class="where"><span class="dot to"></span><input id="to" autocomplete="off" placeholder="Search a destination" aria-autocomplete="list"><div class="sugg" id="sto" hidden></div></div>
+          <div class="chips" id="saved"></div>
+          <label class="sm" id="womenRow" style="display:flex;gap:10px;align-items:center;margin-top:14px" hidden><input type="checkbox" id="women" style="width:18px;min-height:18px;accent-color:#B4547A">FUO Women: a woman driver</label>
+          <button class="btn pri full" id="prices" style="margin-top:16px" disabled>See prices</button>
+          <div class="cls" id="cls"></div>
+          <div id="payBox" hidden>
+            <label class="lb" for="pay">Pay with</label>
+            <select id="pay"></select>
+            <p class="hold" id="hold"></p>
+            <button class="btn pri full" id="go" style="margin-top:14px">Book</button>
+          </div>
+          <p class="err" id="bookErr" role="alert"></p>
+        </div>
+        <!-- live trip -->
+        <div id="trip" class="card" hidden></div>
+      </div>
+      <div class="map" id="map" role="img" aria-label="Map of your trip"></div>
+    </div>
+
+    <div id="tTrips" hidden><div class="list" id="tripList"></div></div>
+
+    <div id="tAcc" hidden>
+      <div class="acc">
+        <div class="card">
+          <h2>Your details</h2>
+          <label class="lb" for="aName">Name</label><input id="aName" autocomplete="name">
+          <label class="lb" for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email">
+          <label class="lb">Mobile</label><p id="aPhone"></p>
+          <button class="btn pri" id="aSave" style="margin-top:16px">Save</button><p class="note" id="aOut"></p>
+          <h3 style="margin-top:24px">ID check</h3><p class="sm mute" id="aId" style="margin-top:4px"></p>
+        </div>
+        <div class="card">
+          <h2>Trusted contacts</h2><p class="sm mute" style="margin-top:4px">They get an SMS with your location if you press SOS. Up to 5.</p>
+          <div class="list" id="cList" style="margin-top:14px"></div>
+          <form id="cAdd" novalidate style="display:grid;gap:8px;margin-top:12px"><input id="cName" placeholder="Name, e.g. Mom"><input id="cPhone" type="tel" placeholder="Mobile, e.g. 082 555 0142"><button class="btn ghost">Add contact</button><p class="err" id="cErr"></p></form>
+        </div>
+        <div class="card">
+          <h2>Saved places</h2><p class="sm mute" style="margin-top:4px">Save them from the Ride tab after you choose a place.</p>
+          <div class="list" id="pList" style="margin-top:14px"></div>
+        </div>
+        <div class="card">
+          <h2>Payment</h2><p class="sm mute" style="margin-top:4px">Add and remove cards in the FUO app. For your safety, FUO's website never asks for card numbers.</p>
+          <div class="list" id="mList" style="margin-top:14px"></div>
+          <button class="btn ghost" id="out" style="margin-top:22px">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="sosDlg" aria-labelledby="sosT">
+  <h2 id="sosT">Send SOS?</h2>
+  <p class="mute sm" id="sosTxt" style="margin-top:6px">FUO's safety team is alerted with your trip and location, and your trusted contacts get an SMS.</p>
+  <div class="count" id="sosN">3</div>
+  <button class="btn ghost full" id="sosNo">Cancel</button>
+  <p class="sm" style="margin-top:14px">In danger right now? Call the police on <b>10111</b> (South Africa) or <b>112</b> from any mobile.</p>
+</dialog>
+
+<dialog id="canDlg" aria-labelledby="canT">
+  <h2 id="canT">Cancel this ride?</h2>
+  <p class="sm mute" id="canFee" style="margin-top:6px"></p>
+  <label class="lb" for="canWhy">Why are you cancelling?</label>
+  <select id="canWhy"><option value="plans_changed">My plans changed</option><option value="too_long">The wait is too long</option><option value="wrong_pickup">Wrong pickup point</option><option value="mistake">I booked by mistake</option><option value="driver_asked">The driver asked me to cancel</option><option value="safety">I don't feel safe</option><option value="other">Something else</option></select>
+  <div style="display:flex;gap:8px;margin-top:18px"><button class="btn ghost" id="canNo" style="flex:1">Keep ride</button><button class="btn sos" id="canYes" style="flex:1">Cancel ride</button></div>
+</dialog>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>
+// The FUO server address. Same value as in index.html, e.g. 'https://api.fuo.co.za'. Empty: sign-in is switched off.
+const API='';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>'R'+(c/100).toFixed(2);
+const show=(el,on)=>{(typeof el==='string'?$(el):el).hidden=!on};
+
+/* ---- theme (same switch as the website) ---- */
+{const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');let th=null;try{th=localStorage.getItem('fuo-site-theme')}catch(e){}
+ const moon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',sun='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+ const apply=()=>{if(th)root.dataset.theme=th;else delete root.dataset.theme;const d=th?th==='dark':mq.matches;$('thm').innerHTML=d?sun:moon;$('thm').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode')};
+ $('thm').onclick=()=>{const d=th?th==='dark':mq.matches;th=d?'light':'dark';try{localStorage.setItem('fuo-site-theme',th)}catch(e){}apply()};mq.addEventListener('change',apply);apply()}
+
+/* ---- session: short-lived access token in memory, refresh token in this browser ----
+   Refresh tokens rotate on every use (the server signs out every session of the family if an old one is reused). */
+const RT='fuo-web-rt';let access=null,refreshing=null,me=null;
+const store={get:()=>{try{return localStorage.getItem(RT)}catch(e){return null}},set:v=>{try{v?localStorage.setItem(RT,v):localStorage.removeItem(RT)}catch(e){}}};
+async function refresh(){
+ if(refreshing)return refreshing;
+ const rt=store.get();if(!rt)return false;
+ refreshing=fetch(API+'/v1/auth/refresh',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({refreshToken:rt})})
+  .then(async r=>{if(!r.ok){store.set(null);access=null;return false}const b=await r.json();access=b.accessToken;store.set(b.refreshToken);return true})
+  .catch(()=>false).finally(()=>{refreshing=null});
+ return refreshing}
+async function api(method,path,body,{raw=false,retry=true}={}){
+ const r=await fetch(API+path,{method,headers:{...(body?{'content-type':'application/json'}:{}),...(access?{authorization:'Bearer '+access}:{})},body:body?JSON.stringify(body):undefined});
+ if(r.status===401&&retry&&await refresh())return api(method,path,body,{raw,retry:false});
+ if(r.status===401){signedOut();throw new Error('Please sign in again.')}
+ if(raw)return r;
+ const b=r.status===204?null:await r.json().catch(()=>null);
+ if(!r.ok)throw Object.assign(new Error(b?.error?.message||'Something went wrong. Please try again.'),{code:b?.error?.code,status:r.status});
+ return b}
+const pub=(method,path,body)=>fetch(API+path,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
+ .then(async r=>{const b=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(new Error(b?.error?.message||'Something went wrong. Please try again.'),{code:b?.error?.code});return b});
+const device={platform:'web',label:'Website · '+(navigator.userAgentData?.platform||navigator.platform||'browser').slice(0,40)};
+
+/* ---- sign in ---- */
+let mode='phone',challenge=null,linkToken=null;
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));show('byPhone',mode==='phone');show('byEmail',mode==='email');$('sendErr').textContent=''});
+const phoneVal=()=>{const n=$('ph').value.replace(/\D/g,'').replace(/^0/,'');return n.length>=7?$('cc').value+n:null};
+$('fSend').onsubmit=async e=>{e.preventDefault();$('sendErr').textContent='';
+ const body=mode==='phone'?{phone:phoneVal()}:{email:$('em').value.trim()};
+ if(mode==='phone'&&!body.phone){$('sendErr').textContent='Please enter your mobile number.';return}
+ if(mode==='email'&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)){$('sendErr').textContent='Please check your email address.';return}
+ $('send').disabled=true;
+ try{const r=await pub('POST','/v1/auth/otp/request',body);challenge=r.challengeId;$('sentTo').textContent=body.phone||body.email;
+  $('devNote').textContent=r.devCode?'Test server: your code is '+r.devCode:'';show('fSend',false);show('fCode',true);show('social',false);$('code').focus()}
+ catch(err){$('sendErr').textContent=err.message}finally{$('send').disabled=false}};
+$('back').onclick=()=>{challenge=null;show('fCode',false);show('fSend',true);socialInit()};
+$('fCode').onsubmit=async e=>{e.preventDefault();$('codeErr').textContent='';const code=$('code').value.replace(/\D/g,'');
+ if(code.length!==6){$('codeErr').textContent='Please enter the 6-digit code.';return}
+ const name=$('nm').value.trim();$('verify').disabled=true;
+ try{const r=await pub('POST','/v1/auth/otp/verify',{challengeId:challenge,code,device,signUpAs:'rider',...(name.length>=2?{fullName:name}:{}),...(linkToken?{linkToken}:{})});signedIn(r)}
+ catch(err){$('codeErr').textContent=err.message}finally{$('verify').disabled=false}};
+function signedIn(r){access=r.accessToken;store.set(r.refreshToken);linkToken=null;$('code').value='';start()}
+function signedOut(){access=null;store.set(null);me=null;stopLive();show('vApp',false);show('vIn',true);show('fCode',false);show('fSend',true);socialInit()}
+
+/* Apple / Google: shown only when the server says they are set up for the website (public client IDs, not secrets). */
+let provs=null;
+async function socialInit(){
+ try{provs=provs||await pub('GET','/v1/auth/providers')}catch(e){return}
+ const g=provs.web?.googleClientId,a=provs.web?.appleServicesId;show('social',!!(g||a));
+ if(g&&!window.google?.accounts){const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>gInit(g);document.head.append(s)}else if(g)gInit(g);
+ if(a){show('abtn',true);$('abtn').onclick=()=>appleSignIn(a)}}
+function gInit(id){google.accounts.id.initialize({client_id:id,callback:c=>social('google',c.credential)});google.accounts.id.renderButton($('gbtn'),{theme:'outline',size:'large',width:Math.min(396,$('gbtn').clientWidth||396),text:'continue_with',shape:'rectangular'})}
+async function appleSignIn(id){
+ if(!window.AppleID){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';s.onload=ok;s.onerror=no;document.head.append(s)})}
+ AppleID.auth.init({clientId:id,scope:'name email',redirectURI:location.origin+location.pathname,usePopup:true});
+ try{const r=await AppleID.auth.signIn();const n=r.user?.name?[r.user.name.firstName,r.user.name.lastName].filter(Boolean).join(' '):undefined;social('apple',r.authorization.id_token,n)}catch(e){if(e?.error!=='popup_closed_by_user')$('sendErr').textContent='Apple sign-in did not finish. Try again or use your phone.'}}
+async function social(provider,idToken,fullName){$('sendErr').textContent='';
+ try{const r=await pub('POST','/v1/auth/social',{provider,idToken,device,signUpAs:'rider',...(fullName?{fullName}:{})});
+  if(r.accessToken)return signedIn(r);
+  if(r.needsPhone){linkToken=r.linkToken;if(r.profile?.fullName)$('nm').value=r.profile.fullName;$('sendErr').textContent='First time with this account: confirm your mobile number once.';show('social',false);$('ph').focus();return}
+  if(r.needsCode){challenge=r.challengeId;$('sentTo').textContent='your phone ('+r.phoneHint+')';$('devNote').textContent=r.devCode?'Test server: your code is '+r.devCode:'';show('fSend',false);show('fCode',true);show('social',false)}}
+ catch(err){$('sendErr').textContent=err.message}}
+
+/* ---- signed-in app ---- */
+async function start(){
+ try{me=await api('GET','/v1/me')}catch(e){return}
+ show('vIn',false);show('vOff',false);show('vApp',true);
+ const first=(me.full_name||'').split(' ')[0];$('hello').textContent=first?'Hello, '+first:'Hello';$('acct').textContent=me.phone||me.email||'';
+ gate();loadSaved();mapInit();
+ const live=(await api('GET','/v1/trips').catch(()=>[])).find(t=>['requested','offered','accepted','arrived','in_progress'].includes(t.status));
+ if(live)openTrip(live.id);else bookMode()}
+function gate(){const g=$('gate');
+ if(me.canBook){show(g,false);return}
+ const why={profile_incomplete:'Finish your profile in the FUO app before your first ride.',identity_pending:'Your ID check is being reviewed. We\u2019ll let you know when you can book.',suspended:'Your account is on hold. Please contact FUO support.'}[me.accountState]
+  ||'Finish your one-time ID check in the FUO app before your first ride. It takes about a minute.';
+ g.innerHTML='<span>\u2139\ufe0f</span><span>'+esc(why)+'</span>';show(g,true)}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+function tab(t){document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===t));show('tRide',t==='ride');show('tTrips',t==='trips');show('tAcc',t==='account');
+ if(t==='ride')setTimeout(()=>map&&map.invalidateSize(),50);if(t==='trips')loadTrips();if(t==='account')loadAccount()}
+
+/* ---- map: OpenStreetMap tiles; swap for FUO's map provider in production ---- */
+let map=null,layers=null,carMk=null,carAt=null;
+function mapInit(){if(map||!window.L)return;map=L.map('map',{zoomControl:true,attributionControl:true}).setView([-26.1076,28.0567],12);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);layers=L.layerGroup().addTo(map)}
+const pinIcon=c=>L.divIcon({className:'',html:`<div class="pinm" style="background:${c}"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
+function drawRoute(a,b,line){if(!map)return;layers.clearLayers();carMk=null;const pts=[];
+ if(a){L.marker([a.lat,a.lng],{icon:pinIcon('#78725A'),title:'Pickup'}).addTo(layers);pts.push([a.lat,a.lng])}
+ if(b){L.marker([b.lat,b.lng],{icon:pinIcon('#25221B'),title:'Drop-off'}).addTo(layers);pts.push([b.lat,b.lng])}
+ if(line&&line.length>1)L.polyline(line,{color:'#2E9E62',weight:5,opacity:.85}).addTo(layers);else if(pts.length===2)L.polyline(pts,{color:'#78725A',weight:4,dashArray:'6 8'}).addTo(layers);
+ if(pts.length===2)map.fitBounds(pts,{padding:[50,50]});else if(pts.length)map.setView(pts[0],15);
+ if(carAt)moveCar(carAt[0],carAt[1])}
+function moveCar(lat,lng){carAt=[lat,lng];if(!map)return;if(!carMk)carMk=L.marker([lat,lng],{icon:L.divIcon({className:'',html:'<div class="carm"></div>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Your driver'}).addTo(layers);else carMk.setLatLng([lat,lng])}
+
+/* ---- booking ---- */
+let from=null,to=null,quotes=[],pick=null,pm=null;
+function bookMode(){stopLive();show('trip',false);show('book',true);$('cls').innerHTML='';show('payBox',false);quotes=[];pick=null;drawRoute(from,to);ready()}
+function ready(){$('prices').disabled=!(from&&to)||!me.canBook;drawRoute(from,to)}
+function search(inp,box,set){let tm=null,seq=0;
+ inp.addEventListener('input',()=>{set(null);ready();clearTimeout(tm);const q=inp.value.trim();if(q.length<2){show(box,false);return}
+  tm=setTimeout(async()=>{const my=++seq;try{const c=map?map.getCenter():null;const r=await api('GET','/v1/places/search?q='+encodeURIComponent(q)+(c?`&lat=${c.lat}&lng=${c.lng}`:''));if(my!==seq)return;
+   box.innerHTML=r.length?r.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)}<small>${esc(p.area||'')}</small></button>`).join(''):'<p class="sm mute" style="padding:10px 14px">No match. Try another name.</p>';show(box,true);
+   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=r[b.dataset.i];inp.value=p.name;set({lat:p.lat,lng:p.lng,address:p.name});show(box,false);ready()})}catch(e){}},250)});
+ inp.addEventListener('blur',()=>setTimeout(()=>show(box,false),200))}
+search($('from'),$('sfrom'),v=>from=v);search($('to'),$('sto'),v=>to=v);
+$('here').onclick=()=>{if(!navigator.geolocation){$('bookErr').textContent='Your browser can\u2019t share your location. Search for the pickup instead.';return}
+ $('here').disabled=true;navigator.geolocation.getCurrentPosition(p=>{from={lat:p.coords.latitude,lng:p.coords.longitude,address:'My location'};$('from').value='My location';$('here').disabled=false;ready()},
+  ()=>{$('here').disabled=false;$('bookErr').textContent='We couldn\u2019t get your location. Search for the pickup instead.'},{enableHighAccuracy:true,timeout:10000})};
+async function loadSaved(){try{const s=await api('GET','/v1/me/places');
+ $('saved').innerHTML=s.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.label)}</button>`).join('')+'<button type="button" id="saveTo" hidden>Save drop-off</button>';
+ $('saved').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const p=s[b.dataset.i];to={lat:p.lat,lng:p.lng,address:p.address};$('to').value=p.address;ready()});
+ $('saveTo').onclick=async()=>{const label=prompt('Name this place, e.g. Home or Work');if(!label||!to)return;try{await api('POST','/v1/me/places',{label:label.slice(0,40),address:to.address,lat:to.lat,lng:to.lng});loadSaved()}catch(e){$('bookErr').textContent=e.message}}}catch(e){}
+ show('womenRow',!!me.women?.eligible)}
+$('to').addEventListener('change',()=>{const b=$('saveTo');if(b)b.hidden=!to});
+$('prices').onclick=async()=>{$('bookErr').textContent='';$('prices').disabled=true;$('cls').innerHTML='<p class="sm mute">Getting prices\u2026</p>';
+ try{const [q,p]=await Promise.all([api('POST','/v1/quotes/all',{stops:[from,to],options:$('women').checked?{womenOnly:true}:{}}),api('GET','/v1/me/payment-methods')]);quotes=q;pm=p;
+  if(!quotes.length){$('cls').innerHTML='<p class="sm mute">No rides are available for this trip right now.</p>';return}
+  $('cls').innerHTML=quotes.map((x,i)=>`<button type="button" class="cl" data-i="${i}" aria-pressed="false"><span><b>${esc(x.name)}</b><span class="xs mute">${x.pickupEtaS!=null?Math.max(1,Math.round(x.pickupEtaS/60))+' min away \u00b7 ':''}${Math.round(x.durationS/60)} min trip${x.highDemand?' \u00b7 higher demand':''}</span></span><span class="p">${money(x.totalCents)}</span></button>`).join('');
+  $('cls').querySelectorAll('.cl').forEach(b=>b.onclick=()=>choose(+b.dataset.i));
+  const saveTo=$('saveTo');if(saveTo)saveTo.hidden=false;drawRoute(from,to)}
+ catch(e){$('cls').innerHTML='';$('bookErr').textContent=e.message}finally{$('prices').disabled=!(from&&to)}};
+function choose(i){pick=quotes[i];$('cls').querySelectorAll('.cl').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===i));
+ const opts=(pm.methods||[]).map(m=>`<option value="${esc(m.id)}"${m.is_default?' selected':''}>${esc(m.brand)} \u2022\u2022\u2022\u2022 ${esc(m.last4)}${m.sandbox?' (test card)':''}</option>`);
+ if(pm.walletCents>0)opts.push(`<option value="wallet">FUO wallet (${money(pm.walletCents)})</option>`);
+ $('pay').innerHTML=opts.join('');show('payBox',true);
+ if(!opts.length){$('pay').innerHTML='<option value="">No card yet</option>';$('hold').textContent='Add a card in the FUO app first. FUO\u2019s website never asks for card numbers.';$('go').disabled=true}
+ else{$('hold').textContent=pick.holdNotice||'';$('go').disabled=false}
+ $('go').textContent='Book '+pick.name+' \u00b7 '+money(pick.totalCents)}
+$('go').onclick=async()=>{if(!pick)return;$('bookErr').textContent='';$('go').disabled=true;const v=$('pay').value;
+ try{const t=await api('POST','/v1/trips',{quoteId:pick.quoteId,...(v==='wallet'?{useWallet:true}:{paymentMethodId:v})});openTrip(t.id)}
+ catch(e){$('bookErr').textContent=e.code==='quote_expired'||e.code==='quote_used'?'Prices have changed. Tap See prices again.':e.message;$('go').disabled=false}};
+
+/* ---- live trip: polls the trip and listens on the FUO WebSocket for the driver's position ---- */
+let cur=null,poll=null,ws=null,wsRetry=null;
+const LIVE=['requested','offered','accepted','arrived','in_progress'];
+function stopLive(){carAt=null;clearInterval(poll);poll=null;clearTimeout(wsRetry);if(ws){ws.onclose=null;ws.close();ws=null}cur=null}
+async function openTrip(id){tab('ride');show('book',false);show('trip',true);clearInterval(poll);await tick(id);poll=setInterval(()=>tick(id),5000);liveSocket()}
+function liveSocket(){if(ws||!API)return;try{ws=new WebSocket(API.replace(/^http/,'ws')+'/v1/ws')}catch(e){return}
+ ws.onopen=()=>ws.send(JSON.stringify({type:'auth',token:access}));
+ ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(!cur)return;
+  if(m.type==='driver_location'&&m.tripId===cur.id)moveCar(m.lat,m.lng);if(m.type==='trip_status'&&(!m.tripId||m.tripId===cur.id))tick(cur.id)};
+ ws.onclose=()=>{ws=null;if(poll)wsRetry=setTimeout(async()=>{await refresh();liveSocket()},4000)}}
+const HEAD={requested:'Finding your driver\u2026',offered:'Finding your driver\u2026',accepted:'Your driver is on the way',arrived:'Your driver is here',in_progress:'On your way',completed:'You\u2019ve arrived',cancelled:'Ride cancelled',no_driver:'No drivers free right now',scheduled:'Ride booked',pending_provider:'Waiting for confirmation'};
+async function tick(id){let t;try{t=await api('GET','/v1/trips/'+id)}catch(e){return}
+ const first=!cur||cur.id!==t.id||cur.status!==t.status;cur=t;if(first)drawRoute(t.pickup,t.dropoff,t.routeLock?.line);
+ if(!LIVE.includes(t.status)){clearInterval(poll);poll=null;if(ws){ws.onclose=null;ws.close();ws=null}}
+ const d=t.driver,live=LIVE.includes(t.status),before=['requested','offered','accepted','arrived'].includes(t.status);
+ $('trip').innerHTML=`<p class="xs mute">Trip ${esc(t.ref)}</p><p class="status" role="status">${HEAD[t.status]||esc(t.status)}</p>
+ <p class="sm mute" style="margin-top:4px">${esc(t.pickup?.address)} \u2192 ${esc(t.dropoff?.address||'')}</p>
+ ${d?`<div class="drv"><div class="av" aria-hidden="true">${esc((d.name||'?').split(' ').map(x=>x[0]).join('').slice(0,2))}</div><div><b>${esc(d.name)}</b>${d.rating?` <span class="sm mute">\u2605 ${esc(d.rating)}</span>`:''}<div class="sm">${esc([d.colour,d.vehicle].filter(Boolean).join(' '))}</div><span class="plate">${esc(d.plate||'')}</span></div>${d.photoUrl?`<img src="${esc(d.photoUrl)}" alt="">`:''}</div>
+   <p class="xs mute" style="margin-top:8px">Check the car and plate before you get in.</p>`:''}
+ ${t.pin&&before?`<div class="pin"><span><span class="sm">Your trip PIN</span><br><span class="xs mute">Tell it to your driver only once you\u2019re in the right car.</span></span><b>${esc(t.pin)}</b></div>`:''}
+ <div class="facts">${t.routeLock?.label?`<div><span class="mute">Route Lock</span><span>On \u00b7 ${esc(t.routeLock.label)}</span></div>`:''}
+  <div><span class="mute">Fare</span><span>${money(t.fareCents+(t.tipCents||0))}${t.paidWith?' \u00b7 '+esc(typeof t.paidWith==='string'?t.paidWith:(t.paidWith.brand?t.paidWith.brand+' \u2022\u2022\u2022\u2022 '+t.paidWith.last4:'')):''}</span></div>
+  ${t.cancelFeeCents?`<div><span class="mute">Cancellation fee</span><span>${money(t.cancelFeeCents)}</span></div>`:''}</div>
+ ${live?`<div class="sosbar"><button class="btn sos full" id="sos">SOS \u00b7 Get help</button></div>`:''}
+ ${before?`<button class="btn ghost full" id="cancel" style="margin-top:8px">Cancel ride</button>`:''}
+ ${t.status==='completed'?`<div style="margin-top:16px"><p class="sm">How was your ride?</p><div class="rate" id="rate">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} star${n>1?'s':''}">\u2605</button>`).join('')}</div>
+   <button class="btn ghost sm" id="rcpt" style="margin-top:12px">Download receipt</button></div>`:''}
+ ${!live?`<button class="btn pri full" id="again" style="margin-top:16px">Book another ride</button>`:''}`;
+ $('sos')&&($('sos').onclick=sosOpen);$('cancel')&&($('cancel').onclick=cancelOpen);$('again')&&($('again').onclick=()=>{from=to=null;$('from').value=$('to').value='';bookMode()});
+ $('rcpt')&&($('rcpt').onclick=()=>receipt(t.id));
+ $('rate')&&$('rate').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const n=+b.dataset.n;$('rate').querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.n<=n));try{await api('POST',`/v1/trips/${t.id}/rating`,{stars:n});$('rate').insertAdjacentHTML('afterend','<p class="xs mute">Thank you.</p>')}catch(e){}})}
+
+/* SOS: a 3-second countdown you can cancel, then it is sent to the server (saved before it answers; retrying with the same ref is safe). */
+let sosT=null;
+function sosOpen(){const d=$('sosDlg');let n=3;$('sosN').textContent=n;$('sosT').textContent='Send SOS?';$('sosNo').textContent='Cancel';d.showModal();
+ sosT=setInterval(()=>{n--;$('sosN').textContent=n;if(n<=0){clearInterval(sosT);sosSend()}},1000)}
+$('sosNo').onclick=()=>{clearInterval(sosT);$('sosDlg').close()};
+async function sosSend(){const ref='web-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);$('sosN').textContent='\u2026';
+ const loc=await new Promise(ok=>{if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>ok(null),{enableHighAccuracy:true,timeout:4000})});
+ const body={kind:'sos',tripId:cur?.id||null,clientRef:ref,...(loc?{location:{lat:loc.lat,lng:loc.lng},accuracyM:loc.acc}:{})};
+ for(let i=0;i<3;i++){try{await api('POST','/v1/safety/sos',body);$('sosT').textContent='Help is on the way';$('sosN').textContent='\u2713';$('sosTxt').textContent='FUO\u2019s safety team has your trip and location, and your trusted contacts have been sent an SMS. Stay on this page if you can.';$('sosNo').textContent='Close';return}
+  catch(e){await new Promise(r=>setTimeout(r,1500))}}
+ $('sosT').textContent='We couldn\u2019t reach FUO';$('sosN').textContent='!';$('sosTxt').textContent='Call the police on 10111 or 112 now.';$('sosNo').textContent='Close'}
+
+function cancelOpen(){const p=cur.cancelPolicy;let fee='';
+ if(p?.freeUntil&&new Date(p.freeUntil)>new Date())fee='Free to cancel until '+new Date(p.freeUntil).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'.';
+ else if(p?.feeCents&&['accepted','arrived'].includes(cur.status))fee='A cancellation fee of up to '+money(p.feeCents)+' may apply. It\u2019s free if the driver asked you to cancel or you don\u2019t feel safe.';
+ $('canFee').textContent=fee;$('canDlg').showModal()}
+$('canNo').onclick=()=>$('canDlg').close();
+$('canYes').onclick=async()=>{$('canYes').disabled=true;try{await api('POST',`/v1/trips/${cur.id}/cancel`,{reasonCode:$('canWhy').value});$('canDlg').close();tick(cur.id)}catch(e){$('canFee').textContent=e.message}finally{$('canYes').disabled=false}};
+
+async function receipt(id){try{const r=await api('GET',`/v1/trips/${id}/receipts`);const list=Array.isArray(r)?r:(r.receipts||[]);const n=list[0]?.number;if(!n)throw new Error('Your receipt is not ready yet. Try again in a minute.');
+ const f=await api('GET',`/v1/receipts/${encodeURIComponent(n)}/pdf`,null,{raw:true});if(!f.ok)throw new Error('Could not download the receipt.');
+ const u=URL.createObjectURL(await f.blob());const a=document.createElement('a');a.href=u;a.download=n+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}catch(e){alert(e.message)}}
+
+/* ---- trips list ---- */
+const ST={completed:['Completed','ok'],cancelled:['Cancelled','bad'],no_driver:['No driver','bad'],scheduled:['Scheduled',''],in_progress:['On trip',''],accepted:['Driver on the way',''],arrived:['Driver here',''],requested:['Finding driver',''],offered:['Finding driver','']};
+async function loadTrips(){const el=$('tripList');el.innerHTML='<p class="mute">Loading\u2026</p>';
+ try{const t=await api('GET','/v1/trips');
+  el.innerHTML=t.length?t.map(x=>{const [s,c]=ST[x.status]||[x.status,''];return `<button class="row" data-id="${esc(x.id)}" style="font:inherit;color:inherit;text-align:left;cursor:pointer"><span><span class="t">${esc(x.pickup_address)} \u2192 ${esc(x.dropoff_address||'')}</span><br><span class="s">${new Date(x.requested_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})} \u00b7 ${esc(x.ride_class)}</span></span><span style="text-align:right"><b>${x.total_cents!=null?money(x.total_cents):''}</b><br><span class="tag ${c}">${esc(s)}</span></span></button>`}).join(''):'<p class="mute">No trips yet. Your rides will show here.</p>';
+  el.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openTrip(b.dataset.id))}catch(e){el.innerHTML='<p class="err">'+esc(e.message)+'</p>'}}
+
+/* ---- account ---- */
+async function loadAccount(){try{me=await api('GET','/v1/me')}catch(e){return}
+ $('aName').value=me.full_name||'';$('aEmail').value=me.email||'';$('aPhone').textContent=me.phone||'';
+ $('aId').textContent=me.identity?.verified?'Verified. You can book rides.':'Not done yet. Do your one-time ID check in the FUO app (it needs your phone\u2019s camera).';
+ contacts();places();methods()}
+$('aSave').onclick=async()=>{$('aOut').textContent='';const b={};const n=$('aName').value.trim(),e=$('aEmail').value.trim();if(n.length>=2&&n!==me.full_name)b.fullName=n;if(e&&e!==me.email)b.email=e;
+ if(!Object.keys(b).length){$('aOut').textContent='Nothing to change.';return}
+ try{await api('PATCH','/v1/me',b);$('aOut').textContent='Saved.';me=await api('GET','/v1/me');$('hello').textContent='Hello, '+(me.full_name||'').split(' ')[0]}catch(x){$('aOut').textContent=x.message}};
+async function contacts(){const c=await api('GET','/v1/me/contacts').catch(()=>[]);
+ $('cList').innerHTML=c.map(x=>`<div class="row"><span><span class="t">${esc(x.name)}</span><br><span class="s">${esc(x.phone)}</span></span><button class="btn ghost sm" data-id="${esc(x.id)}">Remove</button></div>`).join('')||'<p class="sm mute">No contacts yet.</p>';
+ $('cList').querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('DELETE','/v1/me/contacts/'+b.dataset.id).catch(()=>{});contacts()})}
+$('cAdd').onsubmit=async e=>{e.preventDefault();$('cErr').textContent='';try{await api('POST','/v1/me/contacts',{name:$('cName').value.trim(),phone:$('cPhone').value.trim()});$('cName').value=$('cPhone').value='';contacts()}catch(x){$('cErr').textContent=x.message}};
+async function places(){const p=await api('GET','/v1/me/places').catch(()=>[]);
+ $('pList').innerHTML=p.map(x=>`<div class="row"><span><span class="t">${esc(x.label)}</span><br><span class="s">${esc(x.address)}</span></span><button class="btn ghost sm" data-id="${esc(x.id)}">Remove</button></div>`).join('')||'<p class="sm mute">No saved places yet.</p>';
+ $('pList').querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{await api('DELETE','/v1/me/places/'+b.dataset.id).catch(()=>{});places();loadSaved()})}
+async function methods(){const p=await api('GET','/v1/me/payment-methods').catch(()=>({methods:[]}));
+ $('mList').innerHTML=(p.methods||[]).map(m=>`<div class="row"><span><span class="t">${esc(m.brand)} \u2022\u2022\u2022\u2022 ${esc(m.last4)}</span><br><span class="s">Expires ${esc(String(m.exp_month).padStart(2,'0'))}/${esc(m.exp_year)}${m.sandbox?' \u00b7 test card':''}</span></span>${m.is_default?'<span class="tag ok">Default</span>':''}</div>`).join('')+(p.walletCents>0?`<div class="row"><span class="t">FUO wallet</span><b>${money(p.walletCents)}</b></div>`:'')||'<p class="sm mute">No cards yet.</p>'}
+$('out').onclick=async()=>{try{await api('POST','/v1/auth/logout')}catch(e){}signedOut()};
+
+/* ---- boot ---- */
+(async()=>{if(!API){show('vOff',true);return}
+ if(store.get()&&await refresh()){start();return}
+ show('vIn',true);socialInit()})();
+</script>
+</body>
+</html>

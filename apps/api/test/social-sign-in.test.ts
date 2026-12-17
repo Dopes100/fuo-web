@@ -15,7 +15,7 @@ async function code(phone: string) {
 describe('Sign in with Apple / Google', () => {
   it('lists which providers are switched on', async () => {
     const r = await h.call('GET', '/v1/auth/providers');
-    expect(r.body).toEqual({ apple: true, google: true });
+    expect(r.body).toEqual({ apple: true, google: true, web: { googleClientId: null, appleServicesId: null } });
   });
 
   it('first Google sign-in asks for the phone once, links, then signs straight in', async () => {

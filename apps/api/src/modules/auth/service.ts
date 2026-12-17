@@ -161,7 +161,9 @@ async function linkIdentity(c: Q, user: any, l: LinkClaims, ip: string) {
 }
 
 export function providers(ctx: Ctx) {
-  return { apple: ctx.idp.enabled('apple'), google: ctx.idp.enabled('google') };
+  // web: public client IDs the website needs to show its own Google / Apple buttons (not secrets). Null when not set up.
+  return { apple: ctx.idp.enabled('apple'), google: ctx.idp.enabled('google'),
+    web: { googleClientId: ctx.idp.enabled('google') ? ctx.cfg.WEB_GOOGLE_CLIENT_ID ?? null : null, appleServicesId: ctx.idp.enabled('apple') ? ctx.cfg.WEB_APPLE_SERVICES_ID ?? null : null } };
 }
 
 export interface SocialInput { provider: IdProvider; idToken: string; nonce?: string; fullName?: string; signUpAs?: 'rider' | 'driver'; device?: VerifyInput['device'] }
