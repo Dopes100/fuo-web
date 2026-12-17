@@ -14,7 +14,7 @@ With the server connected:
 Add the site's address to the server's `CORS_ORIGINS`.
 
 ## Rider sign-in and booking (`account.html`)
-Linked as "Sign in" in the header and footer. Set `const API=''` in `account.html` too; while it is empty the page says sign-in opens at launch.
+**Switched off for now:** the main site no longer links to this page (only Pre-register is shown until launch). To turn it back on, add a "Sign in" link to `account.html` in the header and footer of `index.html`. Set `const API=''` in `account.html` too; while it is empty the page says sign-in opens at launch.
 
 What it does with the server connected:
 - Sign in with phone or email code (`/v1/auth/otp/request`, `/v1/auth/otp/verify`), or Google / Apple (`/v1/auth/social`).
