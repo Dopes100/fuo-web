@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FUO website</title>
+<meta name="claude:search" content="A clean one-page website for FUO, a ride-hailing service launching soon. Visitors read about rides, driving with FUO, safety features and FUO Women, then pre-register as a rider or driver. Warm dark-brown and sand colours with a coastal road photo and car pictures, like a modern taxi or ride-share landing page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--brand:#25221B;--olive:#78725A;--sand:#B5AD8B;--gold:#C9B67A;
+--bg:light-dark(#F6F4EE,#17150F);--card:light-dark(#fff,#221F18);--ink:light-dark(#1E1B15,#EEEAE0);--mute:light-dark(#68624F,#B1AA94);--line:light-dark(#E2DDD0,#37332A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{line-height:1.05;margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(40px,6vw,64px);font-weight:800}
+h2{font-size:clamp(30px,4vw,46px);font-weight:800}
+h3{font-size:18px;font-weight:700;letter-spacing:-.01em}
+p{margin:0}
+.band{padding-block:clamp(48px,7vw,96px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto}
+.lead{font-size:18px;color:var(--mute);max-width:56ch;margin-top:14px}
+.dark{background:var(--brand);color:#F3EFE4}.dark .lead,.dark .mute{color:#C8C0A6}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:99px;border:0;font:600 16px Inter,sans-serif;cursor:pointer;text-decoration:none;background:var(--gold);color:#1E1B15}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* header */
+header{position:sticky;top:0;z-index:9;background:var(--brand);color:#F3EFE4;padding-inline:max(5vw,16px)}
+header .in{display:flex;align-items:center;gap:28px;height:68px}
+header nav{display:flex;gap:24px;margin-inline-end:auto}
+header nav a{text-decoration:none;font-weight:500;opacity:.85}header nav a:hover{opacity:1}
+header .btn{min-height:42px;padding:0 18px;font-size:15px}
+.logo{height:26px;width:auto}
+@media(max-width:760px){header nav{display:none}header .in{justify-content:space-between}}
+
+/* hero */
+.hero{background:var(--brand);color:#F3EFE4;padding-inline:max(5vw,16px)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,72px);align-items:center;padding-block:clamp(32px,5vw,64px)}
+.hero .pic{border-radius:28px;overflow:hidden;aspect-ratio:4/5;max-height:620px}
+.hero .pic img{width:100%;height:100%;object-fit:cover}
+.tabs{display:inline-flex;background:#3A3629;border-radius:99px;padding:4px;margin-bottom:28px}
+.tabs button{min-height:44px;padding:0 22px;border:0;border-radius:99px;background:none;color:#D8D1BA;font:600 15px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:#F3EFE4;color:var(--brand)}
+.hero .lead{color:#CFC8AF}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:32px;max-width:640px}
+input,select{font:16px Inter,sans-serif;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid #4A4535;background:#F8F5EC;color:#1E1B15;width:100%}
+.ph{display:flex;gap:6px}.ph select{flex:0 0 96px;padding:0 8px}
+#go{grid-column:1/-1}#msg{grid-column:1/-1;font-size:14px;color:#D9D0B2;min-height:1.4em}
+.fine{font-size:13px;color:#ABA38A;margin-top:4px;grid-column:1/-1}
+.fine a{color:#E3D9B8}
+@media(max-width:820px){.hero .in{grid-template-columns:1fr}.hero .pic{order:-1;aspect-ratio:16/10}}@media(max-width:520px){form{grid-template-columns:1fr}}
+
+/* offer strip */
+.strip{background:var(--gold);color:#1E1B15;padding:16px max(5vw,16px);text-align:center;font-weight:600}
+.strip b{font-weight:800}
+
+/* services */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px}
+.svc{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:6px}
+.svc img{aspect-ratio:16/10;object-fit:contain;width:100%;margin-bottom:6px}
+.svc p{color:var(--mute);font-size:15px}
+@media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:340px){.grid{grid-template-columns:1fr}}
+.svc.w{background:light-dark(#FBEFF3,#2C1E24);border-color:light-dark(#EFCFDA,#4A2F3A)}
+
+/* safety */
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,3vw,36px);margin-top:44px}
+.phones figure{margin:0}
+.phones img{border-radius:28px;border:6px solid #0E0D0A;box-shadow:0 18px 40px rgba(0,0,0,.35);aspect-ratio:540/1165;object-fit:cover;width:100%;max-width:280px;margin-inline:auto}
+.phones figcaption{text-align:center;margin-top:18px}
+.phones figcaption b{display:block;font-size:18px}
+.phones figcaption span{color:#C8C0A6;font-size:15px}
+@media(max-width:620px){.phones{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:72%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}.phones figure{scroll-snap-align:center}}
+
+/* drivers */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:32px}
+.nums div{border-top:3px solid var(--olive);padding-top:12px}
+.nums strong{display:block;font-size:clamp(34px,4.5vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.nums span{color:var(--mute);font-size:15px}
+.two .shot{max-width:260px;margin-inline:auto;border-radius:28px;border:6px solid #0E0D0A}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+
+/* app + faq */
+.store{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.badge{display:flex;align-items:center;gap:12px;background:#000;color:#fff;border-radius:14px;padding:10px 20px;min-height:56px}
+.badge small{display:block;font-size:12px;opacity:.8}.badge b{font-size:17px}
+details{border-bottom:1px solid var(--line);padding:4px 0}
+summary{cursor:pointer;font-weight:600;font-size:17px;padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";font-size:22px;line-height:1;color:var(--olive)}
+details[open] summary::after{content:"−"}
+details p{color:var(--mute);padding-bottom:18px;max-width:70ch}
+.faq{max-width:820px;margin-top:28px}
+
+footer{background:var(--brand);color:#CFC8AF;padding:48px max(5vw,16px) 32px;font-size:15px}
+footer .in{display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between;align-items:flex-start}
+footer nav{display:flex;flex-wrap:wrap;gap:12px 24px}
+footer a{text-decoration:none}footer a:hover{color:#fff}
+.ia{display:flex;align-items:center;gap:12px}.ia img{height:40px;width:auto;background:#fff;border-radius:8px;padding:4px 8px}
+.copy{flex-basis:100%;border-top:1px solid #3A3629;padding-top:20px;font-size:13px}
+</style>
+</head>
+<body>
+
+<header><div class="in">
+  <a href="#top" aria-label="FUO home"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"></a>
+  <nav><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#women">FUO Women</a><a href="#faq">Questions</a></nav>
+  <a class="btn" href="#top" id="cta">Pre-register</a>
+</div></header>
+
+<section class="hero" id="top"><div class="in">
+  <div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-ride" aria-selected="true">Ride</button>
+      <button role="tab" id="t-drive" aria-selected="false">Drive</button>
+    </div>
+    <h1 id="h1">Ride safe.<br>Arrive calm.</h1>
+    <p class="lead" id="sub">Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we'll tell you first.</p>
+    <form id="f" novalidate>
+      <input id="name" placeholder="First and last name" aria-label="First and last name" autocomplete="name">
+      <div class="ph">
+        <select id="cc" aria-label="Country code"><option value="+27">ZA +27</option><option value="+263">ZW +263</option><option value="+267">BW +267</option><option value="+264">NA +264</option><option value="+258">MZ +258</option><option value="+260">ZM +260</option><option value="+254">KE +254</option><option value="+234">NG +234</option><option value="+233">GH +233</option><option value="+44">UK +44</option></select>
+        <input id="phone" type="tel" inputmode="tel" placeholder="Mobile number" aria-label="Mobile number" autocomplete="tel-national">
+      </div>
+      <input id="city" placeholder="Your city" aria-label="City" autocomplete="address-level2">
+      <select id="car" aria-label="Your car" hidden><option value="">Your car…</option><option value="own">I have my own car</option><option value="fleet">I drive a fleet car</option><option value="none">I need a car</option></select>
+      <select id="prdp" aria-label="Professional driving permit" hidden><option value="">Professional driving permit…</option><option value="yes">I have a PrDP</option><option value="applying">I'm applying for one</option><option value="no">I don't have one yet</option></select>
+      <button class="btn" id="go" type="submit">Pre-register to ride</button>
+      <label class="fine"><input id="ok" type="checkbox" style="width:auto;min-height:0;margin-inline-end:8px;vertical-align:middle">I agree that FUO may contact me about the launch.</label>
+      <p id="msg" role="status"></p>
+    </form>
+  </div>
+  <div class="pic"><img src="img/hero_coast.webp" alt="A coastal mountain road at sunset"></div>
+</div></section>
+
+<div class="strip">Launch offer for drivers: <b>keep 90%</b> of every fare on your first 20 rides, then 80%. Tips are always 100% yours.</div>
+
+<section class="band" id="ride"><div class="in">
+  <h2>One app. Every way to get there.</h2>
+  <p class="lead">Everyday rides, business travel, parcels and holidays, each with the same safety on every trip. Prices differ by city and are shown in the app.</p>
+  <div class="grid" id="svcs"></div>
+</div></section>
+
+<section class="band dark" id="safety"><div class="in">
+  <h2>Safety you can see.</h2>
+  <p class="lead">Know who is coming, check the PIN before you get in, and keep help one tap away until you arrive.</p>
+  <div class="phones">
+    <figure><img src="img/rider_matched.webp" alt="Rider screen showing the driver, car and plate"><figcaption><b>See your driver first</b><span>Name, photo, car and plate before pickup</span></figcaption></figure>
+    <figure><img src="img/rider_routelock.webp" alt="Trip screen with the route locked"><figcaption><b>Route Lock</b><span>Alerts if the car leaves the agreed route</span></figcaption></figure>
+    <figure><img src="img/rider_safety.webp" alt="Safety centre with the SOS button"><figcaption><b>One-tap SOS</b><span>Help, your contacts and live location sharing</span></figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band" id="women"><div class="in two">
+  <img src="img/svc_women.webp" alt="White FUO Women car with a pink stripe">
+  <div>
+    <h2>FUO Women. By women, for women.</h2>
+    <p class="lead">Women passengers, matched only with approved women drivers. You see who is coming before pickup, confirm with a PIN, and share your trip with someone you trust.</p>
+    <p class="lead" style="font-size:15px">Subject to driver availability. Riders confirm their details in the app before booking FUO Women.</p>
+  </div>
+</div></section>
+
+<section class="band" id="drive" style="background:light-dark(#ECE8DC,#1D1B14)"><div class="in two">
+  <div>
+    <h2>Drive with FUO. Keep more.</h2>
+    <p class="lead">Set your own hours, day or night. Clear earnings with no hidden deductions, and safety tools built for drivers too.</p>
+    <div class="nums">
+      <div><strong>90%</strong><span>of each fare on your first 20 rides</span></div>
+      <div><strong>80%</strong><span>of each fare after that</span></div>
+      <div><strong>100%</strong><span>of tips and waiting fees</span></div>
+    </div>
+    <p class="lead" style="font-size:15px">You'll need a driver's licence, a professional driving permit (PrDP in South Africa) and a roadworthy car. Drivers start taking trips only after their application is approved.</p>
+    <a class="btn" href="#top" id="drv" style="margin-top:28px">Pre-register to drive</a>
+  </div>
+  <img class="shot" src="img/app_driver_home.webp" alt="FUO driver home screen">
+</div></section>
+
+<section class="band dark"><div class="in">
+  <h2>The FUO app is coming soon.</h2>
+  <p class="lead">For iPhone and Android. Pre-register now and we'll send you the link on launch day.</p>
+  <div class="store">
+    <div class="badge"><svg width="22" height="26" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.05 12.54c-.03-2.86 2.34-4.24 2.44-4.3-1.33-1.95-3.4-2.21-4.13-2.24-1.76-.18-3.43 1.03-4.32 1.03-.9 0-2.27-1.01-3.73-.98-1.92.03-3.69 1.12-4.68 2.83-2 3.46-.51 8.58 1.43 11.39.95 1.37 2.08 2.91 3.56 2.86 1.43-.06 1.97-.92 3.7-.92 1.72 0 2.21.92 3.72.89 1.54-.03 2.51-1.4 3.45-2.78 1.09-1.59 1.54-3.13 1.56-3.21-.03-.02-2.99-1.15-3-4.57zM14.2 4.14c.79-.96 1.32-2.28 1.18-3.6-1.14.05-2.51.76-3.33 1.71-.73.84-1.37 2.19-1.2 3.49 1.27.1 2.56-.64 3.35-1.6z"/></svg><div><small>Coming soon on the</small><b>App Store</b></div></div>
+    <div class="badge"><svg width="22" height="24" viewBox="0 0 24 26" aria-hidden="true"><path fill="#34A853" d="M1 1.5 13.6 13 1 24.5c-.4-.3-.6-.8-.6-1.4V2.9c0-.6.2-1.1.6-1.4z"/><path fill="#FBBC04" d="m17.8 17.2-4.2-4.2 4.2-4.2 4.8 2.7c1.4.8 1.4 2.2 0 3z"/><path fill="#EA4335" d="M17.8 17.2 13.6 13 1 24.5c.5.4 1.2.4 2-.1z"/><path fill="#4285F4" d="M17.8 8.8 3 .6C2.2.1 1.5.1 1 1.5L13.6 13z"/></svg><div><small>Coming soon on</small><b>Google Play</b></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="faq"><div class="in">
+  <h2>Questions</h2>
+  <div class="faq" id="qs"></div>
+</div></section>
+
+<footer><div class="in">
+  <div><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"><p style="margin-top:12px;max-width:34ch">Rides, deliveries and travel, with safety on every trip.</p></div>
+  <nav><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#women">FUO Women</a><a href="#faq">Questions</a></nav>
+  <div class="ia"><img src="img/ia-logo.png" alt="Intellik Africa"><div>Proudly by Intellik Africa<br><a href="https://www.intellikafrica.com">www.Intellikafrica.com</a></div></div>
+  <p class="copy">© <span id="yr"></span> FUO. Terms, privacy and promotion rules will be published before launch.</p>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const svcs=[
+ ['car_economy','Rides','Everyday trips at a fair fixed price.'],
+ ['svc_exec','Executive and Shuttle','Business travel and group transfers.'],
+ ['svc_women','FUO Women','Women drivers for women passengers.','w'],
+ ['svc_dmc','Drive My Car','A driver for your own car.'],
+ ['svc_escort','VIP Escort','Protection from registered security companies.'],
+ ['svc_assist','FUO Assist','Extra help for riders who need it.'],
+ ['svc_pets','Pets','Rides where your pet is welcome.'],
+ ['car_parcel','Parcels','Send and receive, tracked to the door.'],
+ ['gw_bakkie','Holiday and Getaway','A private driver for your trip away.']];
+$('svcs').innerHTML=svcs.map(([i,t,d,c])=>`<div class="svc ${c||''}"><img src="img/${i}.webp" alt="" loading="lazy"><h3>${t}</h3><p>${d}</p></div>`).join('');
+const qs=[
+ ['When does FUO launch?','Soon. Pre-register and we will send you a message on launch day with the link to the app.'],
+ ['Where will FUO be available?','We start in South Africa and add more cities and countries over time. Tell us your city when you pre-register.'],
+ ['How much do drivers keep?','90% of each fare on your first 20 rides, then 80%. Tips and waiting fees are always 100% yours.'],
+ ['What do I need to drive?','A valid driver\u2019s licence, a professional driving permit (PrDP in South Africa) and a roadworthy car. You finish your application in the app, and you can take trips once it is approved.'],
+ ['How does FUO keep riders safe?','You see your driver and car before pickup, confirm a PIN when you get in, can share your trip, and have one-tap SOS. Route Lock alerts you if the car leaves the agreed route.'],
+ ['Who can book FUO Women?','Women passengers. Riders confirm their details in the app before booking, and only approved women drivers receive these trips.'],
+ ['How do I pay?','By card or cash, depending on your city. Prices are shown in the app before you book.']];
+$('qs').innerHTML=qs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+$('yr').textContent=new Date().getFullYear();
+
+let role='rider';
+const copy={rider:['Ride safe.<br>Arrive calm.','Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we\u2019ll tell you first.','Pre-register to ride'],
+ driver:['Drive with FUO.<br>Keep more.','Keep 90% of every fare on your first 20 rides, then 80%. Tips and waiting fees are always 100% yours.','Pre-register to drive']};
+function setRole(r){role=r;$('t-ride').setAttribute('aria-selected',r==='rider');$('t-drive').setAttribute('aria-selected',r==='driver');
+ $('car').hidden=$('prdp').hidden=r!=='driver';const [h,s,b]=copy[r];$('h1').innerHTML=h;$('sub').textContent=s;$('go').textContent=b;$('msg').textContent='';}
+$('t-ride').onclick=()=>setRole('rider');$('t-drive').onclick=()=>setRole('driver');
+$('drv').onclick=()=>{setRole('driver');setTimeout(()=>$('phone').focus(),400)};
+$('cta').onclick=()=>setTimeout(()=>$('phone').focus(),400);
+
+// The FUO server address goes here when it is online, e.g. 'https://api.fuo.co.za'.
+const API='';
+$('f').addEventListener('submit',async e=>{
+ e.preventDefault();const m=$('msg');
+ const num=$('phone').value.replace(/\D/g,'').replace(/^0/,'');
+ const nm=$('name').value.trim().split(/\s+/);
+ if(nm.length<2){m.textContent='Please enter your first and last name.';$('name').focus();return}
+ if(num.length<7){m.textContent='Please enter your mobile number.';$('phone').focus();return}
+ if(!$('city').value.trim()){m.textContent='Please enter your city.';$('city').focus();return}
+ if(role==='driver'&&(!$('car').value||!$('prdp').value)){m.textContent='Please tell us about your car and permit.';return}
+ if(!$('ok').checked){m.textContent='Please tick the box so we may contact you.';return}
+ if(!API){m.textContent='Thank you. Pre-registration opens when the FUO server goes live, so your details have not been sent yet.';return}
+ m.textContent='Sending\u2026';
+ try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,
+  ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})})});
+  m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.':'That didn\u2019t go through. Please check your details and try again.';
+  if(r.ok)$('f').reset();
+ }catch{m.textContent='We couldn\u2019t reach FUO just now. Please try again.'}
+});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
