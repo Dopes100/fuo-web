@@ -32,6 +32,8 @@ export interface AiProvider {
   parseRequest(text: string, classes: { key: string; name: string }[]): Promise<ParsedRequest>;
   /** Translate a chat message into the reader's language (`to` is a code from LANGUAGES, e.g. zu, sn, zh). */
   translate(text: string, to: string): Promise<Translation>;
+  /** Short free-text answer for the website assistant; null when no AI is switched on or the model declines. */
+  chat(system: string, messages: { role: 'user' | 'assistant'; text: string }[]): Promise<string | null>;
 }
 
 /** Languages a person can choose for chat. Translation needs the AI provider; the app's own text is in en, zu, af, st, xh. */
@@ -147,6 +149,7 @@ export function parseRequestRules(text: string, classes: { key: string; name: st
 }
 
 export class RulesAi implements AiProvider {
+  async chat(): Promise<string | null> { return null; }
   name = 'none';
   async parseRequest(text: string, classes: { key: string; name: string }[]) { return parseRequestRules(text, classes); }
   async translate(text: string): Promise<Translation> { return { text, lang: null, translated: false, provider: 'none' }; }
@@ -174,6 +177,25 @@ export class ClaudeAi implements AiProvider {
   name = 'anthropic';
   private client = new Anthropic();
   constructor(private model: string, private rules = new RulesAi()) {}
+
+  async chat(system: string, messages: { role: 'user' | 'assistant'; text: string }[]): Promise<string | null> {
+    try {
+      const res = await this.client.beta.messages.create({
+        model: this.model,
+        max_tokens: 600,
+        output_config: { effort: 'low' },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system,
+        messages: messages.map((m) => ({ role: m.role, content: m.text })),
+      } as any);
+      if ((res as any).stop_reason === 'refusal') return null;
+      const text = (res as any).content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('').trim();
+      return text || null;
+    } catch {
+      return null;
+    }
+  }
 
   private async ask<T extends z.ZodType>(schema: T, system: string, user: string): Promise<z.infer<T> | null> {
     const res = await this.client.beta.messages.parse({

@@ -1,0 +1,74 @@
+/**
+ * Public website: "Contact us" messages and the FUO Assistant.
+ * The assistant answers from FUO's published facts only. With AI switched on (AI_PROVIDER=anthropic) Claude writes the answer;
+ * otherwise, or if the model declines, a built-in answer for the closest topic is returned. Conversations are not stored.
+ */
+import type { AuthUser, Ctx } from '../../context.js';
+import { audit } from '../../lib/audit.js';
+import { notFound } from '../../lib/errors.js';
+
+/** What the assistant may say. Keep it in step with the website. */
+export const FACTS = [
+  'FUO is a cashless ride-hailing and delivery app. It was registered in 2024 and is launching soon, starting in South Africa and Zimbabwe, then more of Africa and Europe.',
+  'Every fare is paid by card in the app. FUO never takes cash. Riders see the price before booking and get a receipt after each trip.',
+  'Ride classes: FUO Saver (VW Polo Vivo or similar, 4 seats), Economy (Toyota Corolla or similar, 4 seats), Premium (Mercedes-Benz C-Class or similar, 4 seats), Executive Shuttle (Mercedes-Benz V-Class or similar, up to 5 passengers, with a professional chauffeur, also for day hire).',
+  'Special services: FUO Women (women passengers matched only with approved women drivers, subject to driver availability; riders confirm their details in the app first), Drive My Car (a driver for your own car), VIP Escort (protection from registered security companies), FUO Assist (extra help for riders who need it), Pets, Parcels (send and receive, tracked to the door).',
+  'Safety: riders see the driver name, photo, rating, car and plate before pickup; a trip PIN at pickup so only the right driver can start the trip; a trip pass with route, fare and driver checks; Route Lock alerts if the car leaves the route; one-tap SOS; trip sharing with trusted contacts.',
+  'Drivers: keep 90% of each fare on their first 20 rides, then 80%. Tips and waiting fees are 100% theirs. They need a driver\'s licence, a professional driving permit (PrDP in South Africa) and a roadworthy car, and can take trips only once their application is approved.',
+  'The app will be on the App Store and Google Play at launch. People can pre-register on the website to hear first.',
+  'For anything about a specific account, trip or payment, people should use the Contact us form on the website; staff reply by email or phone.',
+];
+
+const SYSTEM = `You are FUO Assistant on FUO's public website. Answer in two to four short sentences, in the language the person writes in. ` +
+  `Use only these facts; if the answer is not in them, say you don't know and suggest the Contact us form. Never invent prices, dates, ` +
+  `phone numbers, email addresses, cities or features. Never name other ride-hailing companies. Never ask for card numbers, passwords or ID numbers.\n\nFacts:\n- ` + FACTS.join('\n- ');
+
+const TOPICS: [RegExp, string][] = [
+  [/cash|card|pay|payment|wallet|receipt/i, 'FUO is cashless: every fare is paid by card in the app, and you get a receipt after each trip. You see the price before you book.'],
+  [/women|woman|female|lady|ladies/i, 'FUO Women matches women passengers only with approved women drivers, subject to driver availability. You confirm your details in the app before booking it.'],
+  [/driv(e|er|ing)|earn|commission|keep|prdp|licen[cs]e|join/i, 'Drivers keep 90% of each fare on their first 20 rides, then 80%, and 100% of tips and waiting fees. You need a driver\'s licence, a PrDP and a roadworthy car; you can take trips once your application is approved. Pre-register on this page to hear first.'],
+  [/safe|sos|pin|route|lock|emergenc|danger|crime/i, 'You see your driver, car and plate before pickup, share a PIN so only the right driver starts the trip, and Route Lock alerts you if the car leaves the route. SOS is one tap away, and you can share your trip with family.'],
+  [/price|cost|fare|how much|cheap/i, 'Prices depend on the city, distance and ride class, and the app shows the fare before you book.'],
+  [/class|car|saver|economy|premium|executive|v-class|shuttle|corolla|mercedes/i, 'Choose FUO Saver, Economy, Premium (Mercedes-Benz C-Class or similar) or Executive Shuttle (Mercedes-Benz V-Class or similar, up to 5 passengers).'],
+  [/launch|when|where|country|countr|city|cities|zimbabwe|south africa|europe|available/i, 'FUO is launching soon, starting in South Africa and Zimbabwe, then more of Africa and Europe. Pre-register on this page and we\'ll message you on launch day.'],
+  [/app|download|iphone|android|store|play/i, 'The FUO app will be on the App Store and Google Play at launch. Pre-register on this page and we\'ll send you the link.'],
+  [/parcel|deliver|courier|send/i, 'FUO Parcels lets you send and receive parcels, tracked to the door.'],
+  [/pet|dog|cat/i, 'With FUO Pets your pet is welcome on the ride.'],
+  [/about|who|registered|company|founded/i, 'FUO was registered in 2024. Our goal is safe, cashless rides, starting in South Africa and Zimbabwe and growing across Africa and into Europe.'],
+  [/contact|help|support|email|phone|call|account|refund|complain|lost/i, 'For anything about your account, a trip or a payment, please use the Contact us form on this page and our team will get back to you.'],
+];
+export function rulesAnswer(text: string) {
+  for (const [re, a] of TOPICS) if (re.test(text)) return a;
+  return 'I can help with rides, safety, payments, FUO Women, driving with FUO and our launch. For anything else, please use the Contact us form on this page.';
+}
+
+export async function assistant(ctx: Ctx, messages: { role: 'user' | 'assistant'; text: string }[]) {
+  const last = [...messages].reverse().find((m) => m.role === 'user')?.text ?? '';
+  const ai = ctx.ai.name === 'anthropic' ? await ctx.ai.chat(SYSTEM, messages.slice(-10)) : null;
+  const source = ai ? 'anthropic' : 'rules';
+  await ctx.db.query(`INSERT INTO website_assistant_usage (day, source, count) VALUES (current_date, $1, 1)
+    ON CONFLICT (day, source) DO UPDATE SET count = website_assistant_usage.count + 1`, [source]);
+  return { reply: ai ?? rulesAnswer(last), source };
+}
+
+export interface ContactIn { name: string; email?: string | null; phone?: string | null; topic: string; message: string; locale?: string; website?: string }
+export async function contact(ctx: Ctx, b: ContactIn) {
+  if (b.website) return { ok: true };   // honeypot: bots fill the hidden field
+  await ctx.db.query(`INSERT INTO website_messages (name, email, phone, topic, message, locale) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [b.name, b.email ?? null, b.phone ?? null, b.topic, b.message, b.locale ?? null]);
+  return { ok: true };
+}
+
+export async function list(ctx: Ctx, user: AuthUser, q: { status?: string; limit: number; offset: number }) {
+  const r = await ctx.db.query(`SELECT id, name, email, phone, topic, message, locale, status, created_at, count(*) OVER() AS total
+    FROM website_messages WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT $2 OFFSET $3`, [q.status ?? null, q.limit, q.offset]);
+  await audit(ctx.db, user, 'website.messages.view', 'website_message', undefined, { count: r.rowCount });
+  return { total: Number(r.rows[0]?.total ?? 0), items: r.rows.map(({ total, ...x }) => x) };
+}
+
+export async function setStatus(ctx: Ctx, user: AuthUser, id: string, status: string) {
+  const r = await ctx.db.query('UPDATE website_messages SET status = $2, updated_at = now() WHERE id = $1 RETURNING id', [id, status]);
+  if (!r.rowCount) throw notFound('Message');
+  await audit(ctx.db, user, 'website.messages.status', 'website_message', id, { status });
+  return { ok: true };
+}

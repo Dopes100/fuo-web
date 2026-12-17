@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FUO website</title>
-<meta name="claude:search" content="A one-page website for FUO, a cashless ride-hailing service launching soon. Visitors switch between Ride and Drive, read about services, safety, FUO Women and driver earnings, and pre-register. Dark warm-brown and gold design with two FUO cars on a dotted route, car pictures and app screens with real cars such as a red Mercedes-Benz C-Class and a trip pass, shown in realistic modern phones, like a ride-share landing page.">
+<meta name="claude:search" content="A one-page website for FUO, a cashless ride-hailing service launching soon. Visitors switch between Ride and Drive, read about services, safety, FUO Women, driver earnings, the company and its news, pre-register, contact support or ask a chat assistant. Dark warm-brown and gold design with two FUO cars on a dotted route, car pictures and app screens with real cars such as a red Mercedes-Benz C-Class and a trip pass, shown in realistic modern phones, like a ride-share landing page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -13,6 +13,7 @@
 --wbg:light-dark(#F8E9EE,#2A1C22);--foot:light-dark(#ECE8DC,#1D1B14)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -157,21 +158,78 @@ details[open] summary::after{content:"\2212"}
 details p{color:var(--mute);padding-bottom:18px;max-width:70ch}
 .faq{max-width:820px;margin-top:28px}
 
-footer{background:#ECE8DC;color:#5E5844;padding:48px max(5vw,16px) 32px;font-size:15px}
-footer .in{display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between;align-items:center}
-footer nav{display:flex;flex-wrap:wrap;gap:12px 24px}
-footer a{text-decoration:none}footer a:hover{color:#1E1B15}
-.flogo{height:26px;width:auto}
-.ia{display:flex;align-items:center;gap:14px;color:#1E1B15;font-weight:600}.ia a{font-weight:500;color:#5E5844;text-decoration:underline}.ia img{height:54px;width:auto}
-.copy{flex-basis:100%;border-top:1px solid #D6D0C1;padding-top:20px;font-size:13px}
-.flogo-d{display:none}
+footer{background:var(--deep);color:#B9B29A;padding:56px max(5vw,16px) 28px;font-size:15px}
+.fcols{display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:28px}
+.fbrand p{margin-top:14px;max-width:30ch}
+footer h4{margin:0 0 12px;color:#F3EFE4;font-size:15px}
+footer a,.fl{display:block;color:#B9B29A;text-decoration:none;padding:4px 0;font:inherit;background:none;border:0;cursor:pointer;text-align:left}
+footer a:hover,.fl:hover{color:#fff}
+.fbot{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;border-top:1px solid #34302A;margin-top:40px;padding-top:20px;font-size:13px}
+.fbot a{display:inline;padding:0;color:#E3D9B8;text-decoration:underline}
+@media(max-width:860px){.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}.fbrand{grid-column:1/-1}}
+
+/* about + news */
+.ab{align-items:start}
+.road{list-style:none;margin:0;padding:0;position:relative;display:grid;gap:22px}
+.road::before{content:"";position:absolute;left:11px;top:12px;bottom:12px;border-left:3px dotted var(--sand)}
+.road li{position:relative;padding-left:44px}
+.road li::before{content:"";position:absolute;left:0;top:2px;width:24px;height:24px;border-radius:50%;background:var(--bg);border:6px solid var(--olive)}
+.road li:first-child::before{background:var(--olive);border-color:var(--sand)}
+.road b{display:block;font-size:20px}.road span{color:var(--mute)}
+.nh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px}
+.news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:32px}
+.nc{display:flex;flex-direction:column;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;font:inherit;color:inherit;cursor:pointer}
+.nc:hover{border-color:var(--olive)}
+.nc .meta{font-size:13px;color:var(--mute)}.nc .meta b{color:var(--olive);font-weight:700;margin-right:8px}
+.nc h3{font-size:20px;line-height:1.2}.nc p{color:var(--mute);font-size:15px}
+.nc .more{margin-top:auto;font-weight:600;font-size:14px}
+@media(max-width:900px){.news{grid-template-columns:1fr}}
+
+/* support */
+.sup{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,5vw,72px);align-items:start}
+.ask{display:flex;align-items:center;gap:14px;width:100%;max-width:520px;margin-top:28px;padding:16px 18px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ask small{display:block;color:var(--mute);font-size:14px}
+.ask .dot{flex:none;width:12px;height:12px;border-radius:50%;background:#2E9E62;box-shadow:0 0 0 5px rgba(46,158,98,.18)}
+.sos{margin-top:24px;font-size:14px;color:var(--mute)}
+.cform{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px;position:relative}
+.cform h3{font-size:22px;margin-bottom:6px}
+.cform input,.cform select,textarea{font:16px Inter,sans-serif;min-height:50px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{resize:vertical}
+.out{font-size:14px;color:var(--mute);min-height:1.4em}
+@media(max-width:860px){.sup{grid-template-columns:1fr}}
+
+/* dialog, cookie bar, chat */
+dialog{border:0;border-radius:24px;padding:0;width:min(640px,calc(100vw - 32px));max-height:min(80vh,760px);background:var(--card);color:var(--ink);box-shadow:0 40px 90px -30px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(20,18,14,.55)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 24px 8px;position:sticky;top:0;background:var(--card)}
+.dh h3{font-size:22px}.db{padding:8px 24px 26px;color:var(--mute)}.db p{margin:0 0 12px}.db h4{color:var(--ink);margin:18px 0 6px}
+.db .meta{font-size:13px;margin-bottom:14px}
+.x{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:light-dark(#F1EEE6,#2E2A22);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
+.ck{position:fixed;z-index:20;left:16px;bottom:16px;max-width:440px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px 18px;border-radius:18px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 20px 50px -20px rgba(0,0,0,.4);font-size:14px}
+.ck div{display:flex;align-items:center;gap:12px}.ck .fl{color:var(--mute);text-decoration:underline}
+.btn.sm{min-height:40px;padding:0 18px;font-size:14px}
+.chatb{position:fixed;z-index:19;right:20px;bottom:20px;width:60px;height:60px;border-radius:50%;border:0;background:#25221B;color:#F3EFE4;display:grid;place-items:center;cursor:pointer;box-shadow:0 16px 36px -12px rgba(0,0,0,.55)}
+.chat{position:fixed;z-index:21;right:20px;bottom:20px;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 100px));display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:24px;box-shadow:0 40px 90px -30px rgba(0,0,0,.6);overflow:hidden}
+.chat[hidden]{display:none}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 16px 14px 20px;background:#25221B;color:#F3EFE4}
+.ch small{display:block;color:#B9B29A;font-size:12px}
+.ch .x{background:#3A362B;color:#F3EFE4}
+.cm{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.mb{max-width:85%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.45}
+.mb.a{background:light-dark(#F1EEE6,#2E2A22);border-bottom-left-radius:6px}
+.mb.u{align-self:flex-end;background:#25221B;color:#F3EFE4;border-bottom-right-radius:6px}
+.cs{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 10px}
+.cs button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:none;color:inherit;font:500 13px Inter,sans-serif;cursor:pointer}
+.ci{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.ci input{flex:1;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px Inter,sans-serif}
+@media(max-width:560px){.ck{left:12px;right:12px;bottom:12px;max-width:none}body.ckon .chatb{bottom:150px}}
 </style>
 </head>
 <body>
 
 <header><div class="in">
   <a href="#top" aria-label="FUO home"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"></a>
-  <nav><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#women">FUO Women</a><a href="#faq">Questions</a></nav>
+  <nav><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#about">About</a><a href="#news">News</a><a href="#support">Support</a></nav>
   <a class="btn" href="#top" id="cta">Pre-register</a>
 </div></header>
 
@@ -290,6 +348,25 @@ footer a{text-decoration:none}footer a:hover{color:#1E1B15}
   <div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/app_driver_home.webp" alt="FUO driver app home screen with the launch offer" ></div></div></div></div>
 </div></section>
 
+<section class="band" id="about"><div class="in two ab">
+  <div>
+    <h2>About FUO</h2>
+    <p class="lead">FUO was registered in 2024 with one goal: rides people can trust. E-hailing has seen too many reports of crime against riders and drivers. We built FUO around safety from the first tap.</p>
+    <p class="lead">We start in South Africa and Zimbabwe, then grow across Africa and into Europe.</p>
+  </div>
+  <ol class="road">
+    <li><b>2024</b><span>FUO registered</span></li>
+    <li><b>Launch</b><span>South Africa and Zimbabwe</span></li>
+    <li><b>Next</b><span>More of Africa</span></li>
+    <li><b>Then</b><span>Europe</span></li>
+  </ol>
+</div></section>
+
+<section class="band" id="news" style="padding-top:0"><div class="in">
+  <div class="nh"><h2>Newsroom</h2><p class="lead" style="margin:0">Updates from FUO.</p></div>
+  <div class="news" id="newsl"><p class="lead">Loading news…</p></div>
+</div></section>
+
 <section class="band"><div class="in">
   <h2>The FUO app is coming soon.</h2>
   <p class="lead">For iPhone and Android. Pre-register now and we'll send you the link on launch day.</p>
@@ -299,17 +376,49 @@ footer a{text-decoration:none}footer a:hover{color:#1E1B15}
   </div>
 </div></section>
 
-<section class="band" id="faq" style="padding-top:0"><div class="in">
-  <h2>Questions</h2>
-  <div class="faq" id="qs"></div>
+<section class="band" id="support" style="background:light-dark(#ECE8DC,#1D1B14)"><div class="in sup">
+  <div>
+    <h2>Support</h2>
+    <p class="lead">Quick answers, or send us a message.</p>
+    <button class="ask" id="askopen" type="button"><span class="dot"></span><span><b>Ask FUO Assistant</b><small>Answers about rides, safety, payments and driving</small></span></button>
+    <div class="faq" id="qs"></div>
+    <p class="sos">In an emergency, call the police on <b>10111</b> (South Africa) or <b>112</b> from any mobile phone.</p>
+  </div>
+  <form id="cf" class="cform" novalidate>
+    <h3>Contact us</h3>
+    <input id="cfname" placeholder="Your name" aria-label="Your name" autocomplete="name">
+    <input id="cfemail" type="email" placeholder="Email" aria-label="Email" autocomplete="email">
+    <input id="cfphone" type="tel" placeholder="Or mobile, e.g. +27 82 123 4567" aria-label="Mobile number" autocomplete="tel">
+    <select id="cftopic" aria-label="Topic"><option value="rider">Riding with FUO</option><option value="driver">Driving with FUO</option><option value="partner">Partnerships and fleets</option><option value="media">Media</option><option value="careers">Careers</option><option value="other">Something else</option></select>
+    <textarea id="cfmsg" rows="5" placeholder="How can we help?" aria-label="Message"></textarea>
+    <input id="cfweb" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+    <button class="btn" type="submit">Send message</button>
+    <p id="cfmsgout" role="status" class="out"></p>
+  </form>
 </div></section>
 
 <footer><div class="in">
-  <div><img class="flogo flogo-l" src="img/fuo-logo-brown.svg" alt="FUO"><p style="margin-top:12px;max-width:34ch">Cashless rides and deliveries, with safety on every trip.</p></div>
-  <nav><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#women">FUO Women</a><a href="#faq">Questions</a></nav>
-  <div class="ia"><img src="img/ia-logo.png" alt="Intellik Africa"><div>Designed by Intellik Africa<br><a href="https://www.intellikafrica.com">www.Intellikafrica.com</a></div></div>
-  <p class="copy">© <span id="yr"></span> FUO. Terms, privacy and promotion rules will be published before launch.</p>
+  <div class="fcols">
+    <div class="fbrand"><img class="logo" src="img/fuo-logo-white.svg" alt="FUO"><p>Safe, cashless rides. Launching soon in South Africa and Zimbabwe.</p></div>
+    <div><h4>Company</h4><a href="#about">About us</a><a href="#news">Newsroom</a><button class="fl" data-d="careers">Careers</button></div>
+    <div><h4>Products</h4><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#women">FUO Women</a><a href="#ride">Executive Shuttle</a></div>
+    <div><h4>Support</h4><a href="#support">Help and contact</a><a href="#safety">Safety</a><button class="fl" id="askfoot">FUO Assistant</button></div>
+    <div><h4>Legal</h4><button class="fl" data-d="privacy">Privacy</button><button class="fl" data-d="terms">Terms</button><button class="fl" data-d="cookies">Cookies</button></div>
+  </div>
+  <div class="fbot"><span>© <span id="yr"></span> FUO Technologies. All rights reserved.</span><span>Website designed by <a href="https://www.intellikafrica.com">Intellik Africa</a></span></div>
 </div></footer>
+
+<dialog id="dlg"><div class="dh"><h3 id="dlgt"></h3><button class="x" id="dlgx" aria-label="Close">×</button></div><div id="dlgb" class="db"></div></dialog>
+
+<div id="ck" class="ck" hidden><p>We use only essential storage to remember your choices. No advertising or tracking cookies.</p><div><button class="fl" data-d="cookies">Cookie policy</button><button class="btn sm" id="ckok">OK</button></div></div>
+
+<button class="chatb" id="chatb" aria-label="Open FUO Assistant"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></svg></button>
+<section class="chat" id="chat" hidden aria-label="FUO Assistant">
+  <div class="ch"><div><b>FUO Assistant</b><small>Answers from FUO's published information</small></div><button class="x" id="chatx" aria-label="Close">×</button></div>
+  <div class="cm" id="cm" aria-live="polite"></div>
+  <div class="cs" id="cs"></div>
+  <form id="chf" class="ci"><input id="chin" placeholder="Ask a question" aria-label="Ask a question" autocomplete="off" maxlength="800"><button class="btn sm" type="submit">Send</button></form>
+</section>
 
 <script>
 {
@@ -368,6 +477,88 @@ $('f').addEventListener('submit',async e=>{
   if(r.ok)$('f').reset();
  }catch{m.textContent='We couldn\u2019t reach FUO just now. Please try again.'}
 });
+// ---------- dialogs: news articles and the legal pages ----------
+const dlg=$('dlg');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function openDlg(title,html){$('dlgt').textContent=title;$('dlgb').innerHTML=html;try{dlg.showModal()}catch{dlg.setAttribute('open','')}}
+$('dlgx').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+const LEGAL={
+ privacy:['Privacy',`<p>This notice covers the FUO website. The FUO app will have its own privacy notice at launch.</p>
+  <h4>What we collect</h4><p>When you pre-register: your name, mobile number, city and, for drivers, your car and permit details. When you contact us: your name, email or phone, and your message. FUO Assistant chats are not stored.</p>
+  <h4>Why</h4><p>To tell you when FUO launches in your city, to reply to your message, and to plan where to launch first. We do not sell your details.</p>
+  <h4>Your choices</h4><p>You can ask us to see, correct or delete your details at any time through Contact us. In South Africa this is your right under POPIA.</p>`],
+ terms:['Terms',`<p>The information on this website describes FUO before launch and may change. Prices, services and cities are confirmed in the app.</p>
+  <p>The full terms for riders and drivers will be published before launch and must be accepted in the app before the first trip.</p>
+  <p>Launch offer: drivers keep 90% of each fare on their first 20 rides, then 80%. Full promotion rules will be published with the terms.</p>`],
+ cookies:['Cookies',`<p>This website does not use advertising or tracking cookies.</p>
+  <p>It stores one small setting in your browser to remember that you have seen the cookie notice. Our fonts are loaded from Google Fonts, which receives your IP address to send them.</p>`],
+ careers:['Careers',`<p>We are building the FUO team ahead of launch. There are no open roles right now.</p><p>To introduce yourself, use Contact us and choose Careers as the topic.</p>`]};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){e.preventDefault();const [t,h]=LEGAL[b.dataset.d];openDlg(t,h)}});
+
+// ---------- newsroom: edit news.json to add a story (newest first) ----------
+const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'});
+let NEWS=[];
+fetch('news.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>{
+ NEWS=list.slice().sort((a,b)=>b.date.localeCompare(a.date));
+ $('newsl').innerHTML=NEWS.map((n,i)=>`<button class="nc" data-n="${i}"><span class="meta"><b>${esc(n.tag)}</b>${esc(fmtD(n.date))}</span><h3>${esc(n.title)}</h3><p>${esc(n.summary)}</p><span class="more">Read more</span></button>`).join('');
+}).catch(()=>{$('newsl').innerHTML='<p class="lead">News could not be loaded. Please try again later.</p>'});
+$('newsl').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=NEWS[+b.dataset.n];
+ openDlg(n.title,`<p class="meta">${esc(n.tag)} · ${esc(fmtD(n.date))}</p>`+n.body.map(p=>`<p>${esc(p)}</p>`).join(''))});
+
+// ---------- cookie notice ----------
+let seen=false;try{seen=localStorage.getItem('fuo-ck')==='1'}catch{}
+if(!seen){$('ck').hidden=false;document.body.classList.add('ckon')}
+$('ckok').onclick=()=>{$('ck').hidden=true;document.body.classList.remove('ckon');try{localStorage.setItem('fuo-ck','1')}catch{}};
+
+// ---------- contact form ----------
+$('cf').addEventListener('submit',async e=>{
+ e.preventDefault();const o=$('cfmsgout');
+ const name=$('cfname').value.trim(),email=$('cfemail').value.trim(),phone=$('cfphone').value.trim(),msg=$('cfmsg').value.trim();
+ if(name.length<2){o.textContent='Please enter your name.';$('cfname').focus();return}
+ if(!email&&!phone){o.textContent='Please add an email address or a mobile number so we can reply.';$('cfemail').focus();return}
+ if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){o.textContent='Please check your email address.';$('cfemail').focus();return}
+ if(phone&&!/^\+[1-9][\d\s()-]{7,18}$/.test(phone)){o.textContent='Please write your mobile number with the country code, e.g. +27 82 123 4567.';$('cfphone').focus();return}
+ if(msg.length<5){o.textContent='Please write your message.';$('cfmsg').focus();return}
+ if(!API){o.textContent='Thank you. Messages open when the FUO server goes live, so this has not been sent yet.';return}
+ o.textContent='Sending\u2026';
+ try{const r=await fetch(API+'/v1/website/contact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,email:email||null,phone:phone||null,topic:$('cftopic').value,message:msg,locale:navigator.language,website:$('cfweb').value})});
+  o.textContent=r.ok?'Thank you. Your message is with our team, and we\u2019ll reply soon.':'That didn\u2019t go through. Please check your details and try again.';
+  if(r.ok)$('cf').reset();
+ }catch{o.textContent='We couldn\u2019t reach FUO just now. Please try again.'}
+});
+
+// ---------- FUO Assistant ----------
+const TOPICS=[
+ [/cash|card|pay|payment|wallet|receipt/i,'FUO is cashless: every fare is paid by card in the app, and you get a receipt after each trip. You see the price before you book.'],
+ [/women|woman|female|lady|ladies/i,'FUO Women matches women passengers only with approved women drivers, subject to driver availability. You confirm your details in the app before booking it.'],
+ [/driv(e|er|ing)|earn|commission|keep|prdp|licen[cs]e|join/i,'Drivers keep 90% of each fare on their first 20 rides, then 80%, and 100% of tips and waiting fees. You need a driver\u2019s licence, a PrDP and a roadworthy car; you can take trips once your application is approved. Pre-register at the top of this page to hear first.'],
+ [/safe|sos|pin|route|lock|emergenc|danger|crime/i,'You see your driver, car and plate before pickup, share a PIN so only the right driver starts the trip, and Route Lock alerts you if the car leaves the route. SOS is one tap away, and you can share your trip with family.'],
+ [/price|cost|fare|how much|cheap/i,'Prices depend on the city, distance and ride class, and the app shows the fare before you book.'],
+ [/class|car|saver|economy|premium|executive|v-class|shuttle|corolla|mercedes/i,'Choose FUO Saver, Economy, Premium (Mercedes-Benz C-Class or similar) or Executive Shuttle (Mercedes-Benz V-Class or similar, up to 5 passengers).'],
+ [/launch|when|where|countr|city|cities|zimbabwe|south africa|europe|available/i,'FUO is launching soon, starting in South Africa and Zimbabwe, then more of Africa and Europe. Pre-register at the top of this page and we\u2019ll message you on launch day.'],
+ [/app|download|iphone|android|store|play/i,'The FUO app will be on the App Store and Google Play at launch. Pre-register and we\u2019ll send you the link.'],
+ [/parcel|deliver|courier|send/i,'FUO Parcels lets you send and receive parcels, tracked to the door.'],
+ [/pet|dog|cat/i,'With FUO Pets your pet is welcome on the ride.'],
+ [/about|who|registered|company|founded/i,'FUO was registered in 2024. Our goal is safe, cashless rides, starting in South Africa and Zimbabwe and growing across Africa and into Europe.'],
+ [/contact|help|support|email|phone|call|account|refund|complain|lost/i,'For anything about your account, a trip or a payment, please use the Contact us form on this page and our team will get back to you.']];
+const local=t=>{for(const [re,a] of TOPICS)if(re.test(t))return a;return 'I can help with rides, safety, payments, FUO Women, driving with FUO and our launch. For anything else, please use the Contact us form on this page.'};
+const convo=[];
+const say=(role,text)=>{const d=document.createElement('div');d.className='mb '+(role==='user'?'u':'a');d.textContent=text;$('cm').append(d);$('cm').scrollTop=1e9;return d};
+const SUG=['Can I pay with cash?','How much do drivers keep?','What is FUO Women?','When do you launch?'];
+$('cs').innerHTML=SUG.map(q=>`<button type="button">${q}</button>`).join('');
+let greeted=false;
+function openChat(){$('chat').hidden=false;$('chatb').hidden=true;if(!greeted){greeted=true;say('assistant','Hi, I\u2019m FUO Assistant. Ask me about rides, safety, payments or driving with FUO.')}setTimeout(()=>$('chin').focus(),50)}
+$('chatb').onclick=openChat;$('askopen').onclick=openChat;$('askfoot').onclick=openChat;
+$('chatx').onclick=()=>{$('chat').hidden=true;$('chatb').hidden=false};
+async function ask(q){
+ q=q.trim();if(!q)return;say('user',q);convo.push({role:'user',text:q.slice(0,800)});$('cs').hidden=true;
+ const w=say('assistant','\u2026');let a=null;
+ if(API){try{const r=await fetch(API+'/v1/website/assistant',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:convo.slice(-10)})});if(r.ok)a=(await r.json()).reply}catch{}}
+ a=a||local(q);w.textContent=a;convo.push({role:'assistant',text:a.slice(0,800)});
+}
+$('cs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ask(b.textContent)});
+$('chf').addEventListener('submit',e=>{e.preventDefault();const v=$('chin').value;$('chin').value='';ask(v)});
+
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>

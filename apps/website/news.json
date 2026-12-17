@@ -1,0 +1,37 @@
+[
+  {
+    "id": "introducing-fuo",
+    "date": "2026-12-17",
+    "tag": "Company",
+    "title": "Introducing FUO: safer, cashless rides for Africa",
+    "summary": "Registered in 2024, FUO is preparing to launch in South Africa and Zimbabwe, with plans to grow across Africa and into Europe.",
+    "body": [
+      "FUO was registered in 2024 with one goal: rides that people can trust.",
+      "E-hailing has seen too many reports of crime against riders and drivers. FUO is built around safety from the first tap: drivers are checked before they can take trips, riders see who is coming before pickup, a trip PIN makes sure the right driver starts the trip, and help is one tap away.",
+      "We start in South Africa and Zimbabwe, and will grow across Africa and into Europe. Pre-register on this website to hear first when we launch in your city."
+    ]
+  },
+  {
+    "id": "fuo-women",
+    "date": "2026-12-17",
+    "tag": "Product",
+    "title": "FUO Women: rides by women, for women",
+    "summary": "A ride option that matches women passengers only with approved women drivers.",
+    "body": [
+      "FUO Women matches women passengers only with approved women drivers.",
+      "Riders confirm their details in the app before booking. As with every FUO trip, they see the driver, car and plate before pickup, check a PIN when they get in, and can share the trip with someone they trust.",
+      "FUO Women will be available at launch, subject to driver availability."
+    ]
+  },
+  {
+    "id": "cashless",
+    "date": "2026-12-17",
+    "tag": "Safety",
+    "title": "Why FUO is cashless",
+    "summary": "No cash in the car makes trips safer for drivers and simpler for riders.",
+    "body": [
+      "Every FUO fare is paid by card in the app. Drivers never carry cash, riders see the price before they book, and a receipt arrives after every trip.",
+      "Drivers keep 90% of each fare on their first 20 rides, then 80%, and 100% of tips and waiting fees."
+    ]
+  }
+]

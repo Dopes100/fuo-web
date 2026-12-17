@@ -33,6 +33,7 @@ import { paymentRoutes } from './modules/payments/routes.js';
 import { webhookRoutes } from './modules/payments/webhooks.js';
 import { vehicleLibraryRoutes } from './modules/vehiclelib/routes.js';
 import { prelaunchRoutes } from './modules/prelaunch/routes.js';
+import { websiteRoutes } from './modules/website/routes.js';
 import { getawayRoutes } from './modules/getaway/routes.js';
 import { metricsText } from './lib/metrics.js';
 
@@ -82,6 +83,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
   getawayRoutes(app, ctx);
   vehicleLibraryRoutes(app, ctx);
   prelaunchRoutes(app, ctx);
+  websiteRoutes(app, ctx);
 
   // Prometheus metrics. Off unless METRICS_TOKEN is set; scrape with "Authorization: Bearer <token>".
   app.get('/metrics', async (req, reply) => {
