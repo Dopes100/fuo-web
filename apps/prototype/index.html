@@ -48,6 +48,13 @@ main{max-width:1320px;margin:0 auto;padding:28px max(3vw,16px) 56px}
 /* Phone turned sideways: the demo is built for an upright phone. Keep the top bar to one short row that scrolls away, and suggest turning the phone upright. */
 @media(orientation:landscape) and (max-height:520px){.top{position:relative}.topin{flex-wrap:nowrap;padding:6px 16px;gap:10px}.wm small{display:none}.wm .logo{height:20px}.nav{padding:3px}.nav button{min-height:34px;padding:5px 10px}.thm button{min-height:30px;padding:0 8px}.thm button span{display:none}main{padding-top:14px}}
 .rot{display:none}
+.apov{position:absolute;inset:0;z-index:40;background:#0007;display:flex;align-items:flex-end}.apov.in{animation:apfade .2s}.apsh{width:100%;max-height:92%;overflow-y:auto;background:var(--pan);color:var(--ink);border-radius:26px 26px 0 0;padding:16px 18px 30px}.apov.in .apsh{animation:apup .28s cubic-bezier(.2,.8,.2,1)}
+.aph{display:flex;align-items:center;gap:8px;font-size:14px}.aph .soci{width:18px;height:18px}.apx{margin-left:auto;width:32px;height:32px;border-radius:50%;border:0;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);display:grid;place-items:center}.apx svg{width:16px;height:16px}
+.apt{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin:14px 0 8px}.apt h3{font-size:17px;font-weight:600;max-width:270px}.apl{width:52px;height:52px;border-radius:13px;background:var(--char,#25221B);display:grid;place-items:center}.apl .logo{height:15px;color:#fff;margin:0}
+.apl2{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px}.apo{display:flex;gap:12px;align-items:center;text-align:left;background:none;border:0;padding:6px 0;color:var(--ink);font:inherit}.apo>span:last-child{display:grid}.apr{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}.apo[aria-checked=true] .apr{border:6px solid #0A84FF}
+.apsh .btn.apgo{background:#000;color:#fff;border:0;margin-top:8px;opacity:1}.apc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 0 18px}.apfid svg{width:64px;height:64px;fill:none;stroke:#0A84FF;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:appulse 1.2s ease-in-out infinite}
+.appin{display:flex;gap:14px;margin:16px 0 6px}.appin span{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--ink)}.appin span.on{background:var(--ink)}.apok{width:64px;height:64px;border-radius:50%;background:#34C759;color:#fff;display:grid;place-items:center}.apok svg{width:34px;height:34px;stroke-width:3}
+@keyframes apup{from{transform:translateY(100%)}}@keyframes apfade{from{background:#0000}}@keyframes appulse{50%{opacity:.45}}@media (prefers-reduced-motion:reduce){.apov,.apsh,.apfid svg{animation:none}}
 @media(orientation:landscape) and (max-height:520px) and (pointer:coarse){.rot{display:flex;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;align-items:center;gap:12px;background:var(--char,#25221B);color:#fff;padding:9px 10px 9px 16px;border-radius:14px;box-shadow:0 12px 30px -12px #000a;font-size:13px;max-width:calc(100vw - 24px)}.rot button{background:#ffffff1f;color:#fff;border:0;border-radius:9px;min-height:32px;padding:0 12px;font:inherit;font-weight:500}}
 @media(max-width:700px){.top{position:relative}}
 .phone{width:min(404px,100%);height:min(820px,90vh);min-height:640px;margin:0 auto;border-radius:54px;padding:11px;background:linear-gradient(145deg,#2b3133,#08090a);box-shadow:0 0 0 1.5px #3a4144 inset,0 40px 80px -36px #000a;position:relative}
@@ -2177,6 +2184,7 @@ function phone(k){
  else if(k==='p'&&!S.trip&&ui.ptab==='ride'&&ui.wto)ov=wtoOverlay()+(ui.sh?shOverlay():'');
  else if(k==='p'&&!S.trip&&ui.ptab==='ride'&&ui.sh)ov=shOverlay();
  if(!S.sess[k]||(ui.wiz&&ui.wiz.kind===k))ov='';
+ if(!S.sess[k]&&ui.ap&&ui.ap.k===k&&!(ui.wiz&&ui.wiz.kind===k))ov=appleSheet();
  const gwl=k==='p'&&S.sess.p&&ui.gwsoon&&!(ui.wiz&&ui.wiz.kind==='p')?gwSoonView():'';
  return `<div class="phone"><div class="in ${k==='d'?'drv':''} ${k==='d'&&!S.dDay&&S.sess.d?'night':''} ${S.sess[k]?'':'lite'}"><div class="island"></div>${body}${S.sess[k]&&(k==='p'?ui.ptab==='ride':ui.dtab==='drive')?zoneUI(k):''}${gwl}${ov}<div class="homei"></div></div></div>`;
 }
@@ -2628,6 +2636,24 @@ const mask=u=>{const p=u.phone.replace(/\s/g,'');return {sms:`${p.slice(0,3)} â€
 const pwBad=p=>p.length<8?'Use at least 8 characters.':!/[A-Z]/.test(p)?'Add a capital letter.':!/[0-9]/.test(p)?'Add a number.':!/[^A-Za-z0-9]/.test(p)?'Add a symbol, like # or !':/password|12345|qwerty|fuo123/i.test(p)?'That password is too common.':'';
 const au=k=>{ui.au=ui.au||{};return ui.au[k]=ui.au[k]||{st:'id'}};
 function sendOtp(k){const a=au(k);a.otp=String(100000+Math.floor(Math.random()*900000));a.exp=Date.now()+5*60000;a.rs=Date.now()+30000;a.tries=0;a.err=''}
+const AP_REAL='lerato.mokoena@icloud.com',AP_RELAY='x7k2p9@privaterelay.appleid.com';
+function auSocDone(k,prov,email){const a=au(k);const links=S.sec[k].links||{};
+ if(links[prov]&&U(links[prov])){a.uid=links[prov];a.quick=true;if(k==='d'){a.st='selfie';a.face=null}else{signIn(k);toast(`Signed in with ${prov==='apple'?'Apple':'Google'} (demo)`)}}else{a.st='type';a.prov=prov;a.type=null;a.prof={first:'Lerato',last:'Mokoena',email}}save();render()}
+function apDone(p){if(ui.ap!==p)return;ui.ap=null;auSocDone(p.k,'apple',p.mail==='share'?AP_REAL:AP_RELAY)}
+/* Demo stand-in for the iPhone's own Sign in with Apple sheet. In the real app iOS draws this screen; FUO never sees the passcode or face. */
+function appleSheet(){const p=ui.ap;const opt=(v,t,d)=>`<button class="apo" data-a="apmail" data-v="${v}" role="radio" aria-checked="${p.mail===v}"><span class="apr"></span><span><b>${t}</b><span class="xs mut">${d}</span></span></button>`;
+ let body;
+ if(p.step==='ask')body=`<div class="aph">${APPLE_IC}<b>Apple Account</b><button class="apx" data-a="apx" aria-label="Cancel">${ic('x')}</button></div>
+  <div class="apt"><span class="apl">${LOGO}</span><h3>Create an account for FUO using your Apple Account</h3></div>
+  <div class="apl2"><span class="xs mut">Name</span><b>Lerato Mokoena</b></div>
+  <div class="apl2" role="radiogroup" aria-label="Email"><span class="xs mut">Email</span>${opt('share','Share My Email',AP_REAL)}${opt('hide','Hide My Email','Forward to: '+AP_REAL)}</div>
+  <button class="btn full xl apgo" data-a="apgo">Continue</button>
+  <p class="xs mut" style="text-align:center;margin-top:10px">Demo: on an iPhone this screen is drawn by Apple. FUO only receives your name and the email you choose.</p>`;
+ else if(p.step==='face')body=`<div class="apc"><div class="apfid" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 16V10a4 4 0 0 1 4-4h6M32 6h6a4 4 0 0 1 4 4v6M42 32v6a4 4 0 0 1-4 4h-6M16 42h-6a4 4 0 0 1-4-4v-6M17 18v3M31 18v3M24 18v8h-2M18 32c3.5 3 8.5 3 12 0"/></svg></div><b>Face ID</b><span class="xs mut">Look at your iPhone</span><button class="btn ghost" data-a="appin" style="margin-top:14px">Use Passcode</button></div>`;
+ else if(p.step==='pin')body=`<div class="apc"><b>Enter iPhone Passcode</b><div class="appin" aria-label="Passcode">${[0,1,2,3,4,5].map(i=>`<span class="${i<p.n?'on':''}"></span>`).join('')}</div><span class="xs mut">Demo: the passcode fills in by itself</span></div>`;
+ else body=`<div class="apc"><div class="apok" aria-hidden="true">${ic('check')}</div><b>Done</b></div>`;
+ const first=!p.shown;p.shown=true; // slide up once; later redraws keep it still
+ return `<div class="apov${first?' in':''}" role="dialog" aria-modal="true" aria-label="Sign in with Apple"><div class="apsh">${body}</div></div>`}
 function authView(k){const a=au(k),sec=S.sec[k],now=Date.now(),drv=k==='d',u=a.uid&&U(a.uid);
  const err=a.err?`<p class="sm" style="color:var(--sos);margin-top:10px;font-weight:520" role="alert">${esc(a.err)}</p>`:'';
  const back=`<button class="lnkb" data-a="auback" data-v="${k}">${ic('back')}Back</button>`;
@@ -3469,8 +3495,14 @@ const A={
   a.uid=u.id;a.via=id.includes('@')?'email':'sms';a.reset=false;a.show=false;
   if(a.st==='link'){a.via='sms';sendOtp(k);a.st='otp';return}a.st='pw';a.prov=null},
  austart:k=>{ui.started=ui.started||{};ui.started[k]=true},
- ausoc:v=>{const [k,prov]=v.split(':'),a=au(k);if(a.soc)return;a.soc=prov;a.err='';setTimeout(()=>{a.soc=null;const links=S.sec[k].links||{};
-  if(links[prov]&&U(links[prov])){a.uid=links[prov];a.quick=true;if(k==='d'){a.st='selfie';a.face=null}else{signIn(k);toast(`Signed in with ${prov==='apple'?'Apple':'Google'} (demo)`)}}else{a.st='type';a.prov=prov;a.type=null;a.prof=prov==='apple'?{first:'Lerato',last:'Mokoena',email:'x7k2p9@privaterelay.appleid.com'}:{first:'Lerato',last:'Mokoena',email:'lerato.mokoena@gmail.com'}}save();render()},900)},
+ ausoc:v=>{const [k,prov]=v.split(':'),a=au(k);if(a.soc||ui.ap)return;a.err='';
+  // Apple: show the iPhone sign-in sheet first (email choice, then Face ID / passcode). Google goes straight on.
+  if(prov==='apple'){ui.ap={k,step:'ask',mail:'hide'};return}
+  a.soc=prov;setTimeout(()=>{a.soc=null;auSocDone(k,prov,'lerato.mokoena@gmail.com')},900)},
+ apmail:v=>{if(ui.ap)ui.ap.mail=v},
+ apx:()=>{ui.ap=null},
+ apgo:()=>{const p=ui.ap;if(!p)return;p.step='face';setTimeout(()=>{if(ui.ap!==p||p.step!=='face')return;p.step='ok';render();setTimeout(()=>apDone(p),700)},1600)},
+ appin:()=>{const p=ui.ap;if(!p)return;p.step='pin';p.n=0;const t=setInterval(()=>{if(ui.ap!==p){clearInterval(t);return}p.n++;render();if(p.n>=6){clearInterval(t);p.step='ok';render();setTimeout(()=>apDone(p),700)}},220)},
  aushow:k=>{const a=au(k);a.show=!a.show},
  aupw:k=>{const a=au(k),sec=S.sec[k],u=U(a.uid);if(sec.lock>Date.now())return;const pw=val('au-pw');if(!pw){a.err='Enter your password.';return}
   if(hp(pw)===(u.ph||PWD0)){sec.fails=0;sendOtp(k);a.st='otp';return}
