@@ -6,11 +6,11 @@ import { NavMap } from '../navmap';
 import { DriverRouteNote } from '../routelock';
 import { DriverCancel } from '../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Switch, Text } from 'react-native';
+import { View, Switch, Text, Image } from 'react-native';
 import * as Location from 'expo-location';
-import { api, Offer, Trip } from '../api';
+import { api, Offer, Trip, type RiderCard } from '../api';
 import { subscribe, send } from '../realtime';
-import { useTheme } from '../theme';
+import { font, useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Input, Alert, Chip, errMsg } from '../ui';
 import { SosButton } from '../sos';
 import { TripChat } from '../chat';
@@ -106,9 +106,10 @@ export default function Driver() {
         {offer && !trip ? (
           <Card selected>
             <Row style={{ justifyContent: 'space-between' }}><T v="ey">New trip · {offer.ride_class}</T><T v="h3" color={left < 6 ? c.sos : c.ink}>{left}s</T></Row>
-            <T v="h2">{`You earn ${R(driverShare(offer.fare_cents, offer.platform_fee_bps) + offer.waiting_fee_cents)}`}</T>
+            <T v="h2">{`You earn ${R(offer.earnings?.estimatedCents ?? driverShare(offer.fare_cents, offer.platform_fee_bps) + offer.waiting_fee_cents)}`}</T>
             {offer.launchOffer ? <T v="sm" color={c.ok}>{`Launch ride ${offer.launchOffer.rideNumber} of ${offer.launchOffer.rides} · you keep ${100 - offer.launchOffer.feeBps / 100}%`}</T> : null}
             <T v="sm">{`Fare ${R(offer.fare_cents)} · FUO fee ${offer.platform_fee_bps / 100}%${offer.waiting_fee_cents ? ` · +${R(offer.waiting_fee_cents)} waiting fee (all yours)` : ''}`}</T>
+            {offer.rider ? <RiderLine r={offer.rider} /> : null}
             <T v="h3">{offer.pickup_address}</T>
             <T v="sm">{`${km(offer.distance_m)} away · ${offer.pax} ${offer.pax > 1 ? 'people' : 'person'}`}</T>
             <RiderNeedsCard needs={offer.riderNeeds} />
@@ -187,14 +188,31 @@ function LaunchOfferCard({ o }: { o: { driverPercent: number; rides: number; use
     <View accessibilityLabel={`Launch offer: keep ${o.driverPercent}% on your first ${o.rides} rides. ${o.left} left.`}
       style={{ backgroundColor: '#201E19', borderRadius: 18, padding: 16, gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Text style={{ color: '#D9BE86', fontSize: 11, letterSpacing: 1.4, fontWeight: '700' }}>LAUNCH OFFER</Text>
-        <Text style={{ color: '#ffffffb3', fontSize: 12.5 }}>{`${o.left} of ${o.rides} rides left`}</Text>
+        <Text style={{ color: '#D9BE86', fontSize: 11, letterSpacing: 1.4, fontFamily: font.bold }}>LAUNCH OFFER</Text>
+        <Text style={{ color: '#ffffffb3', fontSize: 12.5, fontFamily: font.regular }}>{`${o.left} of ${o.rides} rides left`}</Text>
       </View>
-      <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>{`Keep ${o.driverPercent}%`}<Text style={{ color: '#ffffffb3', fontSize: 15, fontWeight: '500' }}>{` on your first ${o.rides} rides`}</Text></Text>
+      <Text style={{ color: '#fff', fontSize: 22, fontFamily: font.bold }}>{`Keep ${o.driverPercent}%`}<Text style={{ color: '#ffffffb3', fontSize: 15, fontFamily: font.medium }}>{` on your first ${o.rides} rides`}</Text></Text>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: '#ffffff26', overflow: 'hidden' }}>
         <View style={{ width: `${Math.min(100, (o.used / o.rides) * 100)}%`, height: 6, backgroundColor: '#D9BE86' }} />
       </View>
-      <Text style={{ color: '#ffffff99', fontSize: 12 }}>{'Then the standard FUO fee of 20% applies. Tips and waiting fees are always 100% yours.'}</Text>
+      <Text style={{ color: '#ffffff99', fontSize: 12, fontFamily: font.regular }}>{'Then the standard FUO fee of 20% applies. Tips and waiting fees are always 100% yours.'}</Text>
     </View>
+  );
+}
+
+/** The rider, as drivers see them: first name, photo, rating, completed rides and the Identity Verified badge only. */
+function RiderLine({ r }: { r: RiderCard }) {
+  const { c } = useTheme();
+  return (
+    <Row style={{ gap: 10, alignItems: 'center' }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: c.pan2, alignItems: 'center', justifyContent: 'center' }}>
+        {r.photoUrl ? <Image source={{ uri: r.photoUrl }} style={{ width: 40, height: 40 }} accessibilityIgnoresInvertColors /> : <T v="h3" color={c.mut}>{r.firstName.slice(0, 1)}</T>}
+      </View>
+      <View style={{ flex: 1 }}>
+        <T v="h3">{r.firstName}</T>
+        <T v="xs">{`${r.rating != null ? `★ ${r.rating.toFixed(1)} · ` : 'New rider · '}${r.completedRides} ${r.completedRides === 1 ? 'ride' : 'rides'}`}</T>
+      </View>
+      {r.identityVerified ? <T v="xs" color={c.ok}>✓ Identity Verified</T> : null}
+    </Row>
   );
 }

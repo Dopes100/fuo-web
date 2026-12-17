@@ -5,6 +5,7 @@ import { one, many, tx, Q } from '../../db/pool.js';
 import { badRequest, tooMany, unauthorized, AppError } from '../../lib/errors.js';
 import { hmac, randomToken, safeEqualHex, sha256, signAccess } from '../../lib/tokens.js';
 import { audit } from '../../lib/audit.js';
+import { notify } from '../../lib/notify.js';
 import { SignJWT, jwtVerify } from 'jose';
 import type { IdProvider } from '../../providers/identity.js';
 
@@ -66,7 +67,7 @@ async function issueTokens(ctx: Ctx, q: Q, userId: string, opts: { familyId?: st
   return { accessToken: await signAccess(ctx.cfg.JWT_SECRET, ctx.cfg.ACCESS_TOKEN_TTL_S, user), refreshToken: refresh, expiresInS: ctx.cfg.ACCESS_TOKEN_TTL_S, sessionId: s!.id, roles };
 }
 
-export interface VerifyInput { challengeId: string; code: string; linkToken?: string; fullName?: string; signUpAs?: 'rider' | 'driver'; device?: { platform: 'android' | 'ios' | 'web'; label?: string; pushToken?: string } }
+export interface VerifyInput { challengeId: string; code: string; linkToken?: string; fullName?: string; signUpAs?: 'rider' | 'driver'; device?: { platform: 'android' | 'ios' | 'web'; label?: string; pushToken?: string; installId?: string } }
 
 export async function verifyOtp(ctx: Ctx, i: VerifyInput, ip: string, ua?: string) {
   // Checked before the code is used up, so an expired Apple/Google link doesn't waste the SMS code.
@@ -88,7 +89,7 @@ export async function verifyOtp(ctx: Ctx, i: VerifyInput, ip: string, ua?: strin
     let isNew = false;
     if (!user) {
       isNew = true;
-      user = await one(c, `INSERT INTO users (phone, full_name, status) VALUES ($1,$2,'active') RETURNING *`, [chg.phone, i.fullName ?? link?.name ?? '']);
+      user = await one(c, `INSERT INTO users (phone, full_name, status, phone_verified_at) VALUES ($1,$2,'active',now()) RETURNING *`, [chg.phone, i.fullName ?? link?.name ?? '']);
       await c.query(`INSERT INTO user_roles (user_id, role) VALUES ($1,'rider')`, [user.id]);
       await c.query('INSERT INTO rider_profiles (user_id) VALUES ($1)', [user.id]);
     }
@@ -98,11 +99,8 @@ export async function verifyOtp(ctx: Ctx, i: VerifyInput, ip: string, ua?: strin
     }
     if (['suspended', 'banned'].includes(user.status)) throw new AppError(403, 'account_blocked', 'This account is blocked. Contact FUO support.');
     if (link) await linkIdentity(c, user, link, ip);
-    let deviceId: string | null = null;
-    if (i.device) {
-      deviceId = (await one(c, 'INSERT INTO devices (user_id, platform, label, push_token) VALUES ($1,$2,$3,$4) RETURNING id',
-        [user.id, i.device.platform, i.device.label ?? null, i.device.pushToken ?? null]))!.id;
-    }
+    if (!user.phone_verified_at) await c.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [user.id]);
+    const deviceId = i.device ? await saveDevice(c, user.id, i.device, !isNew) : null;
     const t = await issueTokens(ctx, c, user.id, { deviceId, ip, ua });
     await audit(c, { id: user.id, roles: t.roles, sid: t.sessionId }, isNew ? 'auth.signup' : 'auth.login', 'user', user.id, { method: link ? `otp+${link.provider}` : 'otp' }, ip);
     return { ...t, isNew, user: { id: user.id, phone: user.phone, fullName: user.full_name, status: user.status } };
@@ -111,6 +109,22 @@ export async function verifyOtp(ctx: Ctx, i: VerifyInput, ip: string, ua?: strin
     if ((e as any).commit) await ctx.db.query('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = $1', [i.challengeId]);
     throw e;
   });
+}
+
+/** Remembers the app install. A sign-in from a new install on an account that has others gets a notice. */
+async function saveDevice(c: Q, userId: string, d: NonNullable<VerifyInput['device']>, warnIfNew: boolean) {
+  if (d.installId) {
+    const ex = await one(c, 'SELECT id FROM devices WHERE user_id = $1 AND install_id = $2', [userId, d.installId]);
+    if (ex) {
+      await c.query('UPDATE devices SET last_seen_at = now(), push_token = coalesce($2, push_token), label = coalesce($3, label) WHERE id = $1', [ex.id, d.pushToken ?? null, d.label ?? null]);
+      return ex.id as string;
+    }
+    const others = await one(c, 'SELECT count(*)::int AS n FROM devices WHERE user_id = $1 AND install_id IS NOT NULL', [userId]);
+    if (warnIfNew && others!.n > 0) await notify(c, userId, { template: 'new_device', title: 'New sign-in to your FUO account',
+      body: `Your account was signed in on ${d.label ?? `a new ${d.platform} device`}. If this was not you, contact FUO Support now.` });
+  }
+  return (await one(c, 'INSERT INTO devices (user_id, platform, label, push_token, install_id) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+    [userId, d.platform, d.label ?? null, d.pushToken ?? null, d.installId ?? null]))!.id as string;
 }
 
 // ---- Sign in with Apple / Google ----------------------------------------------------------------------------
@@ -165,15 +179,22 @@ export async function socialSignIn(ctx: Ctx, i: SocialInput, ip: string, ua?: st
       profile: { fullName: i.fullName ?? null, email: id.emailVerified ? id.email : null } };
   }
   if (['suspended', 'banned'].includes(linked.status)) throw new AppError(403, 'account_blocked', 'This account is blocked. Contact FUO support.');
+  // New-device check: once an account has a known app install, Apple/Google sign-in from any other install
+  // (or with no install id) also needs the SMS code sent to the account's phone.
+  const installs = await many(ctx.db, 'SELECT install_id FROM devices WHERE user_id = $1 AND install_id IS NOT NULL', [linked.id]);
+  const known = !!i.device?.installId && installs.some((d) => d.install_id === i.device!.installId);
+  if (installs.length && !known && linked.phone) {
+    const ch = await requestOtp(ctx, linked.phone, ip);
+    await audit(ctx.db, null, 'auth.new_device_challenge', 'user', linked.id, { method: id.provider }, ip);
+    return { needsPhone: false as const, needsCode: true as const, reason: 'new_device', phoneHint: `•••${String(linked.phone).slice(-3)}`, ...ch };
+  }
   return tx(ctx.db, async (c) => {
     if (i.signUpAs === 'driver') {
       await c.query(`INSERT INTO user_roles (user_id, role) VALUES ($1,'driver') ON CONFLICT DO NOTHING`, [linked.id]);
       await c.query('INSERT INTO driver_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [linked.id]);
     }
     await c.query('UPDATE user_identities SET last_used_at = now() WHERE provider = $1 AND subject = $2', [id.provider, id.subject]);
-    let deviceId: string | null = null;
-    if (i.device) deviceId = (await one(c, 'INSERT INTO devices (user_id, platform, label, push_token) VALUES ($1,$2,$3,$4) RETURNING id',
-      [linked.id, i.device.platform, i.device.label ?? null, i.device.pushToken ?? null]))!.id;
+    const deviceId = i.device ? await saveDevice(c, linked.id, i.device, false) : null;
     const t = await issueTokens(ctx, c, linked.id, { deviceId, ip, ua });
     await audit(c, { id: linked.id, roles: t.roles, sid: t.sessionId }, 'auth.login', 'user', linked.id, { method: id.provider }, ip);
     return { needsPhone: false as const, ...t, isNew: false, user: { id: linked.id, phone: linked.phone, fullName: linked.full_name, status: linked.status } };

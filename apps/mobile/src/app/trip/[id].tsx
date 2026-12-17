@@ -159,7 +159,7 @@ export default function TripScreen() {
       <T v="ey">{t.ref}</T>
       <Animated.View style={{ opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
       <T v="h1">{h}</T>
-      {searching ? <T v="sm">{`${RIDE_NAME[t.rideClass] ?? t.rideClass} · ${R(t.fareCents)}`}</T> : sub ? <T v="sm">{sub}</T> : null}
+      {searching ? <T v="sm">{`${RIDE_NAME[t.rideClass] ?? t.rideClass} · ${R(t.fareCents + (t.waitingFeeCents ?? 0) - (t.discountCents ?? 0))}`}</T> : sub ? <T v="sm">{sub}</T> : null}
       {t.driver && live ? <T v="sm" numberOfLines={1}>{`${t.driver.name} · ${t.driver.colour} ${t.driver.vehicle} · ${t.driver.plate}`}</T> : null}
       {/* SOS stays in the always-visible part of the sheet, even when it is lowered to see the map. */}
       </Animated.View>

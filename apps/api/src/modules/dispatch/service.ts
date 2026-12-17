@@ -6,11 +6,14 @@
  * Safe with several API instances: trip rows are locked (FOR UPDATE / SKIP LOCKED) and the
  * database allows only one pending offer per trip and per driver.
  */
+import { riderCard } from '../trips/rider-card.js';
 import type { Ctx } from '../../context.js';
 import { driverLaunchOffer } from '../../lib/settings.js';
 import { riderNeedsView } from '../trips/access.js';
 import { ch } from '../../context.js';
-import { one, many, tx, Tx } from '../../db/pool.js';
+import { one, many, tx, Tx, type Q } from '../../db/pool.js';
+import { splitFare } from '../../lib/money.js';
+import { recordUnfulfilled } from '../pricing/engine.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { ESCORT_OK_SQL } from '../escort/service.js';
 import { rankCandidates, isNight, etaSeconds, Candidate } from './eligibility.js';
@@ -52,7 +55,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
       SELECT driver_id, array_agg(DISTINCT kind) AS kinds FROM driver_documents
       WHERE driver_id = ANY($1::uuid[]) AND status = 'approved' AND (expires_on IS NULL OR expires_on >= current_date) GROUP BY driver_id
     )
-    SELECT u.id, u.status, u.gender, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
+    SELECT u.id, u.status, u.gender, u.gender_verified, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
            dp.offers_child_seat, dp.accepts_pets, dp.wheelchair_accessible, v.ride_class, v.seats,
            dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref,
            CASE WHEN dp.escort_status = 'approved' THEN ${ESCORT_OK_SQL} ELSE false END AS escort_ok, dp.escort_company_id,
@@ -69,7 +72,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
     return {
       driverId: r.id, rideClass: r.ride_class ?? '', online: true, locationAgeS: n.ageS, distanceM: n.distanceM,
       userStatus: r.status, approvalStatus: r.approval_status, docsOk: r.docs_ok, busy: r.busy, seats: r.seats ?? 0,
-      gender: r.gender, womenRidersOnly: r.women_riders_only, avoidRedZonesAtNight: r.avoid_red_zones_at_night,
+      gender: r.gender, genderVerified: !!r.gender_verified, womenRidersOnly: r.women_riders_only, avoidRedZonesAtNight: r.avoid_red_zones_at_night,
       wheelchair: r.wheelchair_accessible, childSeat: r.offers_child_seat, pets: r.accepts_pets,
       dmc: { supportPartner: !!r.support_partner, drivesManual: !!r.drives_manual, insured: !!r.dmc_insurance_ref },
       escortOk: !!r.escort_ok, escortCompanyId: r.escort_company_id ?? null, towardsHome: r.towards_home ?? null,
@@ -93,7 +96,8 @@ export async function dispatchTrip(ctx: Ctx, tripId: string) {
 
 async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
   const res = await tx(ctx.db, async (c) => {
-    const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, u.gender AS rider_gender, u.access_needs AS rider_needs
+    const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, CASE WHEN u.gender_verified THEN u.gender ELSE 'undisclosed' END AS rider_gender, u.access_needs AS rider_needs,
+      u.full_name AS rider_name, u.rating AS rider_rating, u.photo_key AS rider_photo_key, u.identity_status AS rider_identity
       FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.id = $1 FOR UPDATE OF t SKIP LOCKED`, [tripId]);
     if (!trip || trip.status !== 'requested') return null;
     const declined = (await many(c, `SELECT driver_id FROM trip_offers WHERE trip_id = $1 AND status IN ('declined','expired')`, [tripId])).map((r) => r.driver_id);
@@ -122,6 +126,7 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
         await c.query(`UPDATE trips SET status = 'no_driver', dispatch_attempts = $2 WHERE id = $1`, [tripId, attempts]);
         await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'no_driver',$2)`, [tripId, { skipped: skipped.slice(0, 20) }]);
         await recordDemand(ctx, { lat: trip.plat, lng: trip.plng }, ctx.now(), true);
+        await recordUnfulfilled(ctx, { lat: trip.plat, lng: trip.plng }, tripId);
         return { kind: 'no_driver' as const, trip };
       }
       await c.query('UPDATE trips SET dispatch_attempts = $2 WHERE id = $1', [tripId, attempts]);
@@ -154,7 +159,9 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
       type: 'offer', offerId: res.offer.id, tripId, expiresAt: res.offer.expires_at, distanceM: res.offer.distance_m, etaS: res.offer.eta_s,
       pickup: { lat: t.plat, lng: t.plng, address: t.pickup_address }, rideClass: t.ride_class, pax: t.pax,
       fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, platformFeeBps: t.platform_fee_bps, options: t.options,
+      earnings: await offerEarnings(ctx.db, res.offer.driver_id, t),
       riderNeeds: riderNeedsView(t.rider_needs),
+      rider: await riderCard(ctx, t),
       ...(t.dmc ? { dmc: { car: t.dmc.car, registration: t.dmc.registration, gearbox: t.dmc.gearbox } } : {}),
     });
     await ctx.publish(ch.user(t.rider_id), { type: 'trip_status', tripId, status: 'offered' });
@@ -226,4 +233,16 @@ export async function sweep(ctx: Ctx) {
   let offers = 0;
   for (const w of waiting) if (await dispatchTrip(ctx, w.id)) offers++;
   return { expired: expired.length, waiting: waiting.length, offers };
+}
+
+/**
+ * What the driver will earn, shown before they accept: the fare minus FUO's commission (the launch offer's 10%
+ * where it applies, else the standard 20%), plus 100% of the waiting fee. Tips and tolls are added in full later.
+ */
+export async function offerEarnings(q: Q, driverId: string, t: { fare_cents: number | string; waiting_fee_cents: number | string; platform_fee_bps: number | string; standard_fee_bps?: number | string | null }) {
+  const std = Number(t.standard_fee_bps ?? t.platform_fee_bps);
+  const lo = await driverLaunchOffer(q, driverId);
+  const fee = lo.active && lo.feeBps < std ? lo.feeBps : std;
+  const s = splitFare(Number(t.fare_cents), fee, Number(t.waiting_fee_cents));
+  return { estimatedCents: s.driverTotal, commissionBps: fee, commissionCents: s.platformFee, launchOffer: fee < std, note: 'Tips and tolls go to you in full.' };
 }

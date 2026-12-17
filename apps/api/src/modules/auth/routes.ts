@@ -16,7 +16,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       linkToken: z.string().max(4000).optional(),
       fullName: z.string().trim().min(2).max(80).optional(),
       signUpAs: z.enum(['rider', 'driver']).optional(),
-      device: z.object({ platform: z.enum(['android', 'ios', 'web']), label: z.string().max(80).optional(), pushToken: z.string().max(400).optional() }).optional(),
+      device: z.object({ platform: z.enum(['android', 'ios', 'web']), label: z.string().max(80).optional(), pushToken: z.string().max(400).optional(), installId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional() }).optional(),
     }) },
   ({ body, req }) => auth.verifyOtp(ctx, body, req.ip, req.headers['user-agent']));
 
@@ -27,7 +27,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     body: z.object({
       provider: z.enum(['apple', 'google']), idToken: z.string().min(20).max(8000), nonce: z.string().max(200).optional(),
       fullName: z.string().trim().min(2).max(80).optional(), signUpAs: z.enum(['rider', 'driver']).optional(),
-      device: z.object({ platform: z.enum(['android', 'ios', 'web']), label: z.string().max(80).optional(), pushToken: z.string().max(400).optional() }).optional(),
+      device: z.object({ platform: z.enum(['android', 'ios', 'web']), label: z.string().max(80).optional(), pushToken: z.string().max(400).optional(), installId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional() }).optional(),
     }), rateLimit: { max: 20, timeWindow: '1 minute' } },
   ({ body, req }) => auth.socialSignIn(ctx, body, req.ip, req.headers['user-agent']));
 

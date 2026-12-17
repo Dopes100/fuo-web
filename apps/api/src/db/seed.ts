@@ -65,9 +65,14 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
     }
 
     const person = async (p: any, roles: string[]) => {
-      const u = await one(c, `INSERT INTO users (phone, email, full_name, gender, status, id_verified, gender_verified, rating) VALUES ($1,$2,$3,$4,$5,$6,$6,$7)
+      // Demo people have a completed profile; approved ones are identity-verified (women with a verified ID are FUO Women eligible).
+      const [first, ...rest] = String(p.name).split(' ');
+      const u = await one(c, `INSERT INTO users (phone, email, full_name, gender, status, id_verified, gender_verified, rating,
+          first_name, last_name, country, profile_completed_at, phone_verified_at, identity_status, identity_verified_at, women_eligibility)
+        VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,'ZA',now(),now(), CASE WHEN $6 THEN 'verified' ELSE 'unverified' END, CASE WHEN $6 THEN now() END,
+          CASE WHEN $6 AND $4 = 'female' THEN 'eligible' ELSE 'none' END)
         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id`,
-        [p.phone, p.email ?? null, p.name, p.gender, p.status === 'pending' ? 'pending' : 'active', p.status !== 'pending', p.rating]);
+        [p.phone, p.email ?? null, p.name, p.gender, p.status === 'pending' ? 'pending' : 'active', p.status !== 'pending', p.rating, first, rest.join(' ') || null]);
       for (const r of roles) await c.query('INSERT INTO user_roles (user_id, role) VALUES ($1,$2) ON CONFLICT DO NOTHING', [u.id, r]);
       await c.query('INSERT INTO rider_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [u.id]);
       return u.id as string;

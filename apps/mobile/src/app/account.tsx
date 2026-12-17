@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { api, refreshNow } from '../api';
 import { useSession } from '../session';
-import { useTheme } from '../theme';
+import { font, useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
 import { setAppearance, useAppearance } from '../appearance';
 import { AppDownloadCard } from '../app-download';
@@ -43,9 +43,16 @@ export default function Account() {
         <T v="ey">Account</T>
         <T v="h1">{me?.full_name || 'Your account'}</T>
         <T v="sm">{me?.phone}</T>
-        {!me?.id_verified ? <Alert tone="warn" title="Verify your identity">One quick check with your ID and a selfie. Needed for women-only rides.</Alert> : null}
+        {me?.identity?.badge ? (
+          <View accessibilityLabel="Identity Verified" style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, backgroundColor: c.ok + '1F' }}>
+            <T v="sm" color={c.ok}>✓ Identity Verified</T>
+          </View>
+        ) : me?.accountState === 'pending_manual_review' ? <Alert tone="info" title="We’re checking your documents">A FUO agent usually replies within an hour.</Alert>
+          : <Alert tone="warn" title={me?.accountState === 'reverification_required' ? 'Please verify your identity again' : 'Verify your identity'}>One quick check with a live selfie and your ID, needed before your first ride.</Alert>}
         {[
-          ...(!me?.id_verified ? [['/verify', 'Verify your identity']] : []),
+          ...(!me?.identity?.badge && me?.accountState !== 'pending_manual_review' ? [['/verify-identity', 'Verify your identity']] : []),
+          ['/about-you', 'Personal details'], ['/change-phone', 'Change mobile number'],
+          ...(me?.women && !me.women.eligible && me.women.reason !== 'market' ? [['/women-review', 'FUO Women: confidential review']] : []),
           ['/places', 'Saved places'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
           ...(me?.roles.includes('driver') ? [['/driver-setup', 'Vehicle, documents and payouts'], ['/network', 'FUO Network']] : []),
           ['/security-company', 'Security company (VIP Escort)'],
@@ -83,7 +90,7 @@ export default function Account() {
         {pay?.methods ? <CardList methods={pay.methods} onChange={load} /> : null}
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingTop: 4 }}>
           <Text style={{ color: c.mut, fontSize: 15, lineHeight: 19 }}>ⓘ</Text>
-          <Text style={{ flex: 1, color: c.mut, fontSize: 13, lineHeight: 19 }}>
+          <Text style={{ flex: 1, color: c.mut, fontSize: 13, lineHeight: 19, fontFamily: font.regular }}>
             {'When you book, your estimated fare may be temporarily reserved on this card. '}
             <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
           </Text>

@@ -15,6 +15,7 @@ export interface Candidate {
   busy: boolean;                 // on a live trip or holding a pending offer
   seats: number;
   gender: string;
+  genderVerified?: boolean;      // FUO Women: only drivers whose gender was confirmed in verification
   womenRidersOnly: boolean;
   avoidRedZonesAtNight: boolean;
   wheelchair: boolean; childSeat: boolean; pets: boolean;
@@ -66,7 +67,7 @@ export function reasonsToSkip(c: Candidate, t: TripNeeds, l: Limits): string[] {
   if (c.busy) r.push('busy');
   if (!t.dmc && c.seats < t.pax) r.push('not_enough_seats');
   if (t.declined.includes(c.driverId)) r.push('already_declined');
-  if (t.womenOnly && c.gender !== 'female') r.push('rider_wants_woman_driver');
+  if (t.womenOnly && (c.gender !== 'female' || c.genderVerified === false)) r.push('rider_wants_woman_driver');
   if (c.womenRidersOnly && t.riderGender !== 'female') r.push('driver_takes_women_only');
   if (c.avoidRedZonesAtNight && t.isNight && t.pickupZone === 'red') r.push('driver_avoids_red_zone_at_night');
   if (t.options.wheelchair && !c.wheelchair) r.push('needs_wheelchair_vehicle');

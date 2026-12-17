@@ -55,6 +55,20 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `GET` | `/v1/me/export` | POPIA: download a copy of my personal information |
 | `GET` | `/v1/admin/verifications` | Identity checks waiting for a person to review *(admin or support)* |
 | `POST` | `/v1/admin/verifications/{id}/decide` | Approve or reject an identity check (not your own) *(admin or support)* |
+| `POST` | `/v1/me/verification/session` | Start a verification (test mode: capture in the app; Smile ID: SDK session) |
+| `DELETE` | `/v1/me/verification/session` | Cancel the verification in progress |
+| `POST` | `/v1/me/verification/assisted` | Ask for help verifying (opens a support ticket) |
+| `PUT` | `/v1/me/profile` | "Tell us about yourself": names, date of birth, gender, country, email, consents. Refused under the minimum age |
+| `GET` | `/v1/me/account` | Account state, `canBook`, identity badge, FUO Women eligibility and the rules (also included in `GET /v1/me`) |
+| `POST` | `/v1/me/phone` | Change mobile number: send a code to the new number |
+| `POST` | `/v1/me/phone/verify` | Confirm the new number (signs out other devices; asks to verify again if already verified) |
+| `POST` | `/v1/me/women-review` | Ask for a confidential FUO Women eligibility review or appeal |
+| `GET` | `/v1/me/women-review` | My review requests |
+| `GET` | `/v1/admin/women-reviews` | Open FUO Women reviews *(admin or support)* |
+| `POST` | `/v1/admin/women-reviews/{id}/decide` | Decide a review (not your own) *(admin or support)* |
+| `POST` | `/v1/admin/users/{id}/reverify` | Ask a user to verify again *(admin or support)* |
+
+Booking errors from the rider gate: `profile_incomplete`, `identity_required`, `verification_pending`, `reverification_required`, `account_blocked`, `phone_unverified` (each with `details.accountState`); FUO Women: `women_unavailable`, `women_under_review`, `women_only`, `verify_first`. Sign-in (`/v1/auth/otp/verify`, Google, Apple) takes `device.installId`; a linked Google/Apple sign-in from a new phone answers `{ needsCode: true, reason: "new_device" }` and needs the SMS code first. The driver's offer and `GET /v1/trips/{id}` for the driver include `rider: { firstName, photoUrl, rating, completedRides, identityVerified }`.
 
 ## Payments
 
@@ -83,7 +97,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 |---|---|---|
 | `GET` | `/v1/ride-classes` | Ride classes with base fare and per-km rate (cents) *(no sign-in)* |
 | `GET` | `/v1/places` | Search known places *(no sign-in)* |
-| `POST` | `/v1/quotes` | Price for one class. Locked for 10 minutes; shows the 20% / 80% split |
+| `POST` | `/v1/quotes` | Upfront price for one class from the dynamic pricing engine. Valid 120 s, locked when booked; returns `highDemand`, `demandNote`, `pickupEtaS`, `currency`. Optional `deviceLocation` |
 | `POST` | `/v1/quotes/all` | Prices for every class (booking screen list) |
 | `POST` | `/v1/trips` | Book a trip from a quote (now, scheduled, for someone else, company, split) |
 | `GET` | `/v1/trips` | My trips (rider or driver) |
@@ -372,3 +386,24 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 | `GET /metrics` | Prometheus metrics. Off unless `METRICS_TOKEN` is set; send `Authorization: Bearer <token>` |
 | `PUT/GET /v1/uploads/local/*` | Development file storage behind the signed links (not present when `STORAGE_PROVIDER=s3`) |
 | `GET /v1/ws` | WebSocket for live events |
+
+## Dynamic pricing (admin, added 16 December 2026)
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/v1/admin/pricing/cities` | Cities with currency, time zone and live rule version *(admin, analyst)* |
+| `PUT` | `/v1/admin/pricing/cities/:key` | Add or change a city *(admin)* |
+| `GET` | `/v1/admin/pricing/rules?city=` | Live rules (defaults filled in) and all versions *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/rules/drafts` | Save a checked draft *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/rules/:id/publish` | Publish (different person; step-up if the commission changes) *(admin)* |
+| `POST` | `/v1/admin/pricing/rules/rollback` | Publish a copy of an earlier version *(admin)* |
+| `GET` | `/v1/admin/pricing/overrides` | Suspensions and manual levels *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/overrides` | Suspend higher demand prices or set a level (all, city, zone), with reason and end time *(admin)* |
+| `POST` | `/v1/admin/pricing/overrides/:id/end` | End an override *(admin)* |
+| `GET` | `/v1/admin/pricing/monitor` | Heat map, drivers, fares, revenue, commission, driver earnings, benchmarks, cancelled and unfulfilled, profitability *(admin, analyst)* |
+| `POST` | `/v1/admin/pricing/recalculate` | Run the 60-second demand job now *(admin)* |
+| `POST` | `/v1/admin/pricing/preview` | A trip's price at each demand level under live or draft rules *(admin, analyst)* |
+| `GET` | `/v1/admin/pricing/zone?lat=&lng=` | The demand level a quote would use at a point *(admin, analyst)* |
+
+The driver's offer (`GET /v1/driver/offer` and the `offer` push) now includes `earnings: { estimatedCents, commissionBps, commissionCents }`.
+

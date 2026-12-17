@@ -1,7 +1,9 @@
+import { splitFare } from '../../lib/money.js';
 import { requireUpload } from '../uploads/service.js';
 import { driverLaunchOffer } from '../../lib/settings.js';
 import { driverEarnings } from '../payments/earnings.js';
 import { riderNeedsView } from '../trips/access.js';
+import { riderCard } from '../trips/rider-card.js';
 import { photoFor } from '../vehiclelib/service.js';
 import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
@@ -83,8 +85,8 @@ export async function addDocument(ctx: Ctx, user: AuthUser, d: { kind: string; s
 }
 
 export async function setPreferences(ctx: Ctx, user: AuthUser, p: Partial<{ womenRidersOnly: boolean; avoidRedZonesAtNight: boolean; offersChildSeat: boolean; acceptsPets: boolean; wheelchairAccessible: boolean; drivesManual: boolean }>) {
-  const u = await one(ctx.db, 'SELECT gender FROM users WHERE id = $1', [user.id]);
-  if (p.womenRidersOnly && u.gender !== 'female') throw badRequest('women_only', 'Women-riders-only is for women drivers');
+  const u = await one(ctx.db, 'SELECT gender, gender_verified FROM users WHERE id = $1', [user.id]);
+  if (p.womenRidersOnly && (u.gender !== 'female' || !u.gender_verified)) throw badRequest('women_only', 'Women-riders-only is for verified women drivers');
   return one(ctx.db, `UPDATE driver_profiles SET
       women_riders_only = coalesce($2, women_riders_only), avoid_red_zones_at_night = coalesce($3, avoid_red_zones_at_night),
       offers_child_seat = coalesce($4, offers_child_seat), accepts_pets = coalesce($5, accepts_pets), wheelchair_accessible = coalesce($6, wheelchair_accessible),
@@ -118,14 +120,19 @@ export async function earnings(ctx: Ctx, user: AuthUser) {
 
 export async function currentOffer(ctx: Ctx, user: AuthUser) {
   const o = await one(ctx.db, `SELECT o.id, o.trip_id, o.expires_at, o.distance_m, o.eta_s, t.ride_class, t.pax, t.fare_cents, t.waiting_fee_cents, t.platform_fee_bps, t.options, t.pickup_address,
-      ru.access_needs AS rider_needs
+      ru.access_needs AS rider_needs, t.rider_id, ru.full_name AS rider_name, ru.rating AS rider_rating, ru.photo_key AS rider_photo_key, ru.identity_status AS rider_identity
     FROM trip_offers o JOIN trips t ON t.id = o.trip_id JOIN users ru ON ru.id = t.rider_id WHERE o.driver_id = $1 AND o.status = 'pending' AND o.expires_at > now() AND t.status IN ('requested','offered')`, [user.id]);
   if (!o) return o;
   // Blind, guide dog, deaf: the driver knows before accepting.
-  const { rider_needs, ...rest } = o;
+  const { rider_needs, rider_id, rider_name, rider_rating, rider_photo_key, rider_identity, ...rest } = o;
+  const rider = await riderCard(ctx, { rider_id, rider_name, rider_rating, rider_photo_key, rider_identity, options: o.options });
   // The commission this driver would pay if they accept (the launch offer is applied at accept).
   const lo = await driverLaunchOffer(ctx.db, user.id);
   const std = Number(o.platform_fee_bps);
   const launch = lo.active && lo.feeBps < std;
-  return { ...rest, platform_fee_bps: launch ? lo.feeBps : std, launchOffer: launch ? { feeBps: lo.feeBps, rideNumber: lo.used + 1, rides: lo.rides } : null, riderNeeds: riderNeedsView(rider_needs) };
+  const fee = launch ? lo.feeBps : std;
+  const split = splitFare(Number(o.fare_cents), fee, Number(o.waiting_fee_cents));
+  return { ...rest, platform_fee_bps: fee, launchOffer: launch ? { feeBps: lo.feeBps, rideNumber: lo.used + 1, rides: lo.rides } : null, riderNeeds: riderNeedsView(rider_needs), rider,
+    // Shown before accepting: what the driver keeps from this trip (tips and tolls come on top, in full).
+    earnings: { estimatedCents: split.driverTotal, commissionBps: fee, commissionCents: split.platformFee, note: 'Tips and tolls go to you in full.' } };
 }

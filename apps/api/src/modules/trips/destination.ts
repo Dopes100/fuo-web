@@ -14,6 +14,8 @@ import { priceRules, getSetting } from '../../lib/settings.js';
 import { quote as priceQuote } from '../pricing/rules.js';
 import { audit } from '../../lib/audit.js';
 import { relock } from './routelock.js';
+import { priceCore } from '../pricing/dynamic.js';
+import { rulesById } from '../pricing/engine.js';
 
 export async function changeDestination(ctx: Ctx, user: AuthUser, id: string, to: { lat: number; lng: number; address: string }) {
   const r = await tx(ctx.db, async (c) => {
@@ -29,8 +31,12 @@ export async function changeDestination(ctx: Ctx, user: AuthUser, id: string, to
     const route = await ctx.router.route([...stops.slice(0, -1).map((s) => ({ lat: s.lat, lng: s.lng, address: s.address })), to]);
     const airport = await one(c, `SELECT 1 FROM zones WHERE kind = 'airport' AND active AND (ST_Covers(area, $1::geography) OR ST_Covers(area, $2::geography))`, [pointWkt(stops[0]), pointWkt(to)]);
     const rider = await one(c, 'SELECT pass_active_until FROM rider_profiles WHERE user_id = $1', [t.rider_id]);
+    // Same rule version and the demand level locked at booking: today's demand never changes the price of this trip.
+    const core = t.rule_version_id ? priceCore({ cls, rules: await rulesById(c, t.rule_version_id), distanceM: route.distanceM, durationS: route.durationS, pax: t.pax,
+      multiplier: Number(t.demand_multiplier ?? 1), commissionBps: Number(t.standard_fee_bps ?? t.platform_fee_bps) }) : null;
     const q = priceQuote({ cls, distanceM: route.distanceM, pax: t.pax, options: t.options ?? {}, isAirport: !!airport,
-      passActive: !!rider?.pass_active_until && new Date(rider.pass_active_until) > ctx.now(), hire: null, platformFeeBps: t.platform_fee_bps }, await priceRules(c));
+      passActive: !!rider?.pass_active_until && new Date(rider.pass_active_until) > ctx.now(), hire: null, platformFeeBps: t.platform_fee_bps,
+      core: core ? { cents: core.cents, label: `${cls.name} · ${(route.distanceM / 1000).toFixed(1)} km` } : null, floorCents: core?.detail.floorCents }, await priceRules(c));
     const minPay = Number(await getSetting(c, 'promo_min_charge_cents', 1000));
     const discount = Math.min(t.discount_cents ?? 0, Math.max(0, q.fareCents - minPay));
     await c.query(`UPDATE trips SET dropoff = $2::geography, dropoff_address = $3, distance_m = $4, fare_cents = $5, discount_cents = $6 WHERE id = $1`,

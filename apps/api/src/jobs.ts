@@ -12,6 +12,7 @@ import { expireSplits } from './modules/payments/splits.js';
 import { getawayTick } from './modules/getaway/service.js';
 import { watchParcels } from './modules/trips/parcelguard.js';
 import { lateWatch } from './modules/trips/reliability.js';
+import { demandTick } from './modules/pricing/engine.js';
 
 const LOCK = 727_001;
 
@@ -21,7 +22,9 @@ export async function backgroundTick(ctx: Ctx) {
     const got = (await c.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK])).rows[0].ok;
     if (!got) return { skipped: true };
     try {
-      return { flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), emails: await sendEmails(ctx) };
+      // Demand levels first: they are recalculated every 60 s and must not wait behind slower jobs.
+      const pricing = await demandTick(ctx).catch((e) => { ctx.log.error(e, 'demand job failed'); return { error: true }; });
+      return { pricing, flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), emails: await sendEmails(ctx) };
     } finally {
       await c.query('SELECT pg_advisory_unlock($1)', [LOCK]);
     }

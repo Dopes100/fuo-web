@@ -29,7 +29,7 @@ export function RouteSummary({ t, onOpen }: { t: Trip; onOpen: () => void }) {
         <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{t.pickup.address}</Text>
         <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.medium, fontSize: 14 }}>{t.dropoff.address ?? ''}</Text>
       </View>
-      <Text style={{ color: c.mut, fontSize: 13 }}>Details ›</Text>
+      <Text style={{ color: c.mut, fontSize: 13, fontFamily: font.regular }}>Details ›</Text>
     </Pressable>
   );
 }
@@ -61,12 +61,12 @@ export function ReferralStrip() {
         <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: BROWN, alignItems: 'center', justifyContent: 'center' }}><Gift /></View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: '#fff', fontFamily: font.bold, fontSize: 15.5 }}>Give R50. Get R50.</Text>
-          <Text style={{ color: '#E7DDCFd9', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>Invite a friend. You both save R50 when they complete their first eligible ride.</Text>
+          <Text style={{ color: '#E7DDCFd9', fontSize: 12.5, lineHeight: 18, marginTop: 3, fontFamily: font.regular }}>Invite a friend. You both save R50 when they complete their first eligible ride.</Text>
         </View>
         <Text style={{ color: '#ffffffd9', fontSize: 22 }}>›</Text>
       </View>
       <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: '#ffffff1f', paddingVertical: 10 }}>
-        <Text style={{ color: '#ffffff99', fontSize: 12, textAlign: 'center' }}>Good rides are worth sharing.</Text>
+        <Text style={{ color: '#ffffff99', fontSize: 12, textAlign: 'center', fontFamily: font.regular }}>Good rides are worth sharing.</Text>
       </View>
     </Pressable>
   );
@@ -76,13 +76,13 @@ export function ReferralStrip() {
  *  Cancel ride hands over to the normal cancel step (reasons and any fee). The PIN itself only comes once a driver accepts. */
 export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; rideName: string; onClose: () => void; onCancel: () => void }) {
   const { c } = useTheme();
-  const label = (x: string) => <Text style={{ color: c.mut, fontSize: 11.5, letterSpacing: 0.4 }}>{x}</Text>;
+  const label = (x: string) => <Text style={{ color: c.mut, fontSize: 11.5, letterSpacing: 0.4, fontFamily: font.regular }}>{x}</Text>;
   const place = (lb: string, name: string) => (
     <View key={lb + name}>{label(lb)}<Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.semibold, fontSize: 15.5, marginTop: 1 }}>{name}</Text></View>
   );
   const cell = (lb: string, v: React.ReactNode, sub: string, flex = 1) => (
     <View style={{ flex, minWidth: 0 }}>{label(lb)}<View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 }}>{v}</View>
-      {sub ? <Text style={{ color: c.mut, fontSize: 12 }}>{sub}</Text> : null}</View>
+      {sub ? <Text style={{ color: c.mut, fontSize: 12, fontFamily: font.regular }}>{sub}</Text> : null}</View>
   );
   const big = (x: string) => <Text numberOfLines={1} style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5, flexShrink: 1 }}>{x}</Text>;
   const pay = t.paidWith ?? 'Card';
@@ -107,7 +107,7 @@ export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; 
           <T v="h3">Your trip pass</T>
           <View accessible accessibilityLabel={`Trip ${t.ref}`} style={{ alignItems: 'flex-end', gap: 2 }}>
             <Barcode seed={t.ref} color={c.ink} />
-            <Text style={{ color: c.mut, fontSize: 9.5, letterSpacing: 3 }}>{t.ref}</Text>
+            <Text style={{ color: c.mut, fontSize: 9.5, letterSpacing: 3, fontFamily: font.regular }}>{t.ref}</Text>
           </View>
         </View>
         <View style={{ backgroundColor: c.pan2, borderRadius: 18, overflow: 'hidden' }}>
@@ -119,7 +119,8 @@ export function RideDetailsSheet({ t, rideName, onClose, onCancel }: { t: Trip; 
           <View style={{ marginHorizontal: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: c.line }}>{notch('left')}{notch('right')}</View>
           <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14 }}>
             {cell('Ride', big(rideName), acc ? '' : 'Now', 1.15)}
-            {cell('Fare', big(R(t.fareCents)), 'estimate', 0.85)}
+            {/* The price the rider agreed to: fare + wait-until-inside fee - promo (same as the booking button). */}
+            {cell('Fare', big(R(t.fareCents + (t.waitingFeeCents ?? 0) - (t.discountCents ?? 0))), 'estimate', 0.85)}
             {cell('Paid with', <>{visa ? <Image source={homeImages.visa} accessibilityLabel="Visa" style={{ width: 28, height: 12, borderRadius: 2 }} /> : null}{big(visa && l4 ? l4 : pay)}</>, '')}
           </View>
           {acc && t.driver ? (<>
@@ -171,7 +172,7 @@ export function TripPassButton({ t, onOpen }: { t: Trip; onOpen: () => void }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: c.ink, fontFamily: font.semibold, fontSize: 14.5 }}>Trip pass</Text>
-        <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5 }}>{t.status === 'in_progress' ? 'Route, car and driver checks' : 'PIN, car and driver checks'}</Text>
+        <Text numberOfLines={1} style={{ color: c.mut, fontSize: 12.5, fontFamily: font.regular }}>{t.status === 'in_progress' ? 'Route, car and driver checks' : 'PIN, car and driver checks'}</Text>
       </View>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: 0.85 }}><Barcode seed={t.ref} color={c.ink} scale={0.42} /></View>
       <Text style={{ color: c.mut, fontSize: 20 }}>›</Text>
