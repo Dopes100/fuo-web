@@ -214,7 +214,7 @@ input[type=file]{padding:9px;font-size:calc(12.5px*var(--fs))}
 .tag.bad{color:var(--sos);background:color-mix(in srgb,var(--sos) 12%,transparent)}
 .tag.blue{color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent)}
 .alert{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 13px;font-size:calc(12.5px*var(--fs));margin-top:12px}
-.alert svg{margin-top:1px}
+.alert svg{margin-top:1px}.alert .soci{width:20px;height:20px;flex:none}
 .alert.warn{background:color-mix(in srgb,var(--warn) 12%,var(--pan));color:var(--ink)}
 .alert.warn svg{color:var(--warn)}
 .alert.ok{background:color-mix(in srgb,var(--ok) 10%,var(--pan))}
@@ -1972,7 +1972,7 @@ function wizView(){
  let h=`<div class="scr wz"><div class="wzh"><button class="roundb" data-a="${w.step?'wizBack':'wizClose'}" aria-label="${w.step?'Back':'Close'}" style="box-shadow:none;background:var(--pan2)">${ic(w.step?'back':'x')}</button>${drv?`<button class="lnkb" data-a="wizSave">Save and finish later</button>`:''}</div>`;
  if(drv)h+=`<div class="wzst" aria-label="Step ${w.step+1} of ${steps.length}">${steps.map((x,i)=>`<span class="${i<w.step?'ok':i===w.step?'on':''}"><i></i>${x.st}</span>`).join('')}</div>`;
  h+=`<h3 class="wzt">${s.t}</h3>${s.sub?`<p class="sm mut" style="margin-top:4px">${s.sub}</p>`:''}`;
- if(w.prov&&w.step===0)h+=`<div class="alert ok" style="margin-top:12px">${w.prov==='apple'?APPLE_IC:GOOGLE_IC}<div class="sm">We filled in what ${w.prov==='apple'?'Apple':'Google'} shared. Check it and add your mobile number.</div></div>`;
+ if(w.prov&&w.step===0)h+=`<div class="alert ok" style="margin-top:12px">${w.prov==='apple'?APPLE_IC:GOOGLE_IC}<div class="sm">We filled in the name and email ${w.prov==='apple'?'Apple':'Google'} shared with FUO. Check them and add your mobile number.${w.prov==='apple'&&/privaterelay\.appleid\.com$/i.test(w.d.email||'')?' Your email is a private Apple address (Hide My Email): messages to it reach your real inbox.':''}</div></div>`;
  for(const [k,l,ty,o] of s.f){if(wzOpt(w,k))continue;
   if(ty==='select'){if(!o.includes(w.d[k]))w.d[k]=o[0];h+=`<label for="w-${k}">${l}</label><select id="w-${k}" data-m="wiz.${k}">${o.map(x=>`<option${w.d[k]===x?' selected':''}>${x}</option>`).join('')}</select>`}
   else if(ty==='file')h+=`<label for="w-${k}">${l}</label><input id="w-${k}" type="file" accept="image/*,.pdf" data-f="${k}">${w.d[k]?`<p class="xs" style="color:var(--ok);margin-top:5px;font-weight:580">Uploaded ${esc(w.d[k])} · encrypted at rest</p>`:''}`;
