@@ -137,7 +137,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     body: z.object({ cents: z.number().int().min(1), reason: z.string().min(3).max(300) }) },
   ({ user, params, body, req }) => pay.refund(ctx, user, params.id, body.cents, body.reason, req.headers[STEP_UP_HEADER]));
   route(app, ctx, { method: 'POST', url: '/v1/admin/step-up', tags, roles, summary: 'Send a verification code to my phone before a sensitive action (large refund or payout, commission or payout-account change)',
-    body: z.object({ action: z.enum(['refund', 'payout', 'commission', 'bank_account', 'cash', 'dispute']) }), rateLimit: { max: 5, timeWindow: '15 minutes' } },
+    body: z.object({ action: z.enum(['refund', 'payout', 'commission', 'bank_account', 'dispute']) }), rateLimit: { max: 5, timeWindow: '15 minutes' } },
   ({ user, body }) => startStepUp(ctx, user, body.action));
   route(app, ctx, { method: 'POST', url: '/v1/admin/step-up/verify', tags, roles, summary: 'Swap the code for a one-time token (send it as the x-fuo-step-up header within 10 minutes)',
     body: z.object({ challengeId: z.string().min(8).max(40), code: z.string().regex(/^\d{6}$/) }), rateLimit: { max: 10, timeWindow: '15 minutes' } },

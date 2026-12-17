@@ -24,7 +24,7 @@ import { dispatchTrip } from '../dispatch/service.js';
 import { applyToTrip } from '../payments/promos.js';
 import { createTicket } from '../support/service.js';
 import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance } from '../payments/service.js';
-import { placeHold, failTripForPayment, releaseTrip, settleTrip, captureCancellationFee, settleCash, MSG, holdAmount } from '../payments/holds.js';
+import { placeHold, failTripForPayment, releaseTrip, settleTrip, captureCancellationFee, MSG, holdAmount } from '../payments/holds.js';
 import { inviteSplits } from '../payments/splits.js';
 import { notify } from '../../lib/notify.js';
 import { getSetting } from '../../lib/settings.js';
@@ -206,20 +206,19 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       vehicles: vipOpt ? vipOpt.vehicles : clampEscortVehicles(q.options?.escortVehicles),
       ...(vipOpt ? { vip: { mode: vipMode, state: pendingProvider ? 'pending' : 'confirmed', needsQuote: vipQ.needsQuote, needsApproval: vipQ.needsApproval, companyId: null, quotedCents: null, declinedBy: [] } } : {}),
     } : null;
+    // FUO is cashless: cash is never accepted (no setting can turn it on).
+    if (r.payCash) throw badRequest('cashless', 'FUO is cashless. Pay by card or FUO Wallet.');
     if (r.splitWith?.length && r.orgId) throw badRequest('split_company', 'Company trips cannot be split');
     const b = q.breakdown;
     let pmId: string | null = null;
     if (r.orgId) {
       await checkPolicy(c, user.id, r.orgId, q.ride_class, q.total_cents, ctx.now());
-    } else if (r.payCash) {
-      if (String(await getSetting(c, 'cash_enabled', false)) !== 'true') throw badRequest('cash_off', 'Cash is not available. Pay by card or FUO Wallet.');
-      if (r.splitWith?.length || q.ride_class === 'escort') throw badRequest('cash_off', 'Cash cannot be used for split fares or VIP Escort');
     } else if (!r.useWallet) {
       const pm = r.paymentMethodId ? await one(c, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [r.paymentMethodId, user.id]) : await defaultMethod(c, user.id);
       if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet.');
       pmId = ['card', 'apple_pay', 'google_pay'].includes(pm.kind) ? pm.id : null;
     }
-    if (!pmId && !r.orgId && !r.payCash && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
+    if (!pmId && !r.orgId && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
 
     const stops = q.stops as Stop[];
     const pickup = stops[0], drop = stops[stops.length - 1];
@@ -240,7 +239,6 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       [user.id, r.bookedFor ?? null, q.id, q.ride_class, q.pax, q.options, pendingProvider ? 'pending_provider' : scheduled ? 'scheduled' : 'requested',
        pointWkt(pickup), pickup.address, pointWkt(drop), drop.address, q.distance_m, b.fareCents, b.waitingFeeCents, q.platform_fee_bps,
        pmId, r.orgId ?? null, r.costCentreId ?? null, scheduled, r.dmc ?? null, flight, escort, r.parcel ?? null, trackToken]);
-    if (r.payCash) await c.query('UPDATE trips SET pay_cash = true WHERE id = $1', [t.id]);
     // The pricing that was locked at booking (for reports and for a new destination on the way).
     await c.query('UPDATE trips SET city_key = $2, rule_version_id = $3, h3_cell = $4, demand_tier = $5, demand_multiplier = $6 WHERE id = $1',
       [t.id, q.city_key, q.rule_version_id, q.h3_cell, q.demand_tier, q.demand_multiplier]);
@@ -358,7 +356,7 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     payment: t.status === 'completed' && who !== 'driver' ? await paymentView(ctx, t.id) : null,
     // FUO payment status (hold -> capture -> paid / refunded) and, while the bank wants 3-D Secure, where to confirm it.
     // How the rider pays this trip, as a label for the trip details ("Visa •••• 4242", "FUO Wallet"). Rider only.
-    paidWith: who === 'rider' ? (t.org_id ? 'Company account' : t.pay_cash ? 'Cash' : t.payment_method_id
+    paidWith: who === 'rider' ? (t.org_id ? 'Company account' : t.payment_method_id
       ? await one(ctx.db, `SELECT coalesce(brand, 'Card') || ' •••• ' || coalesce(last4, '') AS l FROM payment_methods WHERE id = $1`, [t.payment_method_id]).then((r: any) => r?.l ?? 'Card')
       : 'FUO Wallet') : undefined,
     paymentStatus: who !== 'driver' ? t.payment_status ?? null : undefined,
@@ -447,8 +445,7 @@ export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boo
     if (e.codeWrong) await ctx.db.query('UPDATE trips SET delivery_attempts = delivery_attempts + 1 WHERE id = $1', [id]);
     throw e;
   });
-  const done = await one(ctx.db, 'SELECT pay_cash FROM trips WHERE id = $1', [id]);
-  let payment: any = done.pay_cash ? await settleCash(ctx, id) : await settleTrip(ctx, id);
+  let payment: any = await settleTrip(ctx, id);
   if (payment.status === 'no_hold') payment = await chargeTrip(ctx, id);   // company account, or a trip booked before holds
   else {
     // paymentStatus is the FUO payment status; status keeps the older succeeded / failed / pending wording for existing app screens.

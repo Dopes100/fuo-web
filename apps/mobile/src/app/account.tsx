@@ -95,7 +95,7 @@ export default function Account() {
           </Text>
         </View>
         <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />
-        <T v="xs">{pay?.cashAvailable ? 'Cash is accepted on some trips. ' : ''}Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO.</T>
+        <T v="xs">FUO is cashless. Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO.</T>
         {info ? <HoldInfoSheet onClose={() => setInfo(false)} /> : null}
         {pay?.mode === 'sandbox' ? <T v="xs">Test mode: no real money is moved.</T> : null}
         {me?.roles.includes('driver') ? (

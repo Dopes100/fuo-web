@@ -15,7 +15,7 @@ import { audit } from './audit.js';
 const CODE_TTL_S = 300;
 const TOKEN_TTL_S = 600;
 export const STEP_UP_HEADER = 'x-fuo-step-up';
-export type StepUpAction = 'refund' | 'payout' | 'commission' | 'bank_account' | 'cash' | 'dispute';
+export type StepUpAction = 'refund' | 'payout' | 'commission' | 'bank_account' | 'dispute';
 
 async function bump(ctx: Ctx, k: string, max: number, windowS: number) {
   const n = await ctx.redis.incr(k);

@@ -6,7 +6,6 @@
 import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
 import { badRequest, conflict, notFound, tooMany } from '../../lib/errors.js';
-import { getSetting } from '../../lib/settings.js';
 import { audit } from '../../lib/audit.js';
 import { walletBalance } from './service.js';
 
@@ -34,7 +33,6 @@ export async function listMethods(ctx: Ctx, user: AuthUser) {
   return {
     methods,
     walletCents: await walletBalance(ctx.db, user.id),
-    cashAvailable: !!(await getSetting(ctx.db, 'cash_enabled', false)),
     mode: ctx.cfg.PAYMENT_MODE,
   };
 }

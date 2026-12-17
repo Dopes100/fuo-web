@@ -12,7 +12,7 @@
  *
  * Every gateway call carries an idempotency key, every status change is written to payment_events,
  * and a gateway network failure leaves the capture "pending" for the retry job instead of guessing.
- * Corporate trips (monthly invoice) and cash trips (when an admin enables cash) need no hold.
+ * Corporate trips (monthly invoice) need no hold. FUO is cashless.
  */
 import type { Ctx, AuthUser } from '../../context.js';
 import { ch } from '../../context.js';
@@ -57,7 +57,7 @@ export async function holdAmount(q: Q, t: any) {
   return Math.max(100, est + Math.ceil((est * buf) / 10000));
 }
 
-export const needsHold = (t: any) => !t.org_id && !t.pay_cash;
+export const needsHold = (t: any) => !t.org_id;
 
 /** Too many declines in a short time, or many different cards failing: refuse and flag for the finance team. */
 async function checkVelocity(ctx: Ctx, userId: string) {
@@ -176,7 +176,7 @@ export async function failTripForPayment(ctx: Ctx, tripId: string, reason?: stri
 
 /** Dispatch gate: true when a driver may be offered this trip. */
 export async function readyForDispatch(ctx: Ctx, tripId: string): Promise<boolean> {
-  const t = await one(ctx.db, 'SELECT id, org_id, pay_cash, payment_status FROM trips WHERE id = $1', [tripId]);
+  const t = await one(ctx.db, 'SELECT id, org_id, payment_status FROM trips WHERE id = $1', [tripId]);
   if (!t || !needsHold(t)) return true;
   if (t.payment_status === 'authorised') return true;
   const r = await placeHold(ctx, tripId);
@@ -522,29 +522,4 @@ export async function tripPayment(q: Q, tripId: string) {
   const events = await many(q, `SELECT status, cents, source, created_at FROM payment_events WHERE trip_id = $1 ORDER BY id`, [tripId]);
   return { status: t?.payment_status ?? null, holdCents: t?.hold_cents != null ? Number(t.hold_cents) : null, finalCents: t?.final_cents != null ? Number(t.final_cents) : null,
     owedCents: bal ? Number(bal.cents) : 0, holds, events };
-}
-
-/**
- * Cash trip (only when an admin enabled cash): the driver collects the final fare in person.
- * FUO's commission is then owed BY the driver, so it is taken from their earnings; a promo discount is paid to them by FUO.
- */
-export async function settleCash(ctx: Ctx, tripId: string) {
-  const t = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [tripId]);
-  if (t.payment_status === 'payment_successful') return { status: 'payment_successful', finalCents: Number(t.final_cents) };
-  const f = await finalFare(ctx.db, t);
-  const commission = Math.round(((f.fareCents + f.durationCents) * t.platform_fee_bps) / 10000);
-  return tx(ctx.db, async (c) => {
-    await c.query('UPDATE trips SET final_cents = $2, duration_cents = $3 WHERE id = $1', [tripId, f.totalCents, f.durationCents]);
-    await post(c, { kind: 'cash_trip', refType: 'trip', refId: tripId, idempotencyKey: `cash:${tripId}`, lines: [
-      { account: `driver_payable:${t.driver_id}`, cents: commission - f.discountCents },
-      { account: 'platform_revenue', cents: -commission },
-      ...(f.discountCents ? [{ account: 'promotions', cents: f.discountCents }] : []),
-    ] });
-    const pi = await one(c, `INSERT INTO payment_intents (trip_id, user_id, purpose, gateway, amount_cents, status, idempotency_key)
-      VALUES ($1,$2,'trip','cash',$3,'succeeded',$4) ON CONFLICT (idempotency_key) DO UPDATE SET updated_at = now() RETURNING id`, [tripId, t.rider_id, Math.max(1, f.totalCents), `trip:${tripId}`]);
-    await setStatus(c, tripId, 'payment_successful', 'system', { cash: true, final: f.totalCents }, null, f.totalCents);
-    await onTripPaid(c, t);
-    await issueReceipt(c, tripId, 'trip', pi!.id);
-    return { status: 'payment_successful', paidCents: f.totalCents, finalCents: f.totalCents, cash: true };
-  });
 }

@@ -266,21 +266,16 @@ describe('receipts', () => {
   });
 });
 
-describe('cash (only when an admin enables it)', () => {
-  it('is refused while off; when on, no hold is placed and FUO’s commission is taken from the driver’s earnings', async () => {
-    expect((await book('cash', { payCash: true })).r.body.error.code).toBe('cash_off');
-    await setSetting('cash_enabled', true);
-    const before = await owed(t.db, `driver_payable:${ids.thabo}`);
-    const { q, r } = await book('cash', { payCash: true });
-    expect(r.status).toBe(200);
-    expect(await hold(r.body.id)).toBeUndefined();
-    await acceptAndRide(r.body.id, 'cash');
-    const done = await complete(r.body.id);
-    expect(done.payment.paymentStatus ?? done.payment.status).toMatch(/payment_successful|succeeded/);
-    const commission = Math.round((q.fareCents * 2000) / 10000);
-    expect(await owed(t.db, `driver_payable:${ids.thabo}`)).toBe(before - commission);
-    await setSetting('cash_enabled', false);
-    expect(await balanced()).toBe(true);
+describe('cashless', () => {
+  it('always refuses cash, and there is no setting that turns it on', async () => {
+    const { r } = await book('cash', { payCash: true });
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('cashless');
+    expect((await t.db.query(`SELECT 1 FROM platform_settings WHERE key = 'cash_enabled'`)).rowCount).toBe(0);
+    await expect(t.db.query(`UPDATE trips SET pay_cash = true WHERE id = (SELECT id FROM trips LIMIT 1)`)).rejects.toThrow(/trips_cashless/);
+    const pm = (await t.call('GET', '/v1/me/payment-methods', tok.cash)).body;
+    expect(pm).not.toHaveProperty('cashAvailable');
+    expect((await t.call('POST', '/v1/admin/step-up', tok.admin, { action: 'cash' })).status).toBe(400);
   });
 });
 

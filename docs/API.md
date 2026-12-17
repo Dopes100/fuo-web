@@ -341,11 +341,11 @@ Holiday travel with a private driver. Shuttle categories only. All money in cent
 
 How it works: when a rider requests a card ride, FUO asks the gateway to **hold** (pre-authorise) the estimated fare. Only when the bank approves is a driver searched for. When the trip ends FUO **captures** the final fare and **releases** the rest. If the final fare is higher (tolls, waiting, extra stops), FUO tries to raise the hold; if the bank says no, it charges the difference separately; if that fails it is recorded as an owed balance. The app's word is never taken: the server asks the gateway, and gateway webhooks are checked by signature. Card numbers never reach FUO (the gateway's secure form gives FUO a token).
 
-Some actions need a **step-up code** (SMS to the staff member's phone): get one with `POST /v1/admin/step-up` `{action}`, confirm it with `POST /v1/admin/step-up/verify` `{challengeId, code}`, then send the returned token in the `x-fuo-step-up` header. Actions: `refund`, `payout`, `commission`, `bank_account`, `cash`, `dispute`. Each token works once, for one action, for 10 minutes.
+Some actions need a **step-up code** (SMS to the staff member's phone): get one with `POST /v1/admin/step-up` `{action}`, confirm it with `POST /v1/admin/step-up/verify` `{challengeId, code}`, then send the returned token in the `x-fuo-step-up` header. Actions: `refund`, `payout`, `commission`, `bank_account`, `dispute`. Each token works once, for one action, for 10 minutes.
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/v1/me/payment-methods` | rider | Cards, wallet balance, whether cash is allowed, sandbox or live |
+| GET | `/v1/me/payment-methods` | rider | Cards, wallet balance, sandbox or live (FUO is cashless) |
 | POST | `/v1/me/payment-methods` | rider | Add a card token from the gateway's form (card numbers refused; expired cards refused; 5 new cards a day) |
 | POST | `/v1/me/payment-methods/:id/default` | rider | Make a card the default |
 | DELETE | `/v1/me/payment-methods/:id` | rider | Remove a card (refused while a hold or balance is open on it) |

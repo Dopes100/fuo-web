@@ -17,7 +17,7 @@ const KIND_TITLE: Record<string, string> = { trip: 'Trip receipt', additional_pa
 const STATUS_TEXT: Record<string, string> = { succeeded: 'Paid', refund_pending: 'Refund pending', refunded: 'Fully refunded', partially_refunded: 'Partially refunded', disputed: 'Disputed', chargeback: 'Chargeback', pending: 'Pending', failed: 'Failed' };
 
 function mask(pm: any, gateway: string) {
-  if (!pm) return gateway === 'wallet' ? 'FUO Wallet' : gateway === 'corporate' ? 'Company account' : gateway === 'cash' ? 'Cash' : 'Card';
+  if (!pm) return gateway === 'wallet' ? 'FUO Wallet' : gateway === 'corporate' ? 'Company account' : 'Card';
   const w = pm.kind === 'apple_pay' ? 'Apple Pay · ' : pm.kind === 'google_pay' ? 'Google Pay · ' : '';
   return `${w}${pm.brand ?? 'Card'} •••• ${pm.last4 ?? '····'}`;
 }

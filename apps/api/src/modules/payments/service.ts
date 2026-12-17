@@ -190,7 +190,7 @@ export async function refund(ctx: Ctx, admin: AuthUser, intentId: string, cents:
   const rf = await one(ctx.db, `INSERT INTO refunds (payment_intent_id, amount_cents, reason, status, created_by, step_up) VALUES ($1,$2,$3,'pending',$4,$5) RETURNING id`,
     [intentId, cents, reason, admin.id, stepUp]);
   await audit(ctx.db, admin, 'payment.refund_requested', 'payment_intent', intentId, { cents, reason, refundId: rf!.id, stepUp });
-  if (['wallet', 'corporate', 'cash'].includes(pi.gateway)) return finishRefund(ctx, rf!.id, null);
+  if (['wallet', 'corporate'].includes(pi.gateway)) return finishRefund(ctx, rf!.id, null);
   let r: { status: 'succeeded' | 'pending' | 'failed'; refundRef: string };
   try {
     r = await ctx.gateway.refund(pi.gateway_ref, cents, `refund:${rf!.id}`);
@@ -211,7 +211,7 @@ export async function refund(ctx: Ctx, admin: AuthUser, intentId: string, cents:
   return { status: 'refund_pending', refundId: rf!.id };
 }
 
-/** Book a refund the gateway confirmed (or one from the wallet / a corporate invoice / cash). Safe to call twice. */
+/** Book a refund the gateway confirmed (or one from the wallet / a corporate invoice). Safe to call twice. */
 export async function finishRefund(ctx: Ctx, refundId: string, gatewayRef: string | null) {
   return tx(ctx.db, async (c) => {
     const rf = await one(c, 'SELECT * FROM refunds WHERE id = $1 FOR UPDATE', [refundId]);
@@ -222,7 +222,7 @@ export async function finishRefund(ctx: Ctx, refundId: string, gatewayRef: strin
     const fare = Number(pi.fare_cents ?? 0);
     const platformPart = pi.driver_id && fare > 0 && pi.purpose === 'trip' ? Math.min(cents, Math.round((cents * splitFare(fare, pi.platform_fee_bps).platformFee) / total)) : cents;
     const driverPart = pi.driver_id ? cents - platformPart : 0;
-    const src = pi.gateway === 'wallet' || pi.gateway === 'cash' ? `rider_wallet:${pi.user_id}` : pi.gateway === 'corporate' ? `corporate_receivable:${pi.org_id}` : 'gateway_clearing';
+    const src = pi.gateway === 'wallet' ? `rider_wallet:${pi.user_id}` : pi.gateway === 'corporate' ? `corporate_receivable:${pi.org_id}` : 'gateway_clearing';
     const j = await post(c, { kind: 'refund', refType: 'refund', refId: refundId, memo: rf.reason, idempotencyKey: `refund:${refundId}`, lines: [
       { account: src, cents: -cents },
       { account: 'platform_revenue', cents: platformPart },
