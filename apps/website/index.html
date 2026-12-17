@@ -236,6 +236,22 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .ci{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
 .ci input{flex:1;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px Inter,sans-serif}
 @media(max-width:560px){.ck{left:12px;right:12px;bottom:12px;max-width:none}body.ckon .chatb{bottom:150px}}
+
+/* gentle lift on hover and tap */
+@media(prefers-reduced-motion:no-preference){
+.svc,.how article,.nc,.ask,.badge,.pts>div,.trio figure,.duo .phone,.mfy .pts svg,.feats>div,.cl{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s}
+.svc:hover,.how article:hover,.nc:hover,.ask:hover,.badge:hover{transform:translateY(-6px);box-shadow:0 22px 40px -24px rgba(37,34,27,.45)}
+.svc:active,.how article:active,.nc:active,.ask:active,.badge:active{transform:translateY(-2px) scale(.99)}
+.svc:hover img{transform:scale(1.05)}.svc img{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.trio figure:hover{transform:translateY(-8px)}
+.pts>div:hover{transform:translateX(6px)}.pts>div:hover svg{background:var(--gold);color:#1E1B15}
+.feats>div:hover{transform:translateY(-4px);border-color:var(--gold)}
+.btn{transition:transform .2s,filter .2s,box-shadow .2s}.btn:hover{transform:translateY(-2px);box-shadow:0 12px 24px -14px rgba(0,0,0,.5)}.btn:active{transform:translateY(0) scale(.98)}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}.reveal.in-view{opacity:1;transform:none}
+}
+.svc,.how article,.nc{cursor:default}.nc{cursor:pointer}
+.totop{display:inline-flex;align-items:center;gap:8px;color:#E3D9B8;background:none;border:1px solid #34302A;border-radius:99px;padding:8px 14px;font:600 13px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.totop:hover{border-color:var(--gold);color:#fff}
 </style>
 </head>
 <body>
@@ -460,7 +476,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
     <div><h4>Support</h4><a href="#support">Help and contact</a><a href="#safety">Safety</a><button class="fl" id="askfoot">FUO Assistant</button></div>
     <div><h4>Legal</h4><button class="fl" data-d="privacy">Privacy</button><button class="fl" data-d="terms">Terms</button><button class="fl" data-d="cookies">Cookies</button></div>
   </div>
-  <div class="fbot"><span>© <span id="yr"></span> FUO Technologies. All rights reserved.</span><span>Website designed by <a href="https://www.intellikafrica.com">Intellik Africa</a></span></div>
+  <div class="fbot"><a class="totop" href="#top" aria-label="Back to top">↑ Back to top</a><span>© <span id="yr"></span> FUO Technologies. All rights reserved.</span><span>Website designed by <a href="https://www.intellikafrica.com">Intellik Africa</a></span></div>
 </div></footer>
 
 <dialog id="dlg"><div class="dh"><h3 id="dlgt"></h3><button class="x" id="dlgx" aria-label="Close">×</button></div><div id="dlgb" class="db"></div></dialog>
@@ -625,6 +641,13 @@ $('chf').addEventListener('submit',e=>{e.preventDefault();const v=$('chin').valu
 
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})// soft reveal as sections scroll into view
+if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ const els=document.querySelectorAll('.band h2,.band .lead,.svc,.how article,.trio figure,.feats>div,.pts>div,.nc,.duo,.nums>div,.road li');
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const t=e.target;t.classList.add('in-view');io.unobserve(t);setTimeout(()=>{t.classList.remove('reveal','in-view');t.style.transitionDelay=''},1000)}}),{rootMargin:'0px 0px -8% 0px'});
+ els.forEach((el,i)=>{if(el.getBoundingClientRect().top<innerHeight)return;el.classList.add('reveal');el.style.transitionDelay=(i%4)*70+'ms';io.observe(el)});
+ new MutationObserver(()=>document.querySelectorAll('.nc:not(.reveal)').forEach(el=>{if(el.getBoundingClientRect().top>innerHeight){el.classList.add('reveal');io.observe(el)}})).observe(document.getElementById('newsl'),{childList:true});
+}
+</script>
 </body>
 </html>
