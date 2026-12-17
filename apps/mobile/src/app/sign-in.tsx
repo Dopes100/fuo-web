@@ -227,8 +227,20 @@ function SignInScreen() {
   else if (step === 'contact') body = (
     <>
       <Back onPress={() => go(signup ? 'type' : 'home')} />
-      {head(phoneOnly ? 'Your mobile number' : 'Your phone number or email',
+      {head(link ? 'Add your mobile number' : phoneOnly ? 'Your mobile number' : 'Your phone number or email',
         phoneOnly ? 'We send a 6-digit code to confirm it. Your driver or rider and the FUO safety team reach you on this number.' : 'Use the one on your FUO account. We send you a 6-digit code.')}
+      {link ? (
+        // Apple/Google already gave us the name and email: show them as confirmed, not as boxes to fill in (they can be changed on the next screen).
+        <View accessibilityLabel={`From ${link.provider === 'apple' ? 'Apple' : 'Google'}: ${link.profile.fullName ?? ''} ${link.profile.email ?? ''}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: c.pan, borderWidth: 1, borderColor: c.line }}>
+          <Text style={{ fontFamily: font.bold, fontSize: 18, color: c.ink }}>{link.provider === 'apple' ? '' : 'G'}</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            {link.profile.fullName ? <Text style={{ fontFamily: font.semibold, fontSize: 15, color: c.ink }}>{link.profile.fullName}</Text> : null}
+            {link.profile.email ? <T v="xs">{`${link.profile.email}${/privaterelay\.appleid\.com$/i.test(link.profile.email) ? ' · private Apple email' : ''}`}</T> : null}
+            <Text style={{ fontFamily: font.semibold, fontSize: 12, color: c.ok }}>{`✓ From ${link.provider === 'apple' ? 'Apple' : 'Google'}`}</Text>
+          </View>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: space(2), alignItems: 'flex-end' }}>
         {!isEmail ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Country code, ${cc[2]} ${cc[1]}`} onPress={() => setCcOpen(!ccOpen)}
