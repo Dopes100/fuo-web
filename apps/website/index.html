@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FUO website</title>
-<meta name="claude:search" content="A one-page website for FUO, a cashless ride-hailing service launching soon. Visitors switch between Ride and Drive, read about services, safety, FUO Women and driver earnings, and pre-register. Dark warm-brown and gold design with a coastal road photo, car pictures and app screens shown in realistic modern phones, like a ride-share landing page.">
+<meta name="claude:search" content="A one-page website for FUO, a cashless ride-hailing service launching soon. Visitors switch between Ride and Drive, read about services, safety, FUO Women and driver earnings, and pre-register. Dark warm-brown and gold design with two FUO cars on a dotted route, car pictures and app screens shown in realistic modern phones, like a ride-share landing page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -53,32 +53,31 @@ header .btn{min-height:42px;padding:0 18px;font-size:15px}
 .logo{height:26px;width:auto}
 @media(max-width:780px){header nav{display:none}header .in{justify-content:space-between}}
 
-/* hero */
-.hero{position:relative;background:var(--deep);color:#F3EFE4;padding-inline:max(5vw,16px);overflow:hidden}
-.hero .bgp{position:absolute;inset:0 0 0 44%;background:url(img/hero_coast.webp) center 30%/cover}
-.hero .bgp::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--deep) 0%,rgba(26,24,19,.55) 30%,rgba(26,24,19,.1) 70%)}
-.hero .in{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,64px);align-items:center;padding-block:clamp(40px,6vw,88px)}
-.tabs{display:inline-flex;background:#35312A;border-radius:99px;padding:4px;margin-bottom:26px}
-.tabs button{min-height:44px;padding:0 24px;border:0;border-radius:99px;background:none;color:#D8D1BA;font:600 15px Inter,sans-serif;cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--gold);color:#1E1B15}
-.hero .lead{color:#D2CBB3}
-.cashless{display:inline-flex;align-items:center;gap:10px;margin-top:22px;padding:8px 14px 8px 10px;border:1px solid #4A4535;border-radius:99px;font-size:14px;font-weight:600;color:#E9E2CB}
+/* hero: light, like the app's welcome screen */
+.hero{position:relative;background:#ECEAE5;color:#1E1B15;padding-inline:max(5vw,16px);overflow:hidden}
+.hero .in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;padding-block:clamp(40px,6vw,80px)}
+.tabs{display:inline-flex;background:#DDD9CF;border-radius:99px;padding:4px;margin-bottom:26px}
+.tabs button{min-height:44px;padding:0 24px;border:0;border-radius:99px;background:none;color:#4F4A3C;font:600 15px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:#25221B;color:#F3EFE4}
+.hero .lead{color:#5E5844}
+.cashless{display:inline-flex;align-items:center;gap:10px;margin-top:22px;padding:8px 14px 8px 10px;border:1px solid #CFC9BA;border-radius:99px;font-size:14px;font-weight:600;color:#3A362B;background:#F6F4EE}
 .cashless svg{flex:none}
-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:26px;max-width:600px;padding:14px;border-radius:24px;background:rgba(255,255,255,.06);border:1px solid #3F3A2F}
-input,select{font:16px Inter,sans-serif;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid #4A4535;background:#F8F5EC;color:#1E1B15;width:100%}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:26px;max-width:600px;padding:14px;border-radius:24px;background:#fff;box-shadow:0 20px 50px -30px rgba(37,34,27,.45)}
+input,select{font:16px Inter,sans-serif;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid #D9D4C7;background:#F8F6F0;color:#1E1B15;width:100%}
 .tel{display:flex;gap:6px}.tel select{flex:0 0 96px;padding:0 8px}
 #name,#go,#msg,.fine{grid-column:1/-1}
-#msg{font-size:14px;color:#E1D7B6;min-height:1.4em}
-.fine{font-size:13px;color:#B5AD94;display:flex;gap:10px;align-items:center}
-.fine input{width:20px;min-height:20px;flex:none;accent-color:#CDB877}
-.stage{position:relative;display:grid;place-items:center;padding-block:20px}
-.stage .phone{transform:rotate(-4deg)}
-.chip{position:absolute;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:rgba(250,247,240,.97);color:#1E1B15;font-size:14px;font-weight:600;box-shadow:0 16px 40px -12px rgba(0,0,0,.5)}
-.chip small{display:block;font-size:12px;font-weight:500;color:#6A6452}
-.chip .pin{font:800 20px Inter,sans-serif;letter-spacing:.18em}
-.chip i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#1F7A4D;color:#fff;font-style:normal}
-.c1{top:16%;left:-2%}.c2{bottom:14%;right:-2%}
-@media(max-width:860px){.hero .in{grid-template-columns:1fr}.hero .bgp{inset:0;opacity:.35}.hero .bgp::after{background:linear-gradient(180deg,rgba(26,24,19,.4),var(--deep))}.c1{left:0}.c2{right:0}}
+#go{background:#25221B;color:#F3EFE4}
+#msg{font-size:14px;color:#5E5844;min-height:1.4em}
+.fine{font-size:13px;color:#6A6452;display:flex;gap:10px;align-items:center}
+.fine input{width:20px;min-height:20px;flex:none;accent-color:#25221B}
+.scene{position:relative;aspect-ratio:1/1;width:100%;max-width:600px;margin-inline:auto}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.scene img{position:absolute;filter:drop-shadow(0 22px 18px rgba(37,34,27,.22))}
+.scene .prem{right:0;top:30%;width:44%}
+.scene .eco{left:4%;bottom:6%;width:80%}
+@media(prefers-reduced-motion:no-preference){.scene .prem{animation:bob 5s ease-in-out infinite}.scene .eco{animation:bob 5s ease-in-out -2.5s infinite}}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@media(max-width:860px){.hero .in{grid-template-columns:1fr}.scene{order:-1;max-width:460px;aspect-ratio:5/4}}
 @media(max-width:520px){form{grid-template-columns:1fr}}
 
 /* offer */
@@ -142,16 +141,14 @@ details[open] summary::after{content:"\2212"}
 details p{color:var(--mute);padding-bottom:18px;max-width:70ch}
 .faq{max-width:820px;margin-top:28px}
 
-footer{background:var(--foot);color:var(--mute);padding:48px max(5vw,16px) 32px;font-size:15px}
+footer{background:#ECE8DC;color:#5E5844;padding:48px max(5vw,16px) 32px;font-size:15px}
 footer .in{display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between;align-items:center}
 footer nav{display:flex;flex-wrap:wrap;gap:12px 24px}
-footer a{text-decoration:none}footer a:hover{color:var(--ink)}
+footer a{text-decoration:none}footer a:hover{color:#1E1B15}
 .flogo{height:26px;width:auto}
-.ia{display:flex;align-items:center;gap:14px;color:var(--ink);font-weight:600}.ia img{height:54px;width:auto}
-.copy{flex-basis:100%;border-top:1px solid var(--line);padding-top:20px;font-size:13px}
+.ia{display:flex;align-items:center;gap:14px;color:#1E1B15;font-weight:600}.ia a{font-weight:500;color:#5E5844;text-decoration:underline}.ia img{height:54px;width:auto}
+.copy{flex-basis:100%;border-top:1px solid #D6D0C1;padding-top:20px;font-size:13px}
 .flogo-d{display:none}
-:root[data-theme=dark] .flogo-d{display:block}:root[data-theme=dark] .flogo-l{display:none}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .flogo-d{display:block}:root:not([data-theme=light]) .flogo-l{display:none}}
 </style>
 </head>
 <body>
@@ -163,8 +160,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 </div></header>
 
 <section class="hero" id="top">
-  <div class="bgp" aria-hidden="true"></div>
-  <div class="in">
+    <div class="in">
     <div>
       <div class="tabs" role="tablist">
         <button role="tab" id="t-ride" aria-selected="true">Ride</button>
@@ -187,10 +183,15 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
         <p id="msg" role="status"></p>
       </form>
     </div>
-    <div class="stage">
-      <div class="chip c1"><div><small>Pickup PIN</small><span class="pin">4719</span></div><i>✓</i></div>
-      <div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/rider_matched.webp" alt="FUO app: driver on the way, with name, car and plate"></div></div></div></div>
-      <div class="chip c2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F7A4D" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div>Route locked<small>Alerts if the car goes off route</small></div></div>
+    <div class="scene" aria-label="Two FUO cars on a route between pickup and drop-off" role="img">
+      <svg viewBox="0 0 600 600" aria-hidden="true">
+        <path d="M70 250 C 170 262, 250 250, 320 200 S 470 90, 560 70" fill="none" stroke="#B4AE9C" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 26"/>
+        <circle cx="62" cy="252" r="22" fill="#FBFAF7"/><circle cx="62" cy="252" r="7" fill="#78725A"/>
+        <circle cx="322" cy="198" r="46" fill="#DEDAD0"/><circle cx="322" cy="198" r="34" fill="#FBFAF7"/><circle cx="322" cy="198" r="14" fill="#25221B"/>
+        <circle cx="548" cy="70" r="42" fill="#78725A"/><circle cx="548" cy="70" r="32" fill="#FBFAF7"/><circle cx="548" cy="70" r="15" fill="#78725A"/>
+      </svg>
+      <img class="prem" src="img/welcome_premium.webp" alt="">
+      <img class="eco" src="img/welcome_economy.webp" alt="">
     </div>
   </div>
 </section>
@@ -271,9 +272,9 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 </div></section>
 
 <footer><div class="in">
-  <div><img class="flogo flogo-l" src="img/fuo-logo-brown.svg" alt="FUO"><img class="flogo flogo-d" src="img/fuo-logo-white.svg" alt="FUO"><p style="margin-top:12px;max-width:34ch">Cashless rides and deliveries, with safety on every trip.</p></div>
+  <div><img class="flogo flogo-l" src="img/fuo-logo-brown.svg" alt="FUO"><p style="margin-top:12px;max-width:34ch">Cashless rides and deliveries, with safety on every trip.</p></div>
   <nav><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#safety">Safety</a><a href="#women">FUO Women</a><a href="#faq">Questions</a></nav>
-  <div class="ia"><span>Proudly by</span><img src="img/ia-logo.png" alt="Intellik Africa"></div>
+  <div class="ia"><img src="img/ia-logo.png" alt="Intellik Africa"><div>Designed by Intellik Africa<br><a href="https://www.intellikafrica.com">www.Intellikafrica.com</a></div></div>
   <p class="copy">© <span id="yr"></span> FUO. Terms, privacy and promotion rules will be published before launch.</p>
 </div></footer>
 
