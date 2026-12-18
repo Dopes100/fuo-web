@@ -358,19 +358,19 @@ Not done here: a map view (the console links to a map instead); payout bank file
 ## One FUO logo (18 Dec 2026)
 
 The client's own logo (supplied 13 Dec 2026) is now the only logo. It was redrawn as vectors from their file, and the
-redrawn version matches it to within the anti-aliased edge pixels. Olive `#78725A` everywhere; white only over the photo
-on the app's home screen (the client's choice, 18 Dec 2026). Files and rules: `design-reference/logo-pack/README.md`.
+redrawn version matches it to within the anti-aliased edge pixels. Olive `#78725A` everywhere; over the photo on the app's
+home screen the same olive slightly brighter, `#8C8569` (the client's choice, 18 Dec 2026). Never white. Files and rules: `design-reference/logo-pack/README.md`.
 
 | Where | Before | Now | Checked |
 |---|---|---|---|
 | App sign-in (welcome and "Welcome to FUO") | "FUO." typed in the Inter font | The logo image (`Logo` in `apps/mobile/src/ui.tsx`) | Web build, screenshots 23 and 24 in `docs/screenshots` |
-| App home "Let's go" (on the photo) | "FUO." typed, white | The logo, white (the client's choice for this screen; `Logo white`) | Web build, light and dark, screenshot 25 |
+| App home "Let's go" (on the photo) | "FUO." typed, white | The logo in a slightly brighter olive `#8C8569` (`Logo onPhoto`); the top of the photo is darkened so it reads | Web build, light and dark, screenshot 25 |
 | App "Special services" heading | "FUO" typed as a small heading | The logo, small | Web build, light and dark |
 | App icon, Android adaptive icon, splash image, favicon, web icons | White logo on ink | Olive logo on ink, as in the client's dark version | Files only: needs a new app build to show on a phone |
 | PDF receipt | "FUO." typed in Helvetica | The logo drawn as vectors (`apps/api/src/lib/brand.ts`) | Rendered and checked |
 | Email receipt | "FUO." typed | Logo image from `GET /brand/fuo-logo.png` (alt text "FUO." if images are blocked) | Test: payments.test.ts |
 | Trip tracking page (`/t/...`) | "FUO" typed | The logo (inline SVG) | Test: parcel.test.ts |
-| Website, staff console, demo (including the demo's Special services) | Logo (slightly different curves); white or light olive; typed "FUO" heading | The logo, olive; white only on the demo's home photo, as in the app | Screenshots |
+| Website, staff console, demo (including the demo's Special services) | Logo (slightly different curves); white or light olive; typed "FUO" heading | The logo, olive; on the demo's home photo the brighter olive, as in the app | Screenshots |
 | Partner brief, pricing document, BRD, website brief | Logo in a darker brown `#5E5844` | The logo in the client's olive; PDFs made again, same page counts | Rendered and checked |
 
 Not changed: the videos already made (they show the same logo shape) and the older documents

@@ -35,9 +35,11 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: '#000', overflow: 'hidden' }}>
       <ImageBackground source={homeImages.hero} resizeMode="cover" style={{ flex: 1, overflow: 'hidden' }} imageStyle={{ width: '100%', height: '100%' }}>
+        {/* Darker sky at the top, so the logo and the greeting stand out on the photo. */}
+        <Image source={homeImages.heroShade} resizeMode="stretch" accessible={false} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '34%' }} />
         <View style={{ flex: 1, paddingTop: inset.top + space(3), paddingHorizontal: space(5) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Logo height={25} white />
+            <Logo height={25} onPhoto />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <SosPill />
               <Pressable onPress={() => router.replace('/safety')} accessibilityRole="button" accessibilityLabel="Safety centre"
