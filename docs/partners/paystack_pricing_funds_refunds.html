@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>FUO: Pricing, Flow of Funds and Refund Policy (for Paystack)</title>
+<title>FUO: Pricing, Flow of Funds and Refund Policy</title>
 <style>
 @page{size:A4;margin:18mm 16mm 18mm 16mm}
 :root{--brand:#25221B;--olive:#78725A;--sand:#B5AD8B;--gold:#CDB877;--bg:#F6F4EE;--ink:#1E1B15;--mute:#68624F;--line:#E2DDD0;--ok:#3E6B3A;--warn:#8A5A12;--open:#7A2E3A}
@@ -11,12 +11,13 @@ html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:9.6pt;line-height:1.5;margin:0}
 h1{font-family:"Inter Display",Inter,sans-serif;font-size:27pt;line-height:1.1;letter-spacing:-.02em;margin:0 0 8pt;font-weight:700}
 h2{font-family:"Inter Display",Inter,sans-serif;font-size:15pt;letter-spacing:-.01em;margin:0 0 4pt;font-weight:700;color:var(--brand)}
-h3{font-size:10.5pt;margin:12pt 0 4pt;font-weight:700}
+h3{font-size:10.5pt;margin:12pt 0 4pt;font-weight:700;break-after:avoid}
 p{margin:0 0 6pt}
 .sec{break-before:page}
 .kicker{font-size:7.6pt;letter-spacing:.14em;text-transform:uppercase;color:var(--olive);font-weight:600;margin-bottom:3pt}
 .lead{color:var(--mute);margin-bottom:10pt}
-table{width:100%;border-collapse:collapse;margin:6pt 0 10pt;font-size:8.8pt;break-inside:avoid}
+table{width:100%;border-collapse:collapse;margin:6pt 0 10pt;font-size:8.8pt}
+tr{break-inside:avoid}
 th{text-align:left;font-weight:600;color:var(--mute);font-size:7.6pt;letter-spacing:.06em;text-transform:uppercase;border-bottom:1.2pt solid var(--brand);padding:5pt 6pt}
 td{border-bottom:.6pt solid var(--line);padding:5pt 6pt;vertical-align:top}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -56,95 +57,27 @@ footer{position:fixed;bottom:-10mm;left:0;right:0;font-size:7pt;color:var(--mute
 </head>
 <body>
 
-<!-- COVER -->
-<section class="cover">
-  <div>
-    <img class="logo" src="fuo-logo-brown.svg" alt="FUO">
-  </div>
+<section class="cover" style="height:auto;min-height:0;display:block">
+  <img class="logo" src="fuo-logo-brown.svg" alt="FUO" style="width:96pt;margin-bottom:18pt">
   <div class="band">
-    <div class="kicker" style="color:var(--gold)">Prepared for Paystack · Merchant review</div>
+    <div class="kicker" style="color:var(--gold)">FUO (Pty) Ltd · fuo.africa</div>
     <h1>Pricing structure, flow of funds and refund policy</h1>
-    <p>FUO is a South African ride-hailing and delivery platform. This document sets out how riders are charged, how money moves from a rider's card to FUO and on to drivers, and how cancellations, refunds and chargebacks are handled.</p>
+    <p>How FUO riders are charged, how money moves from the rider to FUO and to drivers, and how cancellations, refunds and chargebacks are handled. All amounts are in South African rand (ZAR). FUO is cashless: riders pay by card or FUO Wallet.</p>
   </div>
-  <div>
-    <div class="meta">
-      <div><b>Company</b>FUO (Pty) Ltd<br>Reg. no. [to be added]<br>VAT: not yet registered</div>
-      <div><b>Contact</b>help@fuo.co.za<br>Address: [to be added]</div>
-      <div><b>Document</b>Version 1.0 · 18 December 2026<br>Currency: South African rand (ZAR)</div>
-    </div>
-    <div class="note" style="margin-top:14pt">
-      <b>How to read this document.</b> Each rule carries a label:
-      <span class="tag t-set">Set</span> configured in the FUO platform today;
-      <span class="tag t-prop">Proposed</span> FUO's intended policy, not yet built into the platform;
-      <span class="tag t-open">To confirm</span> a decision still open, or a question for Paystack.
-      FUO has not launched publicly yet and processes no live payments. The figures are the platform's current settings and FUO may change them before launch.
-    </div>
-  </div>
-</section>
+  <p class="small" style="margin-top:8pt">Version 1.0 · 18 December 2026 · FUO's prices may change before launch.</p>
 
-<!-- 1. OVERVIEW -->
-<section class="sec">
-  <div class="kicker">Section 1</div>
-  <h2>Business overview</h2>
-  <p class="lead">FUO connects riders with independent, vetted drivers. The rider pays FUO; FUO keeps a platform fee and pays the driver's share to the driver.</p>
-
-  <div class="grid2">
-    <div class="card">
-      <h3>What FUO sells</h3>
-      <ul>
-        <li><b>Rides:</b> FUO Saver, Economy, Premium, Business, FUO Electric</li>
-        <li><b>Group transport:</b> Shuttle and Executive Shuttle, including hire by the hour or day</li>
-        <li><b>Drive My Car:</b> a FUO driver drives the customer's own car</li>
-        <li><b>Deliveries:</b> FUO Parcel, Bike, Open Bakkie and Van</li>
-        <li><b>FUO VIP Escort:</b> escort vehicles from licensed security companies</li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>Who pays and how</h3>
-      <ul>
-        <li><b>Riders</b> pay by bank card or from their FUO Wallet, which they top up by card <span class="tag t-set">Set</span></li>
-        <li><b>Company accounts</b> pay on a monthly invoice by EFT; no card is charged <span class="tag t-set">Set</span></li>
-        <li><b>Cash is not accepted.</b> FUO is cashless, and the platform refuses cash bookings <span class="tag t-set">Set</span></li>
-        <li><b>Drivers</b> are paid weekly to a bank account that FUO has verified <span class="tag t-set">Set</span></li>
-      </ul>
-    </div>
-  </div>
-
-  <h3>Typical transaction sizes</h3>
-  <table>
-    <tr><th>Example</th><th class="n">Rider pays</th></tr>
-    <tr><td>FUO Saver, 5 km</td><td class="n">R54.50</td></tr>
-    <tr><td>Economy, 10 km</td><td class="n">R125.00</td></tr>
-    <tr><td>Premium, 15 km</td><td class="n">R280.00</td></tr>
-    <tr><td>Business, 20 km</td><td class="n">R515.00</td></tr>
-    <tr><td>FUO VIP Escort, one escort vehicle, 20 km</td><td class="n">R2,900.00</td></tr>
-    <tr><td>FUO Wallet top-up, allowed range</td><td class="n">R20 to R5,000</td></tr>
-  </table>
-  <p class="small">The examples use normal demand and no extras. All prices include any VAT that applies. FUO is not VAT-registered yet, so it charges no VAT today.</p>
-
-  <h3>Status of the payment system</h3>
-  <table>
-    <tr><th>Part</th><th>Status</th></tr>
-    <tr><td>Fare engine, ledger, refunds, cancellation fees, payouts</td><td>Built. Tested against a test (mock) gateway; 371 automated tests pass.</td></tr>
-    <tr><td>Paystack connection (charges, refunds, transfers, webhook signature check)</td><td>Code written. <b>Not yet run against the Paystack test environment.</b> That is the next step once FUO has test keys.</td></tr>
-    <tr><td>Live payments</td><td>Switched off. The platform will not take live payments until test and live are separately approved.</td></tr>
-  </table>
-</section>
-
-<!-- 2. PRICING -->
-<section class="sec">
-  <div class="kicker">Section 2</div>
+  <div class="kicker" style="margin-top:14pt">Section 1</div>
   <h2>Pricing structure</h2>
-  <p class="lead">The rider sees the price before booking. FUO prices upfront: the price shown is what the rider pays, unless they add stops, change the destination, have the driver wait, or incur tolls during the trip.</p>
+  <p class="lead">The rider sees the price before booking and pays that price. It changes only if the rider adds stops, changes the destination, keeps the driver waiting, or the route has tolls.</p>
 
-  <h3>2.1 Fare formula <span class="tag t-set">Set</span></h3>
+  <h3>1.1 Fare formula</h3>
   <div class="note">
     <b>Fare = (base fare + distance in km × rate per km) × demand level</b><br>
-    + traffic delay (R1 per minute, capped at 15% of the fare) + extras.<br>
-    Then FUO applies the class's minimum fare and rounds to the nearest R0.50. A quote is valid for 2 minutes and is signed by the server, so the app cannot alter it.
+    + traffic delay (R1 per minute, at most 15% of the fare) + extras.<br>
+    The class's minimum fare applies, and the fare is rounded to the nearest R0.50. A price quote is valid for 2 minutes.
   </div>
 
-  <h3>2.2 Rates by service <span class="tag t-set">Set</span></h3>
+  <h3>1.2 Rates by service</h3>
   <table>
     <tr><th>Service</th><th class="n">Base fare</th><th class="n">Per km</th><th class="n">Minimum fare</th></tr>
     <tr><td>FUO Saver</td><td class="n">R12.00</td><td class="n">R8.50</td><td class="n">R20.00</td></tr>
@@ -155,250 +88,164 @@ footer{position:fixed;bottom:-10mm;left:0;right:0;font-size:7pt;color:var(--mute
     <tr><td>Shuttle (up to 8 people: −18%)</td><td class="n">R30.00</td><td class="n">R19.00</td><td class="n">R50.00</td></tr>
     <tr><td>Executive Shuttle</td><td class="n">R90.00</td><td class="n">R27.00</td><td class="n">R120.00</td></tr>
     <tr><td>Drive My Car</td><td class="n">R80.00</td><td class="n">R14.00</td><td class="n">R100.00</td></tr>
-    <tr><td>FUO VIP Escort (per booking + per escort vehicle)</td><td class="n">R2,000.00</td><td class="n">R45.00</td><td class="n">n/a</td></tr>
+    <tr><td>FUO VIP Escort (per booking; per km per escort vehicle)</td><td class="n">R2,000.00</td><td class="n">R45.00</td><td class="n">R2,000.00</td></tr>
     <tr><td>FUO Parcel</td><td class="n">R15.00</td><td class="n">R7.00</td><td class="n">R25.00</td></tr>
     <tr><td>Bike Parcel</td><td class="n">R10.00</td><td class="n">R5.00</td><td class="n">R18.00</td></tr>
     <tr><td>Open Bakkie Parcel</td><td class="n">R40.00</td><td class="n">R16.00</td><td class="n">R60.00</td></tr>
     <tr><td>Van Parcel</td><td class="n">R50.00</td><td class="n">R20.00</td><td class="n">R80.00</td></tr>
   </table>
-
-</section>
-
-<section class="sec">
-  <h3 style="margin-top:0">2.3 Hire by the hour or day (Executive and Shuttle) <span class="tag t-set">Set</span></h3>
+  <h3>1.3 Hire by the hour or day (Executive and Shuttle)</h3>
   <table>
     <tr><th>Item</th><th class="n">Price</th></tr>
     <tr><td>Executive, per hour</td><td class="n">R450.00</td></tr>
-    <tr><td>Shuttle up to 8 people / 9 to 13 people, per hour</td><td class="n">R320.00 / R380.00</td></tr>
+    <tr><td>Shuttle, up to 8 people / 9 to 13 people, per hour</td><td class="n">R320.00 / R380.00</td></tr>
     <tr><td>Overnight, per night</td><td class="n">R850.00</td></tr>
-    <tr><td>Included distance per day, then extra km (Executive / Shuttle)</td><td class="n">150 km, then R11.00 / R9.00</td></tr>
+    <tr><td>Included distance per day, then per extra km (Executive / Shuttle)</td><td class="n">150 km, then R11.00 / R9.00</td></tr>
     <tr><td>Discount for 3+ days / 7+ days</td><td class="n">5% / 10%</td></tr>
     <tr><td>Overtime</td><td class="n">1.25 × hourly rate</td></tr>
   </table>
-  <h3>2.4 Extras <span class="tag t-set">Set</span></h3>
+
+  <h3>1.4 Extras</h3>
   <table>
-    <tr><th>Extra</th><th class="n">Price</th><th>Who receives it</th></tr>
-    <tr><td>Waiting fee (rider not ready, charged once the driver has waited)</td><td class="n">R10.00</td><td>100% driver</td></tr>
+    <tr><th>Extra</th><th class="n">Price</th><th>Goes to</th></tr>
+    <tr><td>Waiting fee (rider not ready after the free waiting time)</td><td class="n">R10.00</td><td>100% driver</td></tr>
     <tr><td>Tolls on the route</td><td class="n">At cost</td><td>100% driver</td></tr>
-    <tr><td>Tip (optional, chosen by the rider)</td><td class="n">Rider's choice</td><td>100% driver</td></tr>
+    <tr><td>Tip (optional)</td><td class="n">Rider's choice</td><td>100% driver</td></tr>
     <tr><td>Child seat</td><td class="n">R30.00</td><td>Part of the fare</td></tr>
     <tr><td>Travelling with a pet</td><td class="n">R25.00</td><td>Part of the fare</td></tr>
     <tr><td>Lost item delivered back to the rider</td><td class="n">R40.00</td><td>Part of the fare</td></tr>
-    <tr><td>FUO Assist (riders who need help) and FUO Women (women drivers)</td><td class="n">No extra charge</td><td>n/a</td></tr>
+    <tr><td>FUO Assist and FUO Women</td><td class="n">No extra charge</td><td>n/a</td></tr>
   </table>
 
-  <h3>2.5 Demand pricing, with limits <span class="tag t-set">Set</span></h3>
-  <p>When there are more requests than drivers, the fare can rise by a fixed step. These limits apply:</p>
+  <h3>1.5 Demand pricing</h3>
   <table>
     <tr><th>Demand level</th><th class="n">Low</th><th class="n">Normal</th><th class="n">Moderate</th><th class="n">High</th><th class="n">Very high</th><th class="n">Exceptional</th></tr>
     <tr><td>Multiplier</td><td class="n">0.95×</td><td class="n">1.00×</td><td class="n">1.10×</td><td class="n">1.20×</td><td class="n">1.35×</td><td class="n">1.50×</td></tr>
   </table>
   <ul>
-    <li>The highest level is 1.5× in normal use. The system will never go above 2.0×, and each city can set a lower cap.</li>
-    <li>The level moves by at most one step every 5 minutes, so prices cannot jump suddenly.</li>
-    <li>When the price is 10% or more above normal, the rider is told before booking.</li>
-    <li>FUO VIP Escort is never demand-priced.</li>
-    <li>The price is locked at booking. A change in demand during the trip does not change it.</li>
+    <li>Never above 2.0×; each city can set a lower cap.</li>
+    <li>The level moves at most one step every 5 minutes.</li>
+    <li>The rider is told before booking when the price is 10% or more above normal.</li>
+    <li>The price is locked at booking. FUO VIP Escort is never demand-priced.</li>
   </ul>
 
-</section>
-
-<section class="sec">
-  <h3 style="margin-top:0">2.6 FUO's fee and the driver's share</h3>
+  <h3 style="break-before:page;margin-top:0">1.6 FUO's fee and the driver's share</h3>
   <table>
-    <tr><th>Rule</th><th>FUO fee</th><th>Driver keeps</th><th>Status</th></tr>
-    <tr><td>Launch offer: a new driver's first 20 trips</td><td>10%</td><td>90%</td><td><span class="tag t-set">Set</span></td></tr>
-    <tr><td>Standard, from trip 21</td><td>20%</td><td>80%</td><td><span class="tag t-set">Set</span> <span class="tag t-open">To confirm</span></td></tr>
-    <tr><td>Waiting fees, tolls and tips</td><td>0%</td><td>100%</td><td><span class="tag t-set">Set</span></td></tr>
-    <tr><td>Promo codes and referral credits (R50)</td><td colspan="2">FUO pays the discount. The driver's share is worked out on the full fare.</td><td><span class="tag t-set">Set</span></td></tr>
-    <tr><td>Minimum driver earnings per trip</td><td colspan="2">R15.00</td><td><span class="tag t-set">Set</span></td></tr>
+    <tr><th>Rule</th><th class="n">FUO fee</th><th class="n">Driver keeps</th></tr>
+    <tr><td>Launch offer: a new driver's first 20 trips</td><td class="n">10%</td><td class="n">90%</td></tr>
+    <tr><td>Standard, from trip 21</td><td class="n">20%</td><td class="n">80%</td></tr>
+    <tr><td>Waiting fees, tolls and tips</td><td class="n">0%</td><td class="n">100%</td></tr>
   </table>
-  <p class="small"><b>To confirm:</b> FUO's driver campaign offers drivers 82% (an 18% fee) from trip 21, but the platform is set to 80% (20%). FUO will settle on one figure before going live. Either way the money flows the same way.</p>
+  <p class="small">Promo codes and referral credits (R50) are paid by FUO; the driver's share is always on the full fare. Paystack's processing fee is paid by FUO from its own fee and never reduces the driver's share. Minimum driver earnings: R15 per trip.</p>
 
-  <h3>2.7 Worked example: Economy, 10 km, normal demand</h3>
+  <h3>1.7 Worked example: Economy, 10 km, normal demand</h3>
   <table>
     <tr><th>Line</th><th class="n">Standard</th><th class="n">Launch offer</th></tr>
     <tr><td>Fare: R15.00 + 10 km × R11.00</td><td class="n">R125.00</td><td class="n">R125.00</td></tr>
-    <tr><td>Tip added by the rider</td><td class="n">R20.00</td><td class="n">R20.00</td></tr>
-    <tr class="total"><td>Rider's card is charged</td><td class="n">R145.00</td><td class="n">R145.00</td></tr>
-    <tr><td>FUO fee (20% / 10% of the fare)</td><td class="n">R25.00</td><td class="n">R12.50</td></tr>
-    <tr><td>Driver's share (80% / 90% of the fare + 100% of the tip)</td><td class="n">R120.00</td><td class="n">R132.50</td></tr>
-    <tr><td>Paystack processing fee</td><td class="n" colspan="2">Paid by FUO out of its own fee. The driver's share is never reduced.</td></tr>
+    <tr><td>Tip</td><td class="n">R20.00</td><td class="n">R20.00</td></tr>
+    <tr class="total"><td>Rider pays</td><td class="n">R145.00</td><td class="n">R145.00</td></tr>
+    <tr><td>FUO fee</td><td class="n">R25.00</td><td class="n">R12.50</td></tr>
+    <tr><td>Driver receives (share of fare + full tip)</td><td class="n">R120.00</td><td class="n">R132.50</td></tr>
   </table>
 </section>
 
-<!-- 3. FLOW OF FUNDS -->
 <section class="sec">
-  <div class="kicker">Section 3</div>
+  <div class="kicker">Section 2</div>
   <h2>Flow of funds</h2>
-  <p class="lead">FUO is the merchant of record. Paystack settles to FUO's business bank account. FUO records what it owes each driver in its own ledger and pays drivers weekly. Drivers are never paid before the rider's payment is confirmed.</p>
+  <p class="lead">FUO is the merchant of record. Paystack settles to FUO's business bank account. FUO records what it owes each driver in its own ledger and pays drivers weekly. A driver is never paid before the rider's payment is confirmed.</p>
 
   <div class="flow">
-    <div class="step"><div class="who">Rider</div><b>Books a trip</b>Sees the fare and confirms. The card is a saved Paystack token.</div>
+    <div class="step"><div class="who">Rider</div><b>Books a trip</b>Sees the fare and confirms, using a card saved with Paystack.</div>
     <div class="arrow">→</div>
-    <div class="step money"><div class="who">Paystack</div><b>Charges the card</b>3-D Secure where the bank asks for it. Sends FUO a signed webhook.</div>
+    <div class="step money"><div class="who">Paystack</div><b>Charges the card</b>When the trip ends. 3-D Secure where the bank asks for it.</div>
     <div class="arrow">→</div>
-    <div class="step money"><div class="who">FUO account</div><b>Settlement</b>Paystack pays out to FUO's bank account, less processing fees.</div>
+    <div class="step money"><div class="who">FUO account</div><b>Settlement</b>Paystack pays out to FUO's bank account, less fees.</div>
     <div class="arrow">→</div>
-    <div class="step"><div class="who">FUO ledger</div><b>Driver payable</b>The driver's share is held for 48 hours, then becomes available.</div>
+    <div class="step"><div class="who">FUO ledger</div><b>Driver earnings</b>Held for 48 hours, then available for payout.</div>
     <div class="arrow">→</div>
-    <div class="step money"><div class="who">Driver</div><b>Weekly payout</b>Paid to a verified bank account; minimum R100.</div>
+    <div class="step money"><div class="who">Driver</div><b>Weekly payout</b>To a verified bank account; minimum R100.</div>
   </div>
 
-  <h3>3.1 Step by step</h3>
+  <h3>2.1 Step by step</h3>
   <ol>
-    <li><b>Card saved.</b> The rider adds a card through Paystack. FUO stores only Paystack's token, the card brand, the last 4 digits and the expiry date. <span class="tag t-set">Set</span></li>
-    <li><b>Booking.</b> The server works out the fare. No driver is offered the trip until the payment step is confirmed by the server, not by the app. <span class="tag t-set">Set</span></li>
-    <li><b>Trip ends.</b> The server works out the final fare: the quoted price, plus any stops, waiting fee or tolls the rider added. It then charges the card. <span class="tag t-set">Set</span></li>
-    <li><b>Confirmation.</b> A trip is marked paid only when Paystack confirms it. FUO checks that confirmation with a signed webhook (HMAC-SHA512 on <i>x-paystack-signature</i>) or by asking Paystack directly. A success message in the app is never enough. <span class="tag t-set">Set</span></li>
-    <li><b>Ledger entry.</b> FUO books each payment once, in a double-entry ledger: the gateway clearing account on one side; the driver's payable account (driver share, tips, waiting fees, tolls) and FUO revenue (platform fee) on the other. Paystack's fee is booked as FUO's cost. <span class="tag t-set">Set</span></li>
-    <li><b>Clearing period.</b> The driver's earnings become available 48 hours after the trip, which leaves time for refunds and disputes. <span class="tag t-set">Set</span></li>
-    <li><b>Payout.</b> Each week FUO's finance team runs the payout: one payment per driver owed R100 or more. Payouts go by Paystack Transfer or by a bank bulk-payment file. A payout run above R5,000 in total needs a second approval code. <span class="tag t-set">Set</span></li>
-    <li><b>Reconciliation.</b> FUO imports Paystack's settlement report and compares it with its own records. Nothing is changed automatically; any mismatch is listed for the finance team to review. <span class="tag t-set">Set</span></li>
+    <li><b>Card saved.</b> The rider adds a card on Paystack's secure form. FUO keeps only Paystack's token, the card brand, the last 4 digits and the expiry date.</li>
+    <li><b>Booking.</b> FUO's server works out the fare and shows it to the rider before they confirm.</li>
+    <li><b>Trip ends.</b> The server works out the final fare (the quoted price plus any stops, waiting fee or tolls) and charges the saved card through Paystack.</li>
+    <li><b>Confirmation.</b> The trip is marked paid only when Paystack confirms the payment, by a signed webhook or a direct check with Paystack.</li>
+    <li><b>Split of the money.</b> FUO records each payment once: the driver's share, tips, waiting fees and tolls go to the driver's earnings; the platform fee is FUO's revenue; Paystack's fee is FUO's cost.</li>
+    <li><b>Clearing period.</b> The driver's earnings become available 48 hours after the trip, which leaves time for refunds and disputes.</li>
+    <li><b>Payout.</b> Each week FUO pays every driver owed R100 or more, by Paystack Transfer or bank payment, to a bank account FUO has verified.</li>
+    <li><b>Reconciliation.</b> FUO compares Paystack's settlement report with its own records, and its finance team reviews any difference.</li>
   </ol>
 
-  <h3>3.2 Other ways money comes in</h3>
+  <h3>2.2 Other payment types</h3>
   <table>
-    <tr><th>Case</th><th>How it is handled</th></tr>
-    <tr><td>FUO Wallet</td><td>The rider tops up by card (R20 to R5,000). Trips paid from the wallet do not touch the card. The wallet balance is FUO's liability to the rider and is shown in the ledger.</td></tr>
-    <tr><td>Split fare (up to 4 other people)</td><td>Each person agrees and pays their own share with their own card. A share declined or unpaid after 24 hours is charged to the person who booked. Nobody is charged without agreeing to it. The driver is paid the full fare either way.</td></tr>
-    <tr><td>Company accounts</td><td>Trips go on a monthly invoice, paid by EFT. No card is involved.</td></tr>
-    <tr><td>Extra charge at the end fails</td><td>The unpaid amount is recorded as owed and the trip is not marked paid. The rider must settle it ("Pay now") before booking again.</td></tr>
+    <tr><th>Case</th><th>How it works</th></tr>
+    <tr><td>FUO Wallet</td><td>The rider tops up by card (R20 to R5,000) and can pay trips from the balance.</td></tr>
+    <tr><td>Split fare</td><td>Up to 4 other people each agree and pay their own share with their own card. A share declined or unpaid after 24 hours is charged to the person who booked. The driver is paid the full fare either way.</td></tr>
+    <tr><td>Company accounts</td><td>Trips go on a monthly invoice, paid by EFT.</td></tr>
+    <tr><td>Payment fails</td><td>The amount is recorded as owed. The rider must pay it before booking again.</td></tr>
   </table>
-</section>
 
-<section class="sec">
-  <h3 style="margin-top:0">3.3 Card holds: the main question for Paystack <span class="tag t-open">To confirm</span></h3>
-  <p>FUO's preferred design is the one riders know from other ride-hailing apps: <b>reserve</b> the estimated fare on the card at booking, then <b>charge</b> only the final fare when the trip ends and release the rest. FUO's platform supports this design today, but as far as FUO knows, Paystack does not offer card pre-authorisation for South African merchants. FUO would like Paystack to confirm which model applies:</p>
-  <div class="grid2">
-    <div class="card">
-      <h3>Option A: reserve, then charge</h3>
-      <p>If Paystack can pre-authorise cards for FUO:</p>
-      <ul>
-        <li>Reserve the estimated fare at booking</li>
-        <li>Charge the final fare at the end and release the difference</li>
-        <li>Cancelled with no fee: release everything</li>
-        <li>Cancelled with a fee: charge only the fee</li>
-      </ul>
-      <p class="small">FUO's platform already supports this, with a test gateway.</p>
-    </div>
-    <div class="card">
-      <h3>Option B: check the card, then charge at the end</h3>
-      <p>If Paystack has no pre-authorisation:</p>
-      <ul>
-        <li>The card is checked and saved when it is added (Paystack's card check, refunded)</li>
-        <li>The final fare is charged to the saved card when the trip ends</li>
-        <li>Risk controls: new riders verified first; payment attempts limited; riders who owe money cannot book; trip value limits for new cards</li>
-      </ul>
-      <p class="small">This would need a small change in FUO's platform. FUO would make it before going live.</p>
-    </div>
-  </div>
-
-  <h3>3.4 What FUO records against each payment</h3>
-  <p>Every payment carries a unique reference (an idempotency key), so a retry cannot charge the rider twice. FUO records every status change: payment started, paid, failed, refund pending, refunded, disputed, chargeback. If the network fails, the payment stays "pending" and is retried automatically; FUO never assumes it succeeded.</p>
-
-  <h3>3.5 Security and compliance <span class="tag t-set">Set</span></h3>
+  <h3>2.3 Safeguards</h3>
   <ul>
-    <li>FUO never stores card numbers, CVV codes, card PINs or banking passwords. Card details are entered on Paystack's secure form.</li>
-    <li>Paystack secret keys are kept only on FUO's servers, never in the rider or driver apps.</li>
-    <li>Test and live keys are kept completely separate. Live payments stay switched off until FUO approves them.</li>
-    <li>Driver bank account numbers are stored encrypted; FUO staff see only the last 4 digits. A bank account is verified before any payout.</li>
-    <li>Refunds above R1,000, payout runs above R5,000 and decisions on disputes need a second approval code. Every finance action is logged.</li>
-    <li>Fraud checks: too many declined cards in a short time, or many different cards failing on one account, block the account and flag it for the finance team.</li>
-    <li>Riders' identity is verified before certain trips (and drivers are fully vetted before they can accept trips), which reduces fraud and stolen-card use.</li>
+    <li>FUO never stores card numbers, CVV codes, card PINs or banking passwords.</li>
+    <li>Paystack secret keys are kept only on FUO's servers, never in the apps. Test and live accounts are kept separate.</li>
+    <li>Every payment has a unique reference, so a retry can never charge a rider twice.</li>
+    <li>Large refunds and payout runs need a second approval, and every finance action is logged.</li>
   </ul>
 </section>
 
-<!-- 4. REFUNDS -->
 <section class="sec">
-  <div class="kicker">Section 4</div>
-  <h2>Cancellations, refunds and chargebacks</h2>
-  <p class="lead">The aim is that the rider is charged fairly and the driver is not left out of pocket for a trip the rider cancelled late.</p>
+  <div class="kicker">Section 3</div>
+  <h2>Refund policy</h2>
+  <p class="lead">Riders are charged fairly, and drivers are not left out of pocket when a rider cancels late.</p>
 
-  <h3>4.1 Cancellation fees <span class="tag t-set">Set</span></h3>
+  <h3>3.1 Cancellation and no-show fees</h3>
   <table>
     <tr><th>Situation</th><th class="n">Fee</th></tr>
     <tr><td>Rider cancels before a driver accepts, or within 2 minutes of acceptance</td><td class="n">Free</td></tr>
     <tr><td>Rider cancels more than 2 minutes after acceptance, or after the driver has arrived</td><td class="n">R30.00</td></tr>
-    <tr><td>Rider does not come: the driver has waited 5 minutes at the pickup point (no-show)</td><td class="n">R30.00</td></tr>
-    <tr><td>Rider cancels because they felt unsafe</td><td class="n">Free</td></tr>
-    <tr><td>Rider cancels because the driver is late</td><td class="n">Free</td></tr>
-    <tr><td>Rider cancels because the driver asked them to (first 2 times in 30 days; the driver is reviewed)</td><td class="n">Free</td></tr>
-    <tr><td>Driver cancels (not a no-show)</td><td class="n">Free; FUO finds another driver</td></tr>
+    <tr><td>No-show: the driver waited 5 minutes at the pickup point</td><td class="n">R30.00</td></tr>
+    <tr><td>Rider cancels because they felt unsafe, or because the driver is late</td><td class="n">Free</td></tr>
+    <tr><td>Rider cancels because the driver asked them to</td><td class="n">Free</td></tr>
+    <tr><td>Driver cancels</td><td class="n">Free; FUO finds another driver</td></tr>
   </table>
-  <p>A cancellation fee is shared like a fare: 80% to the driver and 20% to FUO (on the current setting). The rider gets a receipt for it. It is charged at most once per trip.</p>
+  <p class="small">The fee is shared like a fare (80% driver, 20% FUO), is charged at most once per trip, and comes with a receipt.</p>
 
-  <h3>4.2 When a rider gets a refund <span class="tag t-prop">Proposed</span></h3>
+  <h3>3.2 When a rider gets a refund</h3>
   <table>
     <tr><th>Reason</th><th>Refund</th></tr>
     <tr><td>Charged twice, or charged for a trip that did not happen</td><td>Full refund of the wrong charge</td></tr>
-    <tr><td>The driver took a much longer route than the one agreed, or ended the trip early</td><td>The difference from the fair fare</td></tr>
-    <tr><td>A cancellation or no-show fee charged wrongly (for example, the driver never arrived)</td><td>Full refund of the fee</td></tr>
+    <tr><td>The driver took a much longer route than agreed, or ended the trip early</td><td>The difference from the fair fare</td></tr>
+    <tr><td>A cancellation or no-show fee charged wrongly</td><td>Full refund of the fee</td></tr>
     <tr><td>Safety incident reported and confirmed by FUO</td><td>Full refund of the trip</td></tr>
-    <tr><td>Parcel lost or damaged in FUO's care</td><td>The delivery fee, plus a separate claim process for the item</td></tr>
-    <tr><td>Service far below standard (dirty vehicle, wrong vehicle class)</td><td>Partial refund, decided by the support team</td></tr>
-    <tr><td>Rider changed their mind after the trip, or chose the wrong pickup</td><td>Not refunded</td></tr>
+    <tr><td>Parcel lost or damaged in FUO's care</td><td>The delivery fee, plus a separate claim for the item</td></tr>
+    <tr><td>Service well below standard (for example, wrong vehicle class)</td><td>Partial refund, decided by FUO support</td></tr>
+    <tr><td>Rider changed their mind after the trip</td><td>No refund</td></tr>
   </table>
-  <p class="small">The rider asks for a refund in the app (Help, then the trip) or at help@fuo.co.za. <b>Proposed:</b> within 30 days of the trip. FUO aims to decide within 3 working days.</p>
-</section>
+  <p>Riders ask for a refund in the FUO app (Help, then the trip) within 30 days of the trip. FUO aims to decide within 3 working days.</p>
 
-<section class="sec">
-  <h3 style="margin-top:0">4.3 How a refund is paid <span class="tag t-set">Set</span></h3>
-  <ol>
-    <li>A FUO support or finance staff member issues the refund. It can be the full amount or part of it, but never more than the rider paid. Any refund above R1,000 needs a second approval code.</li>
-    <li><b>Card payments</b> are refunded to the same card through Paystack. The refund reference makes sure the same refund cannot be paid twice.</li>
-    <li><b>Wallet payments</b> go back to the FUO Wallet straight away. <b>Company trips</b> are credited on the next invoice.</li>
-    <li>While Paystack processes the refund, the trip shows "Refund pending". It changes to "Refunded" only when Paystack confirms the refund, by webhook or when FUO checks.</li>
-    <li>The rider gets a refund receipt and a notice. The time for money to reach the card depends on the rider's bank.</li>
-  </ol>
-
-  <h3>4.4 Who bears the refund <span class="tag t-set">Set</span></h3>
-  <p>A refund of a fare is shared in the same proportion as the fare: 80% comes from the driver's earnings and 20% from FUO (on the current setting). The driver sees the adjustment with its reason. <span class="tag t-prop">Proposed</span> When a refund is caused by FUO itself (for example a system error), FUO will pay the whole refund and leave the driver's earnings untouched. The 48-hour clearing period means most refunds are settled before the driver is paid.</p>
-
-  <h3>4.5 Chargebacks and disputes <span class="tag t-set">Set</span></h3>
+  <h3>3.3 How a refund is paid</h3>
   <ul>
-    <li>When Paystack notifies FUO of a dispute, FUO opens a dispute record, marks the payment "Disputed" and gathers its evidence.</li>
-    <li>Evidence FUO can send: the trip record with GPS route, pickup and drop-off times, the fare quote the rider accepted, receipts, in-app messages, and the rider's identity check status.</li>
-    <li><b>Won:</b> the payment returns to "Paid". <b>Lost:</b> it is booked as a chargeback. FUO bears the loss, and the rider's account is reviewed.</li>
-    <li>Closing a dispute needs a second approval code, and every step is logged.</li>
+    <li><b>Card payments</b> are refunded to the same card through Paystack. The trip shows "Refund pending" until Paystack confirms, then "Refunded", and the rider gets a refund receipt. How long the money takes to show depends on the rider's bank.</li>
+    <li><b>FUO Wallet payments</b> go back to the wallet straight away. <b>Company trips</b> are credited on the next invoice.</li>
+    <li>A refund can be full or partial, but never more than the rider paid. Refunds above R1,000 need a second approval.</li>
   </ul>
 
-  <h3>4.6 Holds and releases (if Option A applies)</h3>
-  <p>A released reservation is not a refund: the rider was never charged. The app says so in plain words: <i>"We reserved the estimated fare on your card. You'll only be charged the final fare. Any unused amount will be released."</i> How long the bank takes to release it depends on the rider's bank.</p>
+  <h3>3.4 Who bears a refund</h3>
+  <p>A fare refund is shared in the same proportion as the fare: 80% from the driver's earnings and 20% from FUO. If FUO caused the problem (for example a system error), FUO pays the whole refund. Because driver earnings clear after 48 hours, most refunds are settled before the driver is paid. A later refund is taken from the driver's next earnings, with the reason shown.</p>
 
-  <h3>4.7 Driver payouts and corrections</h3>
-  <p>A payout to the driver happens only from earnings that have cleared. If a refund or chargeback comes after the driver was paid, the driver's next earnings are reduced, with the reason shown. FUO does not take money from the driver's bank account.</p>
-</section>
-
-<!-- 5. QUESTIONS -->
-<section class="sec">
-  <div class="kicker">Section 5</div>
-  <h2>Questions for Paystack</h2>
-  <p class="lead">FUO would like to agree these points before it goes live.</p>
-  <table>
-    <tr><th style="width:4%">#</th><th>Question</th><th style="width:34%">Why FUO asks</th></tr>
-    <tr><td>1</td><td>Can Paystack pre-authorise a card (reserve now, charge later, release the rest) for a South African merchant? If not, is a saved-card charge at the end of the trip the recommended approach?</td><td>This decides between Option A and Option B in section 3.3.</td></tr>
-    <tr><td>2</td><td>Should FUO receive all funds and pay drivers itself (Transfers), or should drivers be subaccounts with split settlement?</td><td>Today FUO is designed to be the merchant of record and to pay drivers weekly.</td></tr>
-    <tr><td>3</td><td>What are FUO's processing fees for local cards, international cards and Transfers, and is there a monthly or volume pricing option?</td><td>FUO pays these fees out of its own platform fee.</td></tr>
-    <tr><td>4</td><td>What is the settlement schedule to FUO's bank account (T+1 or other), and are there any rolling reserves?</td><td>The 48-hour driver clearing period and the weekly payout depend on this.</td></tr>
-    <tr><td>5</td><td>How are refunds funded (from the settlement balance or from FUO's account), and what are the timelines?</td><td>FUO shows the rider the refund status.</td></tr>
-    <tr><td>6</td><td>How are disputes notified, and what is the deadline and the format for evidence?</td><td>FUO's evidence pack is ready (section 4.5).</td></tr>
-    <tr><td>7</td><td>Are Apple Pay and other wallets available to FUO, in addition to cards?</td><td>For a smoother checkout.</td></tr>
-    <tr><td>8</td><td>What does FUO need for KYC and onboarding (company documents, directors, website, policies)?</td><td>Company registration and the address are being finalised.</td></tr>
-  </table>
-
-  <h3>What FUO will complete before going live</h3>
+  <h3>3.5 Chargebacks and disputes</h3>
   <ul>
-    <li>Run the full payment, refund, transfer and webhook flow on Paystack's test environment, then a live pilot with a small number of trips.</li>
-    <li>Agree the final driver fee from trip 21 (80% or 82% to the driver).</li>
-    <li>Put the refund policy in this document into FUO's published Terms, after a legal review.</li>
-    <li>Add the company registration number, the address and (when registered) the VAT number to receipts and to this document.</li>
+    <li>When Paystack reports a dispute, FUO marks the payment as disputed and sends its evidence: the trip's GPS route, pickup and drop-off times, the price the rider accepted, receipts and in-app messages.</li>
+    <li>If FUO wins, the payment stands. If FUO loses, FUO bears the loss and reviews the rider's account.</li>
   </ul>
 
-  <div class="note" style="margin-top:16pt">
-    <b>Summary.</b> Riders pay by card or wallet; FUO is cashless. Paystack settles to FUO. FUO keeps 10% (on a driver's first 20 trips) or 20% of the fare, pays its own processing fees, and pays drivers weekly from a ledger after a 48-hour clearing period. Refunds go back to the card through Paystack and are shared between FUO and the driver in the same proportion as the fare.
+  <div class="note" style="margin-top:14pt">
+    <b>In short.</b> Riders pay by card or FUO Wallet; FUO is cashless. Paystack settles to FUO. FUO keeps 10% (a driver's first 20 trips) or 20% of the fare, pays the processing fees, and pays drivers weekly after a 48-hour clearing period. Refunds go back to the original card through Paystack.
   </div>
-  <p class="small" style="margin-top:14pt">FUO (Pty) Ltd · help@fuo.co.za · This document describes FUO's platform as of 18 December 2026. It is not an offer and may change before launch.</p>
+  <p class="small" style="margin-top:10pt">FUO (Pty) Ltd · fuo.africa</p>
 </section>
 
 </body>
