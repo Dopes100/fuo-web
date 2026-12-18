@@ -5,16 +5,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { font, radius, space, useTheme } from './theme';
 
 const LOGO = require('../assets/brand/fuo-logo.png');
+const LOGO_WHITE = require('../assets/brand/fuo-logo-white.png');
 /** Width ÷ height of the FUO logo (the client's own artwork). */
 export const LOGO_RATIO = 1320 / 366;
 
 /**
- * The FUO logo: the client's own artwork, as an image (never typed text). The image is already in the client's olive
- * (#78725A), so it looks the same on light screens, dark screens and photos; there is no other colour. On a photo,
- * darken the photo behind it (see the home screen) rather than changing the logo.
+ * The FUO logo: the client's own artwork, as an image (never typed text). The images are already coloured, so nothing
+ * is tinted in code. Olive (#78725A, the client's colour) everywhere, on light and dark screens. The one exception, the
+ * client's choice (18 Dec 2026): `white` over the photo on the passenger home screen. Use it nowhere else.
  */
-export function Logo({ height = 20, style }: { height?: number; style?: StyleProp<ImageStyle> }) {
-  return <Image source={LOGO} resizeMode="contain" accessible accessibilityRole="image" accessibilityLabel="FUO"
+export function Logo({ height = 20, white = false, style }: { height?: number; white?: boolean; style?: StyleProp<ImageStyle> }) {
+  return <Image source={white ? LOGO_WHITE : LOGO} resizeMode="contain" accessible accessibilityRole="image" accessibilityLabel="FUO"
     style={[{ height, width: height * LOGO_RATIO }, style]} />;
 }
 

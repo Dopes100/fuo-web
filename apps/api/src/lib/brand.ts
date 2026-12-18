@@ -1,7 +1,7 @@
 /**
  * The FUO logo: the client's own artwork (traced from the logo file they supplied, 13 Dec 2026). Every page, email and PDF
  * the API makes draws it from here, so there is only one logo. Never type "FUO." in a font in its place.
- * Always olive #78725A (the client's colour): on light, on dark and on photos. There is no white version.
+ * Olive #78725A (the client's colour) everywhere. The only white use is over the photo on the app's home screen.
  */
 export const LOGO_VIEWBOX = '0 -7 1320 366';
 export const LOGO_RATIO = 1320 / 366;
