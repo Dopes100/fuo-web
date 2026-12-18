@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { api, deviceInfo } from '../api';
 import { useSession } from '../session';
-import { T, Input, Button, Alert, Check, errMsg } from '../ui';
+import { T, Input, Button, Alert, Check, Logo, errMsg } from '../ui';
 import { ForceLight, carImages, font, space, useTheme } from '../theme';
 import { SocialButtons, type SocialResult } from '../social';
 import { COUNTRIES } from '../countries';
@@ -56,7 +56,7 @@ function WelcomeScene() {
   const pins: [string, string, string][] = [['10%', '30%', c.brand2], ['46%', '18%', c.ink], ['80%', '8%', c.brand2]];
   return (
     <View accessible accessibilityLabel="FUO cars driving on a road" style={{ flex: 1, overflow: 'hidden', backgroundColor: c.bg }}>
-      <Text style={{ position: 'absolute', left: 20, top: 18, color: c.brand2, fontFamily: font.medium, fontSize: 22, letterSpacing: 1 }}>FUO.</Text>
+      <Logo height={19} style={{ position: 'absolute', left: 20, top: 20 }} />
       {([['18%', '28%'], ['30%', '24%'], ['38%', '20%'], ['56%', '15%'], ['68%', '11%']] as const).map(([l, tp], i) => (
         <View key={i} style={{ position: 'absolute', left: l, top: tp, width: 6, height: 6, borderRadius: 3, backgroundColor: c.mut, opacity: 0.45 }} />
       ))}
@@ -197,7 +197,7 @@ function SignInScreen() {
   let body: React.ReactNode = null;
   if (step === 'home') body = (
     <>
-      <Text style={{ color: c.brand2, fontFamily: font.medium, fontSize: 24, letterSpacing: 1 }}>FUO.</Text>
+      <Logo height={21} />
       <View style={{ marginTop: space(8) }}>{head('Welcome to FUO', 'Your next journey starts here.')}</View>
       <View style={{ marginTop: space(4), gap: space(3) }}>
         {show.apple || show.google ? <SocialButtons show={show} onToken={onSocial} onError={setErr} busy={busy} /> : null}

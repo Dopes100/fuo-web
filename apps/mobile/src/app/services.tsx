@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../session';
 import { font, homeImages, radius, space, useTheme } from '../theme';
-import { T } from '../ui';
+import { Logo, T } from '../ui';
 import { NavBar } from '../nav';
 import { WomenOnlyNotice, isWoman } from '../women';
 
@@ -38,7 +38,7 @@ export default function Services() {
           <Text style={{ color: c.ink, fontSize: 18 }}>‹</Text>
         </Pressable>
         <View>
-          <T v="ey">FUO</T>
+          <Logo height={12} style={{ marginBottom: 5 }} />
           <T v="h2">Special services</T>
           <T v="sm" style={{ marginTop: 2 }}>Tap a service, then tell us where you're going.</T>
         </View>

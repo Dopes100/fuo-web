@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useSession } from '../session';
 import { font, homeImages, radius, space, useTheme } from '../theme';
-import { T } from '../ui';
+import { Logo, T } from '../ui';
 import { NavBar } from '../nav';
 import { SosPill } from '../sos';
 
@@ -37,7 +37,7 @@ export default function Home() {
       <ImageBackground source={homeImages.hero} resizeMode="cover" style={{ flex: 1, overflow: 'hidden' }} imageStyle={{ width: '100%', height: '100%' }}>
         <View style={{ flex: 1, paddingTop: inset.top + space(3), paddingHorizontal: space(5) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ color: '#fff', fontFamily: font.medium, fontSize: 30, letterSpacing: 1 }} accessibilityRole="header">FUO.</Text>
+            <Logo height={25} color="#fff" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <SosPill />
               <Pressable onPress={() => router.replace('/safety')} accessibilityRole="button" accessibilityLabel="Safety centre"

@@ -54,7 +54,7 @@ function showSignIn(msg) {
   clearInterval(badgeTimer);
   set($who, '');
   set($app, html`<div class="signin"><div class="card">
-    <svg class="logo" viewBox="0 -12 1322 384" role="img" aria-label="FUO"><g fill="currentColor"><path d="M0 0h356v52H58v46H0zM0 145h266v51H58v164H0z"/><path d="M405 0h58v200a137 112 0 0 0 274 0V0h58v200a195 160 0 0 1-390 0z"/><path fill-rule="evenodd" d="M1027 -8a189 188 0 1 0 0.01 0zM1027 49a131 131 0 1 1-0.01 0z"/><path d="M1262 304h58v56h-58z"/></g></svg>
+    <svg class="logo" viewBox="0 -7 1320 366" role="img" aria-label="FUO"><g fill="currentColor"><path d="M0 0H356.25V52.5H58.8V96.75H0ZM0 142H265.3V194.75H58.8V353.12H0Z"/><path d="M406.5 0V236.12C406.5 300.74 482.16 353.12 600.41 353.12C718.66 353.12 794.33 300.74 794.33 236.12V0H737.33V227.38C737.33 271.17 683.56 301.62 600.42 301.62C517.29 301.62 463.52 271.17 463.52 227.38V0Z"/><path fill-rule="evenodd" d="M1213.75 175.88C1213.75 278.81 1135.85 358.12 1026.12 358.12C916.4 358.12 838.5 278.81 838.5 175.88C838.5 72.94 916.4 -6.38 1026.12 -6.38C1135.85 -6.38 1213.75 72.94 1213.75 175.88ZM1156.62 176.12C1156.62 249.45 1105.05 305.38 1026.12 305.38C947.2 305.38 895.62 249.45 895.62 176.12C895.62 102.8 947.2 46.88 1026.12 46.88C1105.05 46.88 1156.62 102.8 1156.62 176.12Z"/><path d="M1260.75 299.8H1320V353.12H1260.75Z"/></g></svg>
     <h1>Staff sign-in</h1><p class="mut" style="margin-top:8px">For FUO staff: control room, help desk, approvals, payments and company accounts.</p>
     ${msg ? html`<div class="alert warn">${ic('alert')}<div class="sm">${msg}</div></div>` : ''}
     <form id="si" novalidate>

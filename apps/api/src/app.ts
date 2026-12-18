@@ -36,6 +36,7 @@ import { prelaunchRoutes } from './modules/prelaunch/routes.js';
 import { websiteRoutes } from './modules/website/routes.js';
 import { getawayRoutes } from './modules/getaway/routes.js';
 import { metricsText } from './lib/metrics.js';
+import { LOGO_PNG } from './lib/brand.js';
 
 export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: true, bodyLimit: 256 * 1024 });
@@ -92,6 +93,9 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
     reply.header('content-type', 'text/plain; version=0.0.4');
     return metricsText(ctx);
   });
+
+  // The FUO logo for emails (email apps do not show SVG). Public, cached for a day.
+  app.get('/brand/fuo-logo.png', async (_req, reply) => reply.type('image/png').header('cache-control', 'public, max-age=86400').send(LOGO_PNG));
 
   app.get('/health', async () => {
     const db = await ctx.db.query('SELECT 1').then(() => true).catch(() => false);

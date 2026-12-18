@@ -384,6 +384,7 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 |---|---|
 | `GET /health` | Database, Redis and the provider in use for each service (no sign-in) |
 | `GET /metrics` | Prometheus metrics. Off unless `METRICS_TOKEN` is set; send `Authorization: Bearer <token>` |
+| `GET /brand/fuo-logo.png` | The FUO logo as a PNG, used in emails (email apps do not show SVG). No sign-in, cached for a day |
 | `PUT/GET /v1/uploads/local/*` | Development file storage behind the signed links (not present when `STORAGE_PROVIDER=s3`) |
 | `GET /v1/ws` | WebSocket for live events |
 

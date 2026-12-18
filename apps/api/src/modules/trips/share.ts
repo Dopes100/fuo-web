@@ -9,6 +9,7 @@ import type { Ctx } from '../../context.js';
 import { one } from '../../db/pool.js';
 import { notFound } from '../../lib/errors.js';
 import { smsTo } from '../../lib/notify.js';
+import { LOGO_OLIVE, logoSvg } from '../../lib/brand.js';
 
 export const newTrackToken = () => randomBytes(12).toString('base64url');
 export const trackUrl = (ctx: Ctx, token: string) => `${ctx.cfg.PUBLIC_URL.replace(/\/$/, '')}/t/${token}`;
@@ -86,7 +87,7 @@ export const trackPage = (token: string) => `<!doctype html><html lang="en"><hea
 <title>FUO · Track</title><style>body{margin:0;font:15px/1.5 system-ui,-apple-system,sans-serif;background:#161410;color:#ebeae6}main{max-width:460px;margin:0 auto;padding:24px 18px}
 h1{font-weight:500;font-size:22px;margin:4px 0 2px}.mut{color:#a7a18b;font-size:13px}.card{background:#211e18;border-radius:16px;padding:14px 16px;margin-top:12px}
 .st{display:inline-block;padding:3px 10px;border-radius:99px;background:#b5ad8b;color:#1d1b15;font-size:12px}a.btn{display:block;text-align:center;margin-top:12px;padding:12px;border-radius:99px;background:#78725a;color:#fff;text-decoration:none}
-b{font-weight:500}</style></head><body><main><div class="mut">FUO</div><h1 id="h">Loading…</h1><div id="b"></div></main>
+b{font-weight:500}</style></head><body><main><div style="margin:2px 0 14px">${logoSvg(LOGO_OLIVE, 18)}</div><h1 id="h">Loading…</h1><div id="b"></div></main>
 <script>const S={requested:'Finding a driver',offered:'Finding a driver',accepted:'Driver on the way to pick up',arrived:'Driver at the pickup',in_progress:'On the way',completed:'Delivered',cancelled:'Cancelled',scheduled:'Scheduled',no_driver:'No driver found'};
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function go(){try{const r=await fetch('/v1/track/${token}');if(!r.ok){document.getElementById('h').textContent='This link has ended';document.getElementById('b').innerHTML='';return}const t=await r.json();

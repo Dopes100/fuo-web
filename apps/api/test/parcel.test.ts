@@ -79,6 +79,7 @@ describe('parcel sender / receiver', () => {
     const page = await t.app.inject({ method: 'GET', url: `/t/${token}` });
     expect(page.statusCode).toBe(200);
     expect(page.headers['content-type']).toContain('text/html');
+    expect(page.body).toContain('aria-label="FUO"'); // the FUO logo, drawn from the client's artwork
     expect((await t.call('GET', '/v1/track/not-a-real-token')).status).toBe(404);
   });
 

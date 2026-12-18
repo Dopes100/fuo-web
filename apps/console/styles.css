@@ -33,7 +33,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .top{background:var(--top);color:var(--bone);border-bottom:1px solid #ffffff10;position:sticky;top:0;z-index:10}
 .topin{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:16px;padding:10px max(3vw,16px);flex-wrap:wrap;min-height:62px}
 .wm{font-weight:800;font-size:26px;letter-spacing:-.03em;display:flex;align-items:center;gap:12px}
-.logo{display:block;height:24px;width:auto;flex:none}.wm .logo{height:26px;color:#a39c7e}
+.logo{display:block;height:24px;width:auto;flex:none}.wm .logo{height:26px;color:#78725A}
 .wm small{font-size:12px;font-weight:600;opacity:.6;letter-spacing:.14em;text-transform:uppercase;border-left:1px solid #ffffff30;padding-left:12px}
 .topr{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .who-top{display:flex;align-items:center;gap:10px;font-size:14px}
@@ -200,7 +200,7 @@ td .xs{display:block}
 /* Sign in */
 .signin{max-width:440px;margin:6vh auto 0}
 .signin .card{padding:26px}
-.signin .logo{height:30px;color:var(--brand2);margin-bottom:18px}
+.signin .logo{height:30px;color:#78725A;margin-bottom:18px}
 .signin h1{font-size:28px}
 
 /* Dialog */

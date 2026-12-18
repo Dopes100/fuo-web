@@ -1,8 +1,19 @@
 /** Shared building blocks in the FUO style (prototype: .btn.pri, .card, .ey, .alert). */
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, ImageStyle, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { font, radius, space, useTheme } from './theme';
+
+const LOGO = require('../assets/brand/fuo-logo.png');
+/** Width ÷ height of the FUO logo (the client's own artwork). */
+export const LOGO_RATIO = 1320 / 366;
+
+/** The FUO logo: the client's artwork as an image, never typed text. Olive on light and dark screens; pass color="#fff" on photos. */
+export function Logo({ height = 20, color, style }: { height?: number; color?: string; style?: StyleProp<ImageStyle> }) {
+  const { c } = useTheme();
+  return <Image source={LOGO} resizeMode="contain" accessible accessibilityRole="image" accessibilityLabel="FUO"
+    style={[{ height, width: height * LOGO_RATIO, tintColor: color ?? c.logo }, style]} />;
+}
 
 export function Screen({ children, scroll = true, pad = true }: { children: React.ReactNode; scroll?: boolean; pad?: boolean }) {
   const { c } = useTheme();

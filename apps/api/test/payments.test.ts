@@ -262,6 +262,14 @@ describe('receipts', () => {
     expect((await t.call('POST', `/v1/receipts/${number}/email`, tok.visa)).body.error.code).toBe('no_email');
     await t.db.query(`UPDATE users SET email = 'rider301@example.test' WHERE id = $1`, [ids.visa]);
     expect((await t.call('POST', `/v1/receipts/${number}/email`, tok.visa)).body).toMatchObject({ queued: true, to: 'r•••@example.test' });
+    // The email shows the FUO logo image (served by the API), not the letters "FUO." typed in a font.
+    const mail = (await t.db.query(`SELECT html FROM email_outbox WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [ids.visa])).rows[0].html as string;
+    expect(mail).toContain('/brand/fuo-logo.png');
+    expect(mail).not.toMatch(/>FUO\.</);
+    const logo = await t.app.inject({ method: 'GET', url: '/brand/fuo-logo.png' });
+    expect(logo.statusCode).toBe(200);
+    expect(logo.headers['content-type']).toBe('image/png');
+    expect(logo.rawPayload.subarray(1, 4).toString()).toBe('PNG');
     expect((await t.call('GET', `/v1/receipts/${number}`, tok.noinc)).status).toBe(404);
   });
 });

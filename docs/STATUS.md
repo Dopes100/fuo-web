@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 16 December 2026. Read this before planning work.
+Last updated: 18 December 2026. Read this before planning work.
 
 **In one line:** all the features of the prototype now have server code, database tables, app screens and automated tests. What is left needs FUO itself: contracts and keys for the outside providers (card payments, SMS, road maps, ID checks, calls, WhatsApp, flights, bank payouts), app store accounts, legal documents and an outside security test. Until the keys are added, those providers run in **test mode**.
 
@@ -354,6 +354,27 @@ Not done here: a map view (the console links to a map instead); payout bank file
 | `npm run doctor` setup check | Built, checked by hand (good setup, wrong database, Redis down, production mode) |
 | Website front end, content manager, confirmation SMS/email, console sign-ups page, bot check | Not built. Brief in `docs/website/` |
 | Pre-launch referral reward | Not built: codes only record who invited whom |
+
+## One FUO logo (18 Dec 2026)
+
+The client's own logo (supplied 13 Dec 2026) is now the only logo. It was redrawn as vectors from their file, and the
+redrawn version matches it to within the anti-aliased edge pixels. Olive `#78725A` on dark and light backgrounds,
+white only on photos. Files and rules: `design-reference/logo-pack/README.md`.
+
+| Where | Before | Now | Checked |
+|---|---|---|---|
+| App sign-in (welcome and "Welcome to FUO") | "FUO." typed in the Inter font | The logo image (`Logo` in `apps/mobile/src/ui.tsx`) | Web build, screenshots 23 and 24 in `docs/screenshots` |
+| App home (on the photo) | "FUO." typed, white | The logo, white | Web build, screenshot 25 |
+| App "Special services" heading | "FUO" typed as a small heading | The logo, small | Web build, light and dark |
+| App icon, Android adaptive icon, splash image, favicon, web icons | White logo on ink | Olive logo on ink, as in the client's dark version | Files only: needs a new app build to show on a phone |
+| PDF receipt | "FUO." typed in Helvetica | The logo drawn as vectors (`apps/api/src/lib/brand.ts`) | Rendered and checked |
+| Email receipt | "FUO." typed | Logo image from `GET /brand/fuo-logo.png` (alt text "FUO." if images are blocked) | Test: payments.test.ts |
+| Trip tracking page (`/t/...`) | "FUO" typed | The logo (inline SVG) | Test: parcel.test.ts |
+| Website, staff console, demo | Logo (slightly different curves); white or light olive on dark | The logo, olive | Screenshots |
+| Partner brief, pricing document, BRD, website brief | Logo in a darker brown `#5E5844` | The logo in the client's olive; PDFs made again, same page counts | Rendered and checked |
+
+Not changed: the videos already made (they show the same logo shape) and the older documents
+`design-reference/FUO-Product-Specification-v1.pdf` and the confidentiality forms. They change the next time they are made.
 
 ## Before launch: checklist
 
