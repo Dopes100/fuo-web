@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FUO Partner Brief</title>
+<style>
+@page{size:A4;margin:0}
+:root{--brand:#25221B;--olive:#78725A;--sand:#B5AD8B;--gold:#CDB877;--pink:#E7A3B9;--bg:#F6F4EE;--ink:#1E1B15;--mute:#68624F;--line:#E2DDD0}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:9.8pt;line-height:1.5}
+.page{width:210mm;height:297mm;padding:18mm 17mm 16mm;position:relative;break-after:page;overflow:hidden;background:#fff}
+.page:last-child{break-after:auto}
+h1{font-family:"Inter Display",Inter,sans-serif;font-size:40pt;line-height:1.02;letter-spacing:-.03em;margin:0;font-weight:700}
+h2{font-family:"Inter Display",Inter,sans-serif;font-size:22pt;line-height:1.1;letter-spacing:-.02em;margin:0 0 6pt;font-weight:700;color:var(--brand)}
+h3{font-size:11pt;margin:0 0 3pt;font-weight:700;color:var(--brand)}
+p{margin:0 0 6pt}
+.kicker{font-size:7.6pt;letter-spacing:.16em;text-transform:uppercase;color:var(--olive);font-weight:700;margin-bottom:5pt}
+.lead{font-size:11pt;color:var(--mute);margin-bottom:14pt;max-width:150mm}
+.foot{position:absolute;left:17mm;right:17mm;bottom:9mm;display:flex;justify-content:space-between;font-size:7pt;color:var(--mute);border-top:.6pt solid var(--line);padding-top:5pt}
+ul{margin:0;padding-left:13pt}li{margin:0 0 3pt}
+/* cover */
+.cover{background:var(--bg);padding:0}
+.cover .top{padding:18mm 17mm 0}
+.cover .logo{width:92pt}
+.cover h1{margin-top:22mm}
+.cover .sub{font-size:13pt;color:var(--mute);margin-top:10pt;max-width:120mm}
+.phones{position:absolute;left:0;right:0;bottom:30mm;display:flex;justify-content:center;gap:9mm;align-items:flex-end}
+.phone{width:44mm;border-radius:7mm;overflow:hidden;box-shadow:0 10pt 28pt rgba(37,34,27,.22);border:2.2mm solid #1A1813;background:#1A1813}
+.phone img{display:block;width:100%}
+.phone.mid{width:50mm;transform:translateY(-8mm)}
+.cover .bar{position:absolute;left:0;right:0;bottom:0;height:22mm;background:var(--brand);color:#EEE9DA;display:flex;align-items:center;justify-content:space-between;padding:0 17mm;font-size:9pt}
+.cover .bar b{color:var(--gold);letter-spacing:.12em;text-transform:uppercase;font-size:7.6pt}
+/* blocks */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9pt}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:9pt}
+.card{border:.8pt solid var(--line);border-radius:7pt;padding:10pt 11pt;background:#fff;break-inside:avoid}
+.card.soft{background:var(--bg);border-color:transparent}
+.card p{margin:0;color:#3a362c;font-size:9pt}
+.ico{width:20pt;height:20pt;border-radius:6pt;background:var(--brand);color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:9pt;margin-bottom:6pt}
+.stat{background:var(--brand);color:#fff;border-radius:7pt;padding:11pt 12pt}
+.stat b{display:block;font-family:"Inter Display",Inter;font-size:22pt;color:var(--gold);line-height:1.05;margin-bottom:3pt}
+.stat span{font-size:8.6pt;color:#D9D3BF}
+.partner{display:grid;grid-template-columns:44mm 1fr;gap:12pt;border-top:.8pt solid var(--line);padding:11pt 0;break-inside:avoid}
+.partner:first-of-type{border-top:0}
+.partner .pic{background:var(--bg);border-radius:7pt;height:30mm;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.partner .pic img{max-width:92%;max-height:92%}
+.partner .cols{display:grid;grid-template-columns:1fr 1fr;gap:10pt;margin-top:4pt;font-size:8.8pt}
+.partner .cols b{display:block;font-size:7.2pt;letter-spacing:.1em;text-transform:uppercase;color:var(--olive);margin-bottom:2pt}
+.partner ul{padding-left:11pt}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8pt;margin:4pt 0 16pt}
+.step{background:var(--bg);border-radius:7pt;padding:10pt}
+.step .n{width:18pt;height:18pt;border-radius:9pt;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:8pt;font-weight:700;margin-bottom:6pt}
+.step p{font-size:8.6pt;margin:0;color:#3a362c}
+.contact{background:var(--brand);color:#EEE9DA;border-radius:10pt;padding:18pt 20pt;display:flex;justify-content:space-between;align-items:center}
+.contact h2{color:#fff;margin:0 0 4pt}
+.contact .url{font-family:"Inter Display",Inter;font-size:20pt;color:var(--gold);font-weight:700}
+.feat{display:flex;gap:12pt;align-items:flex-start}
+.feat img{width:40mm;border-radius:5mm;border:1.6mm solid #1A1813;box-shadow:0 6pt 16pt rgba(37,34,27,.18)}
+.tbl{width:100%;border-collapse:collapse;font-size:8.8pt;margin-top:4pt}
+.tbl td{padding:5pt 6pt;border-bottom:.6pt solid var(--line);vertical-align:top}
+.tbl td:first-child{font-weight:600;width:38%}
+.small{font-size:7.8pt;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<!-- 1 COVER -->
+<section class="page cover">
+  <div class="top">
+    <img class="logo" src="fuo-logo-brown.svg" alt="FUO">
+    <div class="kicker" style="margin-top:20mm">Partner brief · 2026</div>
+    <h1>Ride safe.<br>Arrive calm.</h1>
+    <p class="sub">A safety-first, cashless ride-hailing and delivery platform for Africa. This brief is for businesses that would like to work with FUO.</p>
+  </div>
+  <div class="phones">
+    <div class="phone"><img src="img/app_book.webp" alt=""></div>
+    <div class="phone mid"><img src="img/app_welcome.webp" alt=""></div>
+    <div class="phone"><img src="img/scr_trippass.webp" alt=""></div>
+  </div>
+  <div class="bar"><span><b>FUO by Intellik Africa</b></span><span>fuo.africa</span></div>
+</section>
+
+<!-- 2 ABOUT -->
+<section class="page">
+  <div class="kicker">About FUO</div>
+  <h2>Rides people can trust.</h2>
+  <p class="lead">FUO was registered in 2024 with one goal: rides people can trust. E-hailing has seen too many reports of crime against riders and drivers. We built FUO around safety from the first tap.</p>
+
+  <div class="grid3" style="margin-bottom:16pt">
+    <div class="stat"><b>100%</b><span>cashless. Every fare is paid by card in the app, so there is no cash in the car.</span></div>
+    <div class="stat"><b>Upfront</b><span>prices. Riders see the fare before they book, and get a receipt after every trip.</span></div>
+    <div class="stat"><b>Checked</b><span>drivers. ID and face check, licence, PrDP and vehicle, before the first trip.</span></div>
+  </div>
+
+  <h3>Where we are</h3>
+  <p>FUO is launching soon, starting in South Africa and Zimbabwe, then growing across Africa and into Europe. Riders and drivers can pre-register now at fuo.africa. The app will be on the App Store and Google Play.</p>
+
+  <h3 style="margin-top:12pt">One app. Every way to get there.</h3>
+  <table class="tbl">
+    <tr><td>Everyday rides</td><td>FUO Saver, Economy, Premium, Business and FUO Electric</td></tr>
+    <tr><td>Chauffeur services</td><td>Executive and Shuttle, by the trip or hired for several days, with flight-aware airport pickups</td></tr>
+    <tr><td>Drive My Car</td><td>A checked FUO driver takes the customer home in their own car, with a support car following</td></tr>
+    <tr><td>VIP Escort</td><td>A chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked</td></tr>
+    <tr><td>FUO Women</td><td>Women passengers matched only with approved women drivers</td></tr>
+    <tr><td>Deliveries</td><td>FUO Parcel, Bike, Open Bakkie and Van, with photos and a drop-off code</td></tr>
+    <tr><td>Business travel</td><td>Company accounts with a monthly invoice and rules for ride class and hours</td></tr>
+  </table>
+  <div class="card soft" style="margin-top:16pt;display:flex;gap:14pt;align-items:center">
+    <img src="img/svc_women.webp" alt="" style="width:62mm">
+    <div><div class="kicker" style="color:#B0607A">FUO Women</div><h3 style="font-size:14pt">By women. For women.</h3>
+    <p>Women passengers, matched only with approved women drivers. See who is coming before pickup, confirm with a PIN, and share the trip with someone you trust.</p></div>
+  </div>
+  <div class="foot"><span>FUO by Intellik Africa · Partner brief</span><span>fuo.africa · 2</span></div>
+</section>
+
+<!-- 3 SAFETY -->
+<section class="page">
+  <div class="kicker">Safety on every trip</div>
+  <h2>Know who's coming. Every time.</h2>
+  <p class="lead">Partners join a platform where safety is built into every step of the trip, for riders and for drivers.</p>
+
+  <div class="feat" style="margin-bottom:14pt">
+    <img src="img/rider_safety.webp" alt="">
+    <div class="grid2" style="flex:1">
+      <div class="card"><div class="ico">1</div><h3>Route Lock</h3><p>The approved route is locked in before the trip. If the car leaves it, the app checks in with the rider straight away.</p></div>
+      <div class="card"><div class="ico">2</div><h3>PIN at pickup</h3><p>Only the driver with the rider's PIN can start the trip.</p></div>
+      <div class="card"><div class="ico">3</div><h3>Silent alert</h3><p>Give the PIN backwards and the trip looks normal, while FUO is quietly alerted.</p></div>
+      <div class="card"><div class="ico">4</div><h3>SOS on every screen</h3><p>Help is one tap away for the whole trip, with trusted contacts told where the rider is.</p></div>
+      <div class="card"><div class="ico">5</div><h3>Share the trip</h3><p>Family and friends follow the trip live.</p></div>
+      <div class="card"><div class="ico">6</div><h3>Private calls and chat</h3><p>Rider and driver talk without sharing numbers, translated into their own language.</p></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card soft"><h3>Safer for drivers</h3><p>No cash to carry, riders whose details are confirmed, and the same SOS and live-location tools.</p></div>
+    <div class="card soft"><h3>Easy for everyone</h3><p>Larger text, read-aloud messages and spoken trip updates for riders who need them. FUO Assist at no extra cost.</p></div>
+  </div>
+  <div class="foot"><span>FUO by Intellik Africa · Partner brief</span><span>fuo.africa · 3</span></div>
+</section>
+
+<!-- 4 PARTNERSHIPS -->
+<section class="page">
+  <div class="kicker">Partner with FUO</div>
+  <h2>Ways to work with us.</h2>
+  <p class="lead" style="margin-bottom:6pt">We work with businesses that share our standard of safety.</p>
+
+  <div class="partner">
+    <div class="pic"><img src="img/svc_escort.webp" alt=""></div>
+    <div><h3>Security companies</h3><p>PSIRA-licensed companies provide VIP Escort on FUO.</p>
+      <div class="cols"><div><b>You bring</b><ul><li>A valid PSIRA licence</li><li>Trained protection officers</li><li>Escort vehicles</li></ul></div>
+      <div><b>FUO provides</b><ul><li>Bookings from FUO customers</li><li>Payment through the app; no cash</li><li>Licence, officer and vehicle checks before the first booking</li></ul></div></div></div>
+  </div>
+
+  <div class="partner">
+    <div class="pic"><img src="img/svc_exec.webp" alt=""></div>
+    <div><h3>Fleet owners</h3><p>Put your cars and drivers on FUO.</p>
+      <div class="cols"><div><b>You bring</b><ul><li>Roadworthy vehicles</li><li>Drivers with a licence and PrDP</li></ul></div>
+      <div><b>FUO provides</b><ul><li>Trips for your drivers, day or night</li><li>Drivers keep 90% of each fare on their first 20 rides, then 80%; 100% of tips</li><li>Clear earnings and weekly payouts</li></ul></div></div></div>
+  </div>
+
+  <div class="partner">
+    <div class="pic"><img src="img/svc_dmc.webp" alt=""></div>
+    <div><h3>Businesses</h3><p>Safe, cashless travel for your team, guests and events.</p>
+      <div class="cols"><div><b>For</b><ul><li>Staff travel and late shifts</li><li>Hotels, venues and event organisers</li><li>Airport pickups for guests</li></ul></div>
+      <div><b>FUO provides</b><ul><li>A company account with a monthly invoice</li><li>Rules for ride class and hours</li><li>Rides booked for someone else, and a receipt for every trip</li></ul></div></div></div>
+  </div>
+
+  <div class="partner">
+    <div class="pic"><img src="img/car_parcel.webp" alt=""></div>
+    <div><h3>Retailers and deliveries</h3><p>Send parcels across town by bike, car, bakkie or van.</p>
+      <div class="cols"><div><b>For</b><ul><li>Shops and online stores</li><li>Pharmacies and restaurants</li></ul></div>
+      <div><b>FUO provides</b><ul><li>Live tracking shared with the receiver</li><li>Photos at pickup and a drop-off code</li><li>Upfront prices, paid in the app</li></ul></div></div></div>
+  </div>
+  <div class="foot"><span>FUO by Intellik Africa · Partner brief</span><span>fuo.africa · 4</span></div>
+</section>
+
+<!-- 5 HOW WE WORK -->
+<section class="page">
+  <div class="kicker">Working together</div>
+  <h2>From first call to first trip.</h2>
+  <p class="lead">A simple process, with the checks done before anyone takes a trip.</p>
+
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Talk to us</h3><p>Tell us about your business and how you would like to work with FUO.</p></div>
+    <div class="step"><div class="n">2</div><h3>Checks</h3><p>We check licences, drivers, officers and vehicles, as each partnership needs.</p></div>
+    <div class="step"><div class="n">3</div><h3>Agreement</h3><p>We agree the terms in writing, including how and when payment is made.</p></div>
+    <div class="step"><div class="n">4</div><h3>Go live</h3><p>We set you up in FUO and you start taking or booking trips.</p></div>
+  </div>
+
+  <h3>What partners can expect from FUO</h3>
+  <div class="grid2" style="margin:6pt 0 16pt">
+    <div class="card soft"><h3>No cash</h3><p>Every payment goes through the app, with a receipt for every trip.</p></div>
+    <div class="card soft"><h3>Clear money</h3><p>Prices are shown before booking, and earnings are shown clearly with no hidden deductions.</p></div>
+    <div class="card soft"><h3>Safety first</h3><p>Every driver, officer and vehicle is checked before their first trip.</p></div>
+    <div class="card soft"><h3>Privacy</h3><p>Rider and driver numbers stay private, and we share only what a trip needs.</p></div>
+  </div>
+
+  <div class="feat" style="margin-bottom:18pt">
+    <img src="img/app_driver_home.webp" alt="" style="width:36mm">
+    <div>
+      <h3>Drive with FUO. Keep more.</h3>
+      <p>Drivers set their own hours, day or night. They keep 90% of each fare on their first 20 rides, then 80%, and 100% of tips and waiting fees. They need a driver's licence, a professional driving permit (PrDP in South Africa) and a roadworthy car, and can take trips once their application is approved.</p>
+    </div>
+  </div>
+
+  <div class="contact">
+    <div><h2>Let's talk.</h2><p style="margin:0">Partnerships and fleets: send us a message on our website.</p></div>
+    <div style="text-align:right"><div class="url">fuo.africa</div><div style="font-size:8pt;color:var(--gold);letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-top:3pt">FUO by Intellik Africa</div></div>
+  </div>
+  <p class="small" style="margin-top:8pt">FUO is launching soon. Services and terms may change before launch. FUO Women is subject to driver availability.</p>
+  <div class="foot"><span>FUO by Intellik Africa · Partner brief</span><span>fuo.africa · 5</span></div>
+</section>
+
+</body>
+</html>
