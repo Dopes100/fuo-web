@@ -557,7 +557,7 @@ Content-Type: application/json
 <script>
 {
  const cars=[['car_saver.webp','FUO Saver'],['car_economy.webp','Economy'],['car_premium.webp','Premium'],['car_business.webp','Business'],['car_electric.webp','FUO Electric'],['car_shuttle.webp','Shuttle'],['car_exec.webp','Executive Shuttle'],['car_escort.webp','VIP Escort'],['car_parcel.webp','Parcel'],['car_bakkie.webp','Open bakkie'],['car_van.webp','Van'],['svc_women.webp','FUO Women'],['svc_assist.webp','FUO Assist'],['svc_pets.webp','Pets'],['svc_dmc.webp','Drive My Car'],['svc_exec.webp','Executive'],['svc_escort.webp','VIP Escort'],['gw_bakkie.webp','Holiday & Getaway'],['gw_giraffe.webp','Getaway, safari']];
- const brand=[['fuo-logo.svg','FUO logo (olive, on dark and light)'],['fuo-logo-white.svg','FUO logo, white (photos only)'],['ia-logo.png','Intellik Africa logo'],['hero_coast.webp','Coast road photo (portrait)'],['promo_keep90.jpg','Ad frame: keep 90%'],['promo_endcard.jpg','Ad frame: end card']];
+ const brand=[['fuo-logo.svg','FUO logo (olive, on dark and light)'],['ia-logo.png','Intellik Africa logo'],['hero_coast.webp','Coast road photo (portrait)'],['promo_keep90.jpg','Ad frame: keep 90%'],['promo_endcard.jpg','Ad frame: end card']];
  const fig=([f,n])=>`<figure><img src="img/${f}" alt="${n}" loading="lazy"${f.includes('white')?' style="background:#25221B"':''}><figcaption>${n}<br>${f}</figcaption></figure>`;
  document.getElementById('kit-cars').innerHTML=cars.map(fig).join('');
  document.getElementById('kit-brand').innerHTML=brand.map(fig).join('');

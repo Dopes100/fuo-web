@@ -8,11 +8,14 @@ const LOGO = require('../assets/brand/fuo-logo.png');
 /** Width ÷ height of the FUO logo (the client's own artwork). */
 export const LOGO_RATIO = 1320 / 366;
 
-/** The FUO logo: the client's artwork as an image, never typed text. Olive on light and dark screens; pass color="#fff" on photos. */
-export function Logo({ height = 20, color, style }: { height?: number; color?: string; style?: StyleProp<ImageStyle> }) {
-  const { c } = useTheme();
+/**
+ * The FUO logo: the client's own artwork, as an image (never typed text). The image is already in the client's olive
+ * (#78725A), so it looks the same on light screens, dark screens and photos; there is no other colour. On a photo,
+ * darken the photo behind it (see the home screen) rather than changing the logo.
+ */
+export function Logo({ height = 20, style }: { height?: number; style?: StyleProp<ImageStyle> }) {
   return <Image source={LOGO} resizeMode="contain" accessible accessibilityRole="image" accessibilityLabel="FUO"
-    style={[{ height, width: height * LOGO_RATIO, tintColor: color ?? c.logo }, style]} />;
+    style={[{ height, width: height * LOGO_RATIO }, style]} />;
 }
 
 export function Screen({ children, scroll = true, pad = true }: { children: React.ReactNode; scroll?: boolean; pad?: boolean }) {
