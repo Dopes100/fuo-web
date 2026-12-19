@@ -23,7 +23,9 @@ export async function submitVerification(ctx: Ctx, user: AuthUser, r: VerifyRequ
   if (u!.id_verified) throw conflict('already_verified', 'You are already verified');
   if (await one(ctx.db, `SELECT 1 FROM identity_documents WHERE user_id = $1 AND status IN ('pending','review')`, [user.id]))
     throw conflict('in_review', 'Your documents are being checked');
-  let dob: string | null = null, gender: string | null = r.gender ?? null;
+  // Only an SA ID number carries a gender. A gender sent by the app (e.g. with a passport) is never recorded as read from
+  // the ID: FUO Women for passport holders goes through the confidential women review instead.
+  let dob: string | null = null, gender: string | null = null;
   if (r.idType === 'sa_id') {
     const p = parseSaId(r.idNumber, ctx.now());
     if (!p.valid) throw badRequest('id_number', 'That ID number is not valid. Check all 13 digits.');
@@ -198,7 +200,10 @@ export async function exportMyData(ctx: Ctx, user: AuthUser) {
     riderProfile: (await q('SELECT * FROM rider_profiles WHERE user_id = $1'))[0] ?? null,
     savedPlaces: await q('SELECT label, address, created_at FROM saved_places WHERE user_id = $1'),
     trustedContacts: await q('SELECT name, phone, notify_on_sos, share_trips FROM trusted_contacts WHERE user_id = $1'),
-    trips: await q(`SELECT ref, status, ride_class, pickup_address, dropoff_address, fare_cents, waiting_fee_cents, tip_cents, requested_at, completed_at
+    // A driver's drop-off address only once the PIN was verified, as on the trip screen.
+    trips: await q(`SELECT ref, status, ride_class, pickup_address,
+        CASE WHEN rider_id <> $1 AND NOT EXISTS (SELECT 1 FROM pins p WHERE p.trip_id = trips.id AND p.verified_at IS NOT NULL) THEN NULL ELSE dropoff_address END AS dropoff_address,
+        fare_cents, waiting_fee_cents, tip_cents, requested_at, completed_at
       FROM trips WHERE rider_id = $1 OR driver_id = $1 ORDER BY requested_at`),
     messagesSent: await q('SELECT trip_id, body, sent_at FROM trip_messages WHERE sender_id = $1 ORDER BY sent_at'),
     ratingsGiven: await q('SELECT trip_id, stars, tags, comment, created_at FROM ratings WHERE from_user = $1'),

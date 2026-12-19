@@ -12,6 +12,7 @@ export interface Candidate {
   userStatus: string;            // users.status
   approvalStatus: string;        // driver_profiles.approval_status
   docsOk: boolean;               // all required documents approved & unexpired
+  vehicleChecked?: boolean;      // FUO has checked the active vehicle (a new or changed vehicle waits for that)
   busy: boolean;                 // on a live trip or holding a pending offer
   seats: number;
   gender: string;
@@ -64,6 +65,7 @@ export function reasonsToSkip(c: Candidate, t: TripNeeds, l: Limits): string[] {
   if (c.userStatus !== 'active') r.push('account_not_active');
   if (c.approvalStatus !== 'approved') r.push('not_approved');
   if (!c.docsOk) r.push('documents_not_approved');
+  if (c.vehicleChecked === false) r.push('vehicle_not_checked');
   if (c.busy) r.push('busy');
   if (!t.dmc && c.seats < t.pax) r.push('not_enough_seats');
   if (t.declined.includes(c.driverId)) r.push('already_declined');

@@ -86,8 +86,9 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
       await c.query(`INSERT INTO driver_profiles (user_id, approval_status, approved_at, support_partner, offers_child_seat, dmc_insurance_ref, drives_manual)
         VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (user_id) DO NOTHING`, [id, approved ? 'approved' : 'pending', approved ? new Date() : null, dr.support, dr.rideClass === 'shuttle',
         dmc ? `DEMO-INS-${dr.key.toUpperCase()}` : null, dmc && dr.key === 'd26']);
-      await c.query(`INSERT INTO vehicles (driver_id, ride_class, make_model, colour, plate, seats) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (plate) DO NOTHING`,
-        [id, dr.rideClass, dr.vehicle, dr.colour, dr.plate, dr.seats]);
+      // An approved demo driver's vehicle counts as checked by FUO; a pending one is checked when the driver is approved.
+      await c.query(`INSERT INTO vehicles (driver_id, ride_class, make_model, colour, plate, seats, checked_at) VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7 THEN now() END)
+        ON CONFLICT (plate) DO NOTHING`, [id, dr.rideClass, dr.vehicle, dr.colour, dr.plate, dr.seats, approved]);
       // FUO Getaway: inspected shuttle-type vehicles (demo). Quantum → Executive Shuttle, V-Class → VIP, large SUVs → SUV / 4×4.
       const ga = /Quantum|Sprinter/.test(dr.vehicle) ? 'exec_shuttle' : /V-Class/.test(dr.vehicle) ? 'vip_vclass' : /Fortuner|Everest|Land Cruiser/.test(dr.vehicle) ? 'suv_4x4' : null;
       if (ga && approved) await c.query('UPDATE vehicles SET getaway_category = $2 WHERE plate = $1 AND getaway_category IS NULL', [dr.plate, ga]);

@@ -171,6 +171,8 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     if (u.status !== 'active') throw forbidden('Your account must be verified before you can ride');
     // FUO Women: decided from verified ID data or a confidential review, never from what the app sends.
     if (q.options.womenOnly) {
+      // The verified woman is the passenger: FUO knows nothing about someone a ride is booked for.
+      if (r.bookedFor) throw badRequest('women_for_self', 'FUO Women rides are for the woman booking them. Book a regular ride for someone else.');
       const w = await womenEligibility(c, u);
       if (!w.eligible) {
         if (w.reason === 'market') throw badRequest('women_unavailable', w.message!);
@@ -369,7 +371,10 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
 }
 
 export async function myTrips(ctx: Ctx, user: AuthUser, limit = 30) {
-  return many(ctx.db, `SELECT id, ref, status, ride_class, pickup_address, dropoff_address, fare_cents + waiting_fee_cents + tip_cents AS total_cents, requested_at, completed_at
+  // As on the trip screen, the driver gets the drop-off address only once the PIN is verified.
+  return many(ctx.db, `SELECT id, ref, status, ride_class, pickup_address,
+      CASE WHEN rider_id <> $1 AND NOT EXISTS (SELECT 1 FROM pins p WHERE p.trip_id = trips.id AND p.verified_at IS NOT NULL) THEN NULL ELSE dropoff_address END AS dropoff_address,
+      fare_cents + waiting_fee_cents + tip_cents AS total_cents, requested_at, completed_at
     FROM trips WHERE rider_id = $1 OR driver_id = $1 ORDER BY requested_at DESC LIMIT $2`, [user.id, limit]);
 }
 

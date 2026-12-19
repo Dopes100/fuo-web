@@ -56,7 +56,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
       WHERE driver_id = ANY($1::uuid[]) AND status = 'approved' AND (expires_on IS NULL OR expires_on >= current_date) GROUP BY driver_id
     )
     SELECT u.id, u.status, u.gender, u.gender_verified, dp.approval_status, dp.women_riders_only, dp.avoid_red_zones_at_night,
-           dp.offers_child_seat, dp.accepts_pets, dp.wheelchair_accessible, v.ride_class, v.seats,
+           dp.offers_child_seat, dp.accepts_pets, dp.wheelchair_accessible, v.ride_class, v.seats, v.checked_at IS NOT NULL AS vehicle_checked,
            dp.support_partner, dp.drives_manual, dp.dmc_insurance_ref,
            CASE WHEN dp.escort_status = 'approved' THEN ${ESCORT_OK_SQL} ELSE false END AS escort_ok, dp.escort_company_id,
            CASE WHEN dp.heading_home IS NULL THEN NULL ELSE (SELECT ST_Distance(dp.heading_home, t.dropoff) < ST_Distance(dp.heading_home, t.pickup) FROM trips t WHERE t.id = $2) END AS towards_home,
@@ -71,7 +71,7 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
     const n = near.find((x) => x.driverId === r.id)!;
     return {
       driverId: r.id, rideClass: r.ride_class ?? '', online: true, locationAgeS: n.ageS, distanceM: n.distanceM,
-      userStatus: r.status, approvalStatus: r.approval_status, docsOk: r.docs_ok, busy: r.busy, seats: r.seats ?? 0,
+      userStatus: r.status, approvalStatus: r.approval_status, docsOk: r.docs_ok, vehicleChecked: !!r.vehicle_checked, busy: r.busy, seats: r.seats ?? 0,
       gender: r.gender, genderVerified: !!r.gender_verified, womenRidersOnly: r.women_riders_only, avoidRedZonesAtNight: r.avoid_red_zones_at_night,
       wheelchair: r.wheelchair_accessible, childSeat: r.offers_child_seat, pets: r.accepts_pets,
       dmc: { supportPartner: !!r.support_partner, drivesManual: !!r.drives_manual, insured: !!r.dmc_insurance_ref },
@@ -96,7 +96,8 @@ export async function dispatchTrip(ctx: Ctx, tripId: string) {
 
 async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
   const res = await tx(ctx.db, async (c) => {
-    const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, CASE WHEN u.gender_verified THEN u.gender ELSE 'undisclosed' END AS rider_gender, u.access_needs AS rider_needs,
+    // Only the booker's gender is verified: for a ride booked for someone else it is unknown.
+    const trip = await one(c, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, CASE WHEN u.gender_verified AND t.booked_for IS NULL THEN u.gender ELSE 'undisclosed' END AS rider_gender, u.access_needs AS rider_needs,
       u.full_name AS rider_name, u.rating AS rider_rating, u.photo_key AS rider_photo_key, u.identity_status AS rider_identity
       FROM trips t JOIN users u ON u.id = t.rider_id WHERE t.id = $1 FOR UPDATE OF t SKIP LOCKED`, [tripId]);
     if (!trip || trip.status !== 'requested') return null;
@@ -194,7 +195,9 @@ export async function respond(ctx: Ctx, driverId: string, offerId: string, accep
       return { declined: true as const, trip: t };
     }
     assertTransition(t.status, 'accepted', 'driver');
-    const v = await one(c, 'SELECT id FROM vehicles WHERE driver_id = $1 AND active', [driverId]);
+    const v = await one(c, 'SELECT id, checked_at FROM vehicles WHERE driver_id = $1 AND active', [driverId]);
+    // The car the rider is told to look for must be one FUO has checked (the vehicle may have changed since the offer).
+    if (v && !v.checked_at) throw conflict('vehicle_not_checked', 'FUO has not checked your new vehicle yet');
     await c.query(`UPDATE trip_offers SET status = 'accepted', responded_at = now() WHERE id = $1`, [offerId]);
     await c.query(`UPDATE trips SET status = 'accepted', driver_id = $2, vehicle_id = $3, accepted_at = now() WHERE id = $1`, [t.id, driverId, v?.id ?? null]);
     // Launch offer: a lower commission on this driver's first rides, fixed on the trip now. A trip that moved

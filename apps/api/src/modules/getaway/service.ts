@@ -16,6 +16,7 @@ import { audit } from '../../lib/audit.js';
 import { allocate, rands, bpsOf } from '../../lib/money.js';
 import { post, owed } from '../payments/ledger.js';
 import { defaultMethod, walletBalance } from '../payments/service.js';
+import { requireRiderState } from '../identity/state.js';
 import { ch } from '../../context.js';
 import {
   Arrangement, Accommodation, DEFAULT_GETAWAY_RULES, GetawayRules, categoryOf, eligibleCategories, compare, quote, refundBps, allocateByWeights, ARRANGEMENT_INFO,
@@ -84,6 +85,8 @@ function hoursBetween(h: { start: string; end: string }) {
 
 export async function createBooking(ctx: Ctx, user: AuthUser, body: PlanInput & { category: string; arrangement: Arrangement; accommodation: Accommodation;
   serviceHours?: { start: string; end: string } | null; localKm?: number; extraServiceDays?: number; extraKm?: number }) {
+  // The same identity gate as booking a ride: a holiday with a driver is booked only by a rider who may book.
+  await requireRiderState(ctx.db, user.id, 'book');
   const r = await rules(ctx.db), bps = await platformFeeBps(ctx.db);
   const p = await plan(ctx, body, r);
   const cat = categoryOf(body.category);
@@ -133,7 +136,7 @@ export async function eligibleDrivers(ctx: Ctx, bookingId: string, exclude: stri
   const r = await rules(ctx.db);
   const periods = reservationPeriods(b, r.maxDrivingKmPerDay).map(([a, z]) => `[${a.toISOString()},${z.toISOString()})`);
   return many(ctx.db, `SELECT v.driver_id, v.id AS vehicle_id FROM vehicles v JOIN driver_profiles dp ON dp.user_id = v.driver_id
-    WHERE v.active AND v.getaway_category = $1 AND dp.approval_status = 'approved' AND v.driver_id <> $2 AND NOT (v.driver_id = ANY($3::uuid[])) AND v.seats >= $5
+    WHERE v.active AND v.checked_at IS NOT NULL AND v.getaway_category = $1 AND dp.approval_status = 'approved' AND v.driver_id <> $2 AND NOT (v.driver_id = ANY($3::uuid[])) AND v.seats >= $5
       AND NOT EXISTS (SELECT 1 FROM driver_reservations dr WHERE dr.driver_id = v.driver_id AND dr.period && ANY($4::tstzrange[]))`,
     [b.category, b.organiser_id, exclude, periods, b.adults + b.children]);
 }
@@ -409,6 +412,12 @@ export async function maybeConfirm(ctx: Ctx, id: string) {
 
 /* ---------- Drivers ---------- */
 
+/** Holiday work, like trips, is only for drivers whose application FUO has approved and who are not suspended. */
+async function requireApprovedDriver(q: Q, driverId: string) {
+  const d = await one(q, `SELECT 1 FROM driver_profiles dp JOIN users u ON u.id = dp.user_id WHERE dp.user_id = $1 AND dp.approval_status = 'approved' AND u.status = 'active'`, [driverId]);
+  if (!d) throw forbidden('Only drivers approved by FUO can take holidays');
+}
+
 export async function driverOffers(ctx: Ctx, user: AuthUser) {
   const rows = await many(ctx.db, `SELECT o.status AS offer_status, o.offered_at, b.* , ST_Y(b.pickup::geometry) AS plat, ST_X(b.pickup::geometry) AS plng
     FROM getaway_offers o JOIN getaway_bookings b ON b.id = o.booking_id WHERE o.driver_id = $1 AND o.status IN ('offered','accepted') AND b.status <> 'cancelled' ORDER BY b.depart_at`, [user.id]);
@@ -436,6 +445,10 @@ export async function acceptOffer(ctx: Ctx, user: AuthUser, id: string) {
     const b = await one(c, 'SELECT * FROM getaway_bookings WHERE id = $1 FOR UPDATE', [id]);
     const o = await one(c, 'SELECT * FROM getaway_offers WHERE booking_id = $1 AND driver_id = $2 FOR UPDATE', [id, user.id]);
     if (!b || !o) throw notFound('Holiday offer');
+    // Checked again now, not only when the offer went out: the driver may have been suspended or changed vehicle since.
+    await requireApprovedDriver(c, user.id);
+    if (!(await one(c, 'SELECT 1 FROM vehicles WHERE id = $1 AND driver_id = $2 AND active AND checked_at IS NOT NULL AND getaway_category = $3', [o.vehicle_id, user.id, b.category])))
+      throw conflict('vehicle_not_eligible', 'The vehicle this holiday was offered for is no longer approved for it');
     if (o.status !== 'offered' || b.driver_id || !['pending', 'replacing'].includes(b.status)) throw conflict('offer_taken', 'This holiday is no longer available');
     await c.query('SAVEPOINT res');
     try {
@@ -498,6 +511,12 @@ export async function setTripStatus(ctx: Ctx, user: AuthUser, id: string, to: 'i
   if (b.driver_id !== user.id) throw forbidden();
   if (to === 'in_progress' && b.status !== 'confirmed') throw conflict('illegal_transition', 'The holiday must be confirmed first');
   if (to === 'completed' && b.status !== 'in_progress') throw conflict('illegal_transition', 'Start the holiday first');
+  // The holiday starts on its departure day and finishes no earlier than its last day (local dates), so the held
+  // money is never paid out for a holiday that has not happened.
+  const day = (d: Date | string) => new Date(d).toLocaleDateString('en-CA', { timeZone: ctx.cfg.TIMEZONE });
+  if (to === 'in_progress' && day(ctx.now()) < day(b.depart_at)) throw conflict('too_early', 'Start the holiday on its departure day');
+  if (to === 'completed' && day(ctx.now()) < day(b.return_at ?? b.depart_at)) throw conflict('too_early', 'Finish the holiday on its last day');
+  if (to === 'in_progress') await requireApprovedDriver(ctx.db, user.id);
   if (to === 'in_progress') await releaseAllowance(ctx, id);
   await tx(ctx.db, async (c) => {
     await c.query('UPDATE getaway_bookings SET status = $2 WHERE id = $1', [id, to]);

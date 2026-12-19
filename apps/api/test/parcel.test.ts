@@ -55,7 +55,7 @@ describe('parcel sender / receiver', () => {
     expect(msgs).toHaveLength(1); // no WhatsApp provider configured in tests → one SMS instead
     expect(msgs[0].channel).toBe('sms');
     expect(msgs[0].body).toContain('PC 15 ST GP');
-    expect(msgs[0].body).toContain('+27615550215');
+    expect(msgs[0].body).not.toContain('+27615550215');      // the driver's number stays private: calls go through the tracking link
     expect(msgs[0].body).toMatch(/\/t\/[A-Za-z0-9_-]{16}/);
     expect(msgs[0].body).toMatch(/sending you a parcel/);
   });
@@ -73,7 +73,9 @@ describe('parcel sender / receiver', () => {
     const r = await t.call('GET', `/v1/track/${token}`);
     expect(r.status).toBe(200);
     expect(r.body.driver.plate).toBe('PC 15 ST GP');
-    expect(r.body.driver.phone).toBe('+27615550215');
+    expect(r.body.driver.phone).toBeUndefined();
+    expect(r.body.driver.canCall).toBe(true);
+    expect((await t.call('POST', `/v1/track/${token}/call`)).body.status).toBe('simulated');   // masked call to the driver
     expect(r.body.role).toBe('sending');
     expect(JSON.stringify(r.body)).not.toContain('+27825550400');
     const page = await t.app.inject({ method: 'GET', url: `/t/${token}` });

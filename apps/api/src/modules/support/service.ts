@@ -51,7 +51,12 @@ export async function createTicket(ctx: Ctx, user: AuthUser, r: NewTicket) {
       [user.id, r.asRole, r.category, trip?.id ?? null, subject, PRIORITY[r.category] ?? 3]);
     await c.query('INSERT INTO ticket_messages (ticket_id, author_id, body, attachment_key) VALUES ($1,$2,$3,$4)', [t.id, user.id, r.message, r.attachmentKey ?? null]);
     let lostItem = null, message = 'A FUO agent will reply in the app in about 4 minutes.';
-    if (lost) {
+    // One lost-item case per trip at a time, and a case FUO staff closed is not reopened by asking again:
+    // a repeat goes to staff as a plain ticket, without telling the other person again.
+    if (lost) await c.query('SELECT pg_advisory_xact_lock(727102, hashtext($1))', [trip.id]);
+    const existing = lost ? await one(c, `SELECT id FROM lost_items WHERE trip_id = $1 AND status NOT IN ('returned','not_found') LIMIT 1`, [trip.id]) : null;
+    if (existing) message = 'There is already a lost-item case for this trip. A FUO agent will look at it and reply in the app.';
+    else if (lost) {
       const other = r.category === 'lost' ? trip.driver_id : trip.rider_id;
       const otherName = (await one(c, 'SELECT full_name FROM users WHERE id = $1', [other]))!.full_name;
       lostItem = await one(c, `INSERT INTO lost_items (ticket_id, trip_id, rider_id, driver_id, description, reported_by, status)
@@ -117,9 +122,13 @@ export async function reply(ctx: Ctx, user: AuthUser, id: string, body: string, 
 
 export async function setStatus(ctx: Ctx, staff: AuthUser, id: string, status: 'open' | 'resolved' | 'closed', assignTo?: string | null) {
   const t = await loadTicket(ctx, staff, id);
-  await ctx.db.query(`UPDATE support_tickets SET status = $2, resolved_at = CASE WHEN $2 IN ('resolved','closed') THEN coalesce(resolved_at, now()) END,
-    assigned_to = coalesce($3, assigned_to) WHERE id = $1`, [id, status, assignTo ?? null]);
-  await audit(ctx.db, staff, 'support.ticket.status', 'support_ticket', id, { from: t.status, to: status });
+  await tx(ctx.db, async (c) => {
+    await c.query(`UPDATE support_tickets SET status = $2, resolved_at = CASE WHEN $2 IN ('resolved','closed') THEN coalesce(resolved_at, now()) END,
+      assigned_to = coalesce($3, assigned_to) WHERE id = $1`, [id, status, assignTo ?? null]);
+    // Closing the ticket also closes its lost-item case, which ends the chat and masked calls it had reopened.
+    if (status === 'closed') await c.query(`UPDATE lost_items SET status = 'closed' WHERE ticket_id = $1 AND status NOT IN ('returned','not_found','closed')`, [id]);
+    await audit(c, staff, 'support.ticket.status', 'support_ticket', id, { from: t.status, to: status });
+  });
   return getTicket(ctx, staff, id);
 }
 

@@ -33,6 +33,7 @@ export async function readiness(ctx: Ctx, driverId: string) {
   if (p.status !== 'active') missing.push('account_not_active');
   if (p.approval_status !== 'approved') missing.push('awaiting_fuo_approval');
   if (!vehicle) missing.push('no_vehicle');
+  else if (!vehicle.checked_at) missing.push('vehicle_awaiting_fuo_check');
   for (const d of docStatus) if (d.status !== 'approved') missing.push(`document_${d.kind}_${d.status}`);
   // FUO VIP Escort: only security-company drivers (PSIRA) in a company fleet vehicle.
   if (vehicle?.ride_class === ESCORT_CLASS) missing.push(...(await escortProblems(ctx.db, driverId)));
@@ -62,15 +63,24 @@ export async function goOffline(ctx: Ctx, user: AuthUser) {
 }
 
 export async function setVehicle(ctx: Ctx, user: AuthUser, v: { rideClass: string; makeModel: string; colour: string; plate: string; year?: number; seats: number }) {
-  if (v.rideClass === ESCORT_CLASS) await checkEscortVehicle(ctx.db, user.id, v.plate);
+  // VIP Escort vehicles come from the approved security company's fleet: that check is the company's (see escort).
+  const fleet = v.rideClass === ESCORT_CLASS;
+  if (fleet) await checkEscortVehicle(ctx.db, user.id, v.plate);
+  // The same plate again with the same class, make and model, colour and seats keeps FUO's check.
+  const same = `(vehicles.ride_class, lower(vehicles.make_model), lower(vehicles.colour), vehicles.seats) = (EXCLUDED.ride_class, lower(EXCLUDED.make_model), lower(EXCLUDED.colour), EXCLUDED.seats)`;
   return tx(ctx.db, async (c) => {
     await c.query('UPDATE vehicles SET active = false WHERE driver_id = $1 AND active', [user.id]);
-    // A new or changed vehicle needs re-approval of its registration document.
-    return one(c, `INSERT INTO vehicles (driver_id, ride_class, make_model, colour, plate, year, seats) VALUES ($1,$2,$3,$4,$5,$6,$7)
-      ON CONFLICT (plate) DO UPDATE SET active = true, ride_class = EXCLUDED.ride_class, make_model = EXCLUDED.make_model, colour = EXCLUDED.colour, seats = EXCLUDED.seats
-      WHERE vehicles.driver_id = $1 RETURNING *`, [user.id, v.rideClass, v.makeModel, v.colour, v.plate.toUpperCase(), v.year ?? null, v.seats])
+    // A new or changed vehicle is not used for trips until FUO has checked it (staff approve the driver again after
+    // checking its registration). Its Getaway category, from an inspection of the old details, no longer applies.
+    return one(c, `INSERT INTO vehicles (driver_id, ride_class, make_model, colour, plate, year, seats, checked_at) VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $8 THEN now() END)
+      ON CONFLICT (plate) DO UPDATE SET active = true, ride_class = EXCLUDED.ride_class, make_model = EXCLUDED.make_model, colour = EXCLUDED.colour, seats = EXCLUDED.seats,
+        checked_at = CASE WHEN $8 THEN now() WHEN ${same} THEN vehicles.checked_at END, checked_by = CASE WHEN ${same} THEN vehicles.checked_by END,
+        getaway_category = CASE WHEN ${same} THEN vehicles.getaway_category END
+      WHERE vehicles.driver_id = $1 RETURNING *`, [user.id, v.rideClass, v.makeModel, v.colour, v.plate.toUpperCase(), v.year ?? null, v.seats, fleet])
       .then((r) => { if (!r) throw conflict('plate_taken', 'That number plate is registered to another driver'); return r; });
   }).then(async (r: any) => {
+    // Waiting for FUO's check: the driver leaves the online pool until then (readiness says why).
+    if (!r.checked_at && (await ctx.redis.exists(`driver:${user.id}:state`))) await setOffline(ctx, user.id);
     // The photo riders will see. Null means no photo for this make, model and colour yet: riders see the details and plate only.
     const photo = await photoFor(ctx, r.make_model, r.colour);
     return { ...r, photo };

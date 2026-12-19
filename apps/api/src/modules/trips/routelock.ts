@@ -119,7 +119,10 @@ export async function tripRouteOptions(ctx: Ctx, user: AuthUser, id: string) {
   const t = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [id]);
   if (!t) throw notFound('Trip');
   if (![t.rider_id, t.driver_id].includes(user.id)) throw forbidden();
-  return { current: t.route_choice, options: await routeOptions(ctx, await pointsFrom(ctx.db, t)) };
+  const options = await routeOptions(ctx, await pointsFrom(ctx.db, t));
+  // The lines end at the exact drop-off, which the driver only learns once the PIN is verified.
+  const hide = t.rider_id !== user.id && !(await one(ctx.db, 'SELECT 1 FROM pins WHERE trip_id = $1 AND verified_at IS NOT NULL', [id]));
+  return { current: t.route_choice, options: hide ? options.map(({ line, ...o }) => o) : options };
 }
 
 /** Rider only: "On the way: change route". */
@@ -132,11 +135,13 @@ export async function changeRoute(ctx: Ctx, user: AuthUser, id: string, choice: 
     if ((t.route_watch as Watch)?.state === 'checking') throw conflict('route_check_open', 'Answer "Is everything OK?" first');
     const { pick } = await lock(c, ctx, t, choice);
     await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,'route_changed',$2,$3)`, [id, user.id, { from: t.route_choice, to: pick.choice, fromLine: t.route_line, line: pick.line, distanceM: pick.distanceM, durationS: pick.durationS }]);
-    return { driverId: t.driver_id as string | null, pick };
+    const pinVerified = !!(await one(c, 'SELECT 1 FROM pins WHERE trip_id = $1 AND verified_at IS NOT NULL', [id]));
+    return { driverId: t.driver_id as string | null, pick, pinVerified };
   });
   const ev = { type: 'route_changed', tripId: id, choice: r.pick.choice, label: r.pick.label, line: r.pick.line, durationS: r.pick.durationS };
   if (r.driverId) {
-    await ctx.publish(ch.user(r.driverId), ev);
+    // Before the PIN the driver gets the new road without its line, which would show the exact drop-off.
+    await ctx.publish(ch.user(r.driverId), r.pinVerified ? ev : { ...ev, line: undefined });
     await notify(ctx.db, r.driverId, { template: 'route_changed', title: 'The rider changed the route', body: `Follow the ${r.pick.label.toLowerCase()} route now. Leaving it alerts FUO security.`, data: { tripId: id } });
   }
   await ctx.publish(ch.user(user.id), ev);
@@ -275,7 +280,8 @@ export function routeLockView(t: any, forRider: boolean) {
   const options = (t.route_options ?? []) as Omit<RouteOption, 'line'>[];
   const cur = options.find((o) => o.choice === t.route_choice);
   return {
-    choice: t.route_choice, label: LABEL[t.route_choice as Choice], line: t.route_line, options,
+    // The driver gets the line (it ends at the exact drop-off) only once the PIN is verified.
+    choice: t.route_choice, label: LABEL[t.route_choice as Choice], line: forRider || t.pin_verified_at ? t.route_line : undefined, options,
     durationS: cur?.durationS ?? null, distanceM: cur?.distanceM ?? null, approximate: cur?.approximate ?? false,
     ...(forRider
       ? { watch: { state: w.state ?? 'ok', expiresAt: w.state === 'checking' ? w.expiresAt : null, offM: w.offM ?? null } }

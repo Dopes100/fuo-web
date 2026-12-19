@@ -67,6 +67,13 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
       // After "Tell us about yourself", gender changes go through a confidential review (POST /v1/me/women-review).
       if (cur?.profile_completed_at && cur.gender !== b.gender) throw badRequest('gender_change_support', 'To change your gender, ask for a confidential review. Our Support team will help you.');
     }
+    if (b.fullName) {
+      // A verified person's name is the one their ID was checked against. Changing it asks for verification again,
+      // as changing the legal name on "Tell us about yourself" does, so the Identity Verified badge never shows another name.
+      const renamed = await ctx.db.query(`UPDATE users SET identity_status = 'reverify_required', id_verified = false
+        WHERE id = $1 AND identity_status = 'verified' AND lower(regexp_replace(full_name, '\\s+', ' ', 'g')) <> lower(regexp_replace($2, '\\s+', ' ', 'g'))`, [user.id, b.fullName]);
+      if (renamed.rowCount) await audit(ctx.db, user, 'identity.reverify_required', 'user', user.id, { reason: 'name_changed' });
+    }
     await ctx.db.query(`UPDATE users SET full_name = coalesce($2, full_name), locale = coalesce($3, locale), gender = coalesce($4, gender), email = coalesce($5, email) WHERE id = $1`,
       [user.id, b.fullName ?? null, b.locale ?? null, b.gender ?? null, b.email ?? null]);
     if (b.chatLang !== undefined) await ctx.db.query('UPDATE users SET chat_lang = $2 WHERE id = $1', [user.id, b.chatLang]);
