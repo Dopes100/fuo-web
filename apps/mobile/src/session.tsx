@@ -3,6 +3,7 @@ import { api, clearTokens, loadTokens, saveTokens, setSignedOutHandler, store } 
 import { connect, disconnect } from './realtime';
 import { registerForPush } from './push';
 import { cacheContacts } from './sos';
+import { stopBackgroundLocation } from './bglocation';
 
 export interface Me { id: string; phone: string; full_name: string; gender: string; locale: string; id_verified: boolean; gender_verified: boolean; roles: string[]; wait_until_inside: boolean; women_only_pref: boolean;
   chat_lang?: string | null; access_needs?: { blind?: boolean; guideDog?: boolean; hearing?: boolean }; email?: string | null; photoUrl?: string | null;
@@ -32,11 +33,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const setMode = useCallback((m: 'rider' | 'driver') => { setModeState(m); store.set('fuo.mode', m).catch(() => {}); }, []);
 
   const reload = useCallback(async () => {
-    try { const u = await api<Me>('GET', '/v1/me'); const saved = await store.get('fuo.mode').catch(() => null); setModeState(saved === 'driver' && u.roles?.includes('driver') ? 'driver' : 'rider'); setMe(u); connect(); registerForPush().catch(() => {}); api('GET', '/v1/me/contacts').then(cacheContacts).catch(() => {}); } catch { setMe(null); }
+    try { const u = await api<Me>('GET', '/v1/me'); const saved = await store.get('fuo.mode').catch(() => null);
+      // A driver who signs in lands on the driver screen; after that the app opens where it was last used.
+      setModeState(u.roles?.includes('driver') && saved !== 'rider' ? 'driver' : 'rider'); setMe(u); connect(); registerForPush().catch(() => {}); api('GET', '/v1/me/contacts').then(cacheContacts).catch(() => {}); } catch { setMe(null); }
   }, []);
   const signOut = useCallback(async () => {
+    await stopBackgroundLocation();   // a signed-out phone never keeps sending a driver's location
     await api('POST', '/v1/auth/logout').catch(() => {});
-    disconnect(); await clearTokens(); setMe(null); setMode('rider');
+    // Forget riding/driving too, so the next person to sign in on this phone starts in their own mode.
+    disconnect(); await clearTokens(); setMe(null); setModeState('rider'); store.del('fuo.mode').catch(() => {});
   }, []);
   const signIn = useCallback(async (a: string, r: string) => { await saveTokens(a, r); await reload(); }, [reload]);
 

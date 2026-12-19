@@ -69,7 +69,8 @@ export function Input(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ gap: 6 }}>
       {p.label ? <T v="ey">{p.label}</T> : null}
-      <TextInput placeholderTextColor={c.ph} {...p}
+      {/* The label is read out by screen readers too (p.accessibilityLabel, when given, wins). */}
+      <TextInput placeholderTextColor={c.ph} accessibilityLabel={p.label} {...p}
         style={[{ backgroundColor: c.pan, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15.5, color: c.ink, fontFamily: font.regular }, p.style]} />
     </View>
   );

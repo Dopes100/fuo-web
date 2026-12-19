@@ -94,7 +94,8 @@ export default function Account() {
             <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
           </Text>
         </View>
-        <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />
+        {/* Only when the server says it is in test mode: real riders never see a test card. */}
+        {pay?.mode === 'sandbox' ? <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} /> : null}
         <T v="xs">FUO is cashless. Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO.</T>
         {info ? <HoldInfoSheet onClose={() => setInfo(false)} /> : null}
         {pay?.mode === 'sandbox' ? <T v="xs">Test mode: no real money is moved.</T> : null}

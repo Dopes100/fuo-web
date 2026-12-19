@@ -6,10 +6,12 @@ import { NavMap } from '../navmap';
 import { DriverRouteNote } from '../routelock';
 import { DriverCancel } from '../cancel';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Switch, Text, Image } from 'react-native';
+import { View, Switch, Text, Image, AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import { api, Offer, Trip, type RiderCard } from '../api';
-import { subscribe, send } from '../realtime';
+import { api, store, Offer, Trip, type RiderCard } from '../api';
+import { subscribe } from '../realtime';
+import { askBackgroundPermission, backgroundAllowed, backgroundAvailable, sendFix, startBackgroundLocation, stopBackgroundLocation, toFix } from '../bglocation';
+import { BackgroundLocationSheet } from '../bgsheet';
 import { font, useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Input, Alert, Chip, errMsg } from '../ui';
 import { SosButton } from '../sos';
@@ -23,6 +25,7 @@ import { R, km } from '../money';
 const driverShare = (fare: number, bps: number) => Math.floor((fare * (10000 - bps) + 5000) / 10000);
 const MISSING: Record<string, string> = { awaiting_fuo_approval: 'FUO is reviewing your application', no_vehicle: 'Add your vehicle', account_not_active: 'Your account is not active' };
 const label = (m: string) => MISSING[m] ?? m.replace(/^document_/, '').replace(/_/g, ' ').replace(/ (missing|pending|rejected|expired)$/, ': $1');
+const BG_SNOOZE = 'fuo.bgloc.snooze';   // "Not now" on the background-location explanation: ask again after a day
 
 export default function Driver() {
   const { c } = useTheme();
@@ -36,7 +39,11 @@ export default function Driver() {
   const [waited, setWaited] = useState(true);
   const [earn, setEarn] = useState<any>(null);
   const [err, setErr] = useState('');
-  const watch = useRef<Location.LocationSubscription | null>(null);
+  const [synced, setSynced] = useState(false);       // the server's online state has been read
+  const [bg, setBg] = useState(false);               // the background sender is running
+  const [bgPossible, setBgPossible] = useState(false);
+  const [askBg, setAskBg] = useState(false);
+  const lastFix = useRef(0);
 
   const loadTrip = useCallback(async () => {
     const l = await api<any[]>('GET', '/v1/trips');
@@ -45,7 +52,7 @@ export default function Driver() {
   }, []);
   const load = useCallback(async () => {
     try {
-      const m = await api('GET', '/v1/driver/me'); setMe(m); setOnline(m.online);
+      const m = await api('GET', '/v1/driver/me'); setMe(m); setOnline(m.online); setSynced(true);
       setOffer(await api('GET', '/v1/driver/offer'));
       setEarn(await api('GET', '/v1/driver/earnings'));
       await loadTrip();
@@ -59,28 +66,53 @@ export default function Driver() {
     tick(); const i = setInterval(tick, 500); return () => clearInterval(i);
   }, [offer]);
 
-  // Stream GPS while online: every 5 s or 20 m (WebSocket, with HTTP as a fallback).
+  // GPS while online. The background sender (bglocation.ts) keeps it going behind other apps, for example while
+  // the driver navigates with Google Maps. Without "Allow all the time", this screen sends it while FUO is open.
+  // Either way about every 5 s, also while parked, over the WebSocket with HTTP as a fallback.
+  useEffect(() => { backgroundAvailable().then(setBgPossible); }, []);
   useEffect(() => {
-    if (!online) { watch.current?.remove(); watch.current = null; return; }
-    Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 20 }, (p) => {
-      const fix = { lat: p.coords.latitude, lng: p.coords.longitude, heading: p.coords.heading ?? undefined,
-        speedKmh: p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : undefined,
-        accuracyM: p.coords.accuracy ?? undefined };   // the server ignores fixes that are too rough or jump impossibly
-      if (!send({ type: 'location', ...fix })) api('POST', '/v1/driver/location', fix).catch(() => {});
-    }).then((s) => { watch.current = s; }).catch(() => {});
-    return () => { watch.current?.remove(); watch.current = null; };
+    if (!synced) return;
+    let live = true;
+    (online ? startBackgroundLocation() : stopBackgroundLocation().then(() => false)).then((ok) => { if (live) setBg(ok); });
+    return () => { live = false; };
+  }, [online, synced]);
+  useEffect(() => {   // back from the phone's settings: "Allow all the time" may have been switched on
+    const s = AppState.addEventListener('change', (st) => { if (st === 'active' && online) startBackgroundLocation().then(setBg); });
+    return () => s.remove();
   }, [online]);
+  useEffect(() => {
+    if (!online || bg) return;
+    let sub: Location.LocationSubscription | null = null;
+    let dead = false;
+    Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 0 }, (p) => {
+      if (Date.now() - lastFix.current < 4000) return;   // an iPhone can report every second
+      lastFix.current = Date.now();
+      sendFix(toFix(p)).catch(() => {});
+    }).then((s) => { if (dead) s.remove(); else sub = s; }).catch(() => {});
+    return () => { dead = true; sub?.remove(); };
+  }, [online, bg]);
 
+  const goOnline = async (wantBackground: boolean) => {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') throw new Error('Allow location to go online');
+    if (wantBackground) await askBackgroundPermission();   // the phone's own question: "Allow all the time"
+    const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    await api('POST', '/v1/driver/online', { lat: p.coords.latitude, lng: p.coords.longitude });
+    setOnline(true);
+  };
+  const run = (f: () => Promise<void>) => { setErr(''); f().catch((e) => setErr(errMsg(e))); };
   const toggle = async (v: boolean) => {
     setErr('');
     try {
       if (v) {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') throw new Error('Allow location to go online');
-        const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-        await api('POST', '/v1/driver/online', { lat: p.coords.latitude, lng: p.coords.longitude });
-      } else await api('POST', '/v1/driver/offline');
-      setOnline(v);
+        // FUO explains first, then the phone asks (Android and Google Play require this order).
+        const snoozed = Number((await store.get(BG_SNOOZE).catch(() => null)) ?? 0) > Date.now();
+        if (bgPossible && !snoozed && !(await backgroundAllowed())) { setAskBg(true); return; }
+        await goOnline(false);
+      } else {
+        await api('POST', '/v1/driver/offline');
+        setOnline(false);
+      }
     } catch (e) { setErr(errMsg(e)); }
   };
   const act = (f: () => Promise<any>) => async () => { setErr(''); try { await f(); await load(); setPin(''); } catch (e) { setErr(errMsg(e)); } };
@@ -94,6 +126,19 @@ export default function Driver() {
           <View><T v="ey">FUO Driver</T><T v="h2">{online ? 'You are online' : 'You are offline'}</T></View>
           <Switch value={online} onValueChange={toggle} disabled={!ready || !!trip} trackColor={{ true: c.ok, false: c.line }} />
         </Row>
+        {online && bgPossible && !bg ? (
+          <View style={{ gap: 6 }}>
+            <Alert tone="warn" title="Location only while FUO is open">
+              {`To stay findable while you use Google Maps, allow location “${Platform.OS === 'ios' ? 'Always' : 'All the time'}” for FUO in your phone’s settings.`}
+            </Alert>
+            <Button title="Open settings" kind="ghost" onPress={() => { Linking.openSettings().catch(() => {}); }} />
+          </View>
+        ) : null}
+        {askBg ? (
+          <BackgroundLocationSheet
+            onAllow={() => { setAskBg(false); run(() => goOnline(true)); }}
+            onNotNow={() => { setAskBg(false); store.set(BG_SNOOZE, String(Date.now() + 86400000)).catch(() => {}); run(() => goOnline(false)); }} />
+        ) : null}
         {me.launchOffer?.active ? <LaunchOfferCard o={me.launchOffer} /> : null}
         {!ready ? (
           <Card>

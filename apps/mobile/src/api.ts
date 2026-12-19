@@ -19,7 +19,7 @@ export const store = Platform.OS === 'web'
   : { get: (k: string) => SecureStore.getItemAsync(k), set: (k: string, v: string) => SecureStore.setItemAsync(k, v), del: (k: string) => SecureStore.deleteItemAsync(k) };
 
 let access: string | null = null;
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<'ok' | 'rejected' | 'unreachable'> | null = null;
 let onSignedOut: () => void = () => {};
 export const setSignedOutHandler = (f: () => void) => { onSignedOut = f; };
 export const accessToken = () => access;
@@ -39,18 +39,40 @@ export async function clearTokens() {
   await store.del('fuo.refresh');
 }
 
-async function refresh(): Promise<boolean> {
+/** Wait at most this long for the server: on a weak signal a request can otherwise hang for minutes. */
+const TIMEOUT_MS = 30000;
+async function timedFetch(url: string, init: RequestInit): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
+}
+
+/** ok: new tokens saved. rejected: the server refused the refresh token, so the phone is signed out.
+ *  unreachable: no answer or a server error; keep the tokens and try again later. */
+type RefreshResult = 'ok' | 'rejected' | 'unreachable';
+async function refresh(): Promise<RefreshResult> {
   const rt = await store.get('fuo.refresh');
-  if (!rt) return false;
-  const res = await fetch(`${API_URL}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
-  if (!res.ok) { await clearTokens(); return false; }
-  const j = await res.json();
+  if (!rt) return 'rejected';
+  let res: Response;
+  try {
+    res = await timedFetch(`${API_URL}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
+  } catch { return 'unreachable'; }
+  // Only a clear refusal signs the phone out. A busy or failing server, or a lost answer, must not.
+  if (res.status === 400 || res.status === 401 || res.status === 403) { await clearTokens(); return 'rejected'; }
+  if (!res.ok) return 'unreachable';
+  const j = await res.json().catch(() => null);
+  if (!j?.accessToken || !j?.refreshToken) return 'unreachable';
   await saveTokens(j.accessToken, j.refreshToken);
-  return true;
+  return 'ok';
+}
+/** One refresh at a time: two at once would make the server see the same refresh token twice. */
+function refreshOnce(): Promise<RefreshResult> {
+  refreshing ??= refresh().finally(() => { refreshing = null; });
+  return refreshing;
 }
 
 /** Get new tokens now, e.g. after the account gains the driver role (roles live in the access token). */
-export const refreshNow = () => refresh();
+export const refreshNow = async () => (await refreshOnce()) === 'ok';
 
 /** Network state seen by API calls: a request that cannot reach the server at all means the phone is offline. */
 let netOk = true;
@@ -61,19 +83,21 @@ function setNet(ok: boolean) { if (ok !== netOk) { netOk = ok; netListeners.forE
 export async function api<T = any>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await timedFetch(`${API_URL}${path}`, {
       method,
       headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(access ? { authorization: `Bearer ${access}` } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-  } catch {
+  } catch (e) {
     setNet(false);
+    if ((e as Error)?.name === 'AbortError') throw new ApiError(0, 'offline', 'The connection is too slow. Check your signal and try again.');
     throw new ApiError(0, 'offline', 'No connection. Check your signal and try again.');
   }
   setNet(true);
   if (res.status === 401 && retry && path !== '/v1/auth/refresh') {
-    refreshing ??= refresh().finally(() => { refreshing = null; });
-    if (await refreshing) return api<T>(method, path, body, false);
+    const r = await refreshOnce();
+    if (r === 'ok') return api<T>(method, path, body, false);
+    if (r === 'unreachable') throw new ApiError(0, 'offline', 'FUO could not be reached. Check your signal and try again.');
     onSignedOut();
   }
   if (res.status === 204) return undefined as T;
