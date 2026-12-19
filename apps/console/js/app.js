@@ -1,6 +1,6 @@
 // FUO staff console: sign-in, role-based navigation and section loading.
 import * as api from './api.js';
-import { html, set, ic, toast, errMsg, ROLE_LABEL } from './ui.js';
+import { html, set, ic, toast, errMsg, ask, ROLE_LABEL } from './ui.js';
 import control from './sections/control.js';
 import drivers from './sections/drivers.js';
 import verifications from './sections/verifications.js';
@@ -22,6 +22,26 @@ let me = null;
 let cleanup = null;
 let badgeTimer = null;
 const badges = {};
+
+// ---------- Approval code (step-up) for sensitive actions ----------
+const STEP_UP_WHAT = { role: 'staff role change', refund: 'refund', payout: 'payout', commission: 'commission change', bank_account: 'payout account check', dispute: 'dispute decision', phone: 'phone number change' };
+api.onStepUp(async (action) => {
+  const what = STEP_UP_WHAT[action] || 'sensitive action';
+  let ch = await api.post('/v1/admin/step-up', { action });
+  let note = '';
+  for (let i = 0; i < 5; i++) {
+    const v = await ask({ title: 'Approve with your phone', confirm: 'Approve',
+      text: `${note}We sent a 6-digit code by SMS to your phone. It approves this one ${what} and expires in 5 minutes.`,
+      fields: [{ name: 'code', label: '6-digit code', required: true, minlength: 6, maxlength: 6, hint: ch.devCode ? `Test mode code: ${ch.devCode}` : '' }] });
+    if (!v) return null;
+    try { return (await api.post('/v1/admin/step-up/verify', { challengeId: ch.challengeId, code: v.code.replace(/\D/g, '') })).stepUpToken; } catch (e) {
+      if (e.code === 'wrong_code') { note = 'That code is not right. '; continue; }
+      if (e.code === 'code_expired') { ch = await api.post('/v1/admin/step-up', { action }); note = 'That code expired, so we sent a new one. '; continue; }
+      throw e;
+    }
+  }
+  return null;
+});
 
 const allowed = (roles) => SECTIONS.filter((s) => s.roles.some((r) => roles.includes(r)));
 const roles = () => api.getSession()?.roles || [];
