@@ -126,6 +126,7 @@ The server **refuses to start** with `NODE_ENV=production` if any of these is st
 - `DATA_ENCRYPTION_KEY` must be a new random 32-byte key (it encrypts bank account numbers): `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 - `ROUTING_PROVIDER=straight` is allowed but logs a warning. Use `osrm` or `google` so prices use road distance.
 - `CORS_ORIGINS` should list your real web addresses, not `*`.
+- `TRUST_PROXY`: set it to your load balancer's addresses or CIDRs (comma-separated), for example `10.0.0.0/8`. It says which proxy may report the client's address. Left off behind a load balancer, every person looks like the balancer to the per-address limits, so 20 sign-in codes an hour would block everyone. The server warns at start-up when it is off in production.
 
 These are allowed but log a warning, because they are test mode: `STORAGE_PROVIDER=local` (use `s3`), `PUSH_PROVIDER=console` (use `expo`), `CALL_PROVIDER=console` (use `twilio`), `FLIGHT_PROVIDER=mock` (use `aerodatabox`). Also set `WHATSAPP_PROVIDER=meta`, `PAYOUT_PROVIDER=paystack` and `METRICS_TOKEN` when you have them. Every variable is explained in `.env.example`.
 

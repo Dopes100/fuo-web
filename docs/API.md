@@ -6,7 +6,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 
 ## Conventions
 
-- **Sign-in:** send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. Swap the refresh token at `POST /v1/auth/refresh` for a new pair; each refresh token works once.
+- **Sign-in:** send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. Swap the refresh token at `POST /v1/auth/refresh` for a new pair; each refresh token works once (sent again within 60 s, for example after a lost answer, it returns the same new pair). Signing out, a ban, or a removed role ends that device's access tokens and live connections at once, not after 15 minutes.
 - **Roles** (`rider`, `driver`, `admin`, `security`, `support`, `analyst`, `corporate_admin`) are checked on the server for every request. A wrong role gets `403`.
 - **Money** is always in integer cents (`6050` = R60.50).
 - **Locations** are `{ "lat": -26.1076, "lng": 28.0567 }`.
@@ -24,7 +24,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 |---|---|---|
 | `POST` | `/v1/auth/otp/request` | Send a 6-digit sign-in code by SMS *(no sign-in)* |
 | `POST` | `/v1/auth/otp/verify` | Check the code; creates the account on first sign-in *(no sign-in)* |
-| `POST` | `/v1/auth/password/login` | Staff sign-in (admin, security, corporate) *(no sign-in)* |
+| `POST` | `/v1/auth/password/login` | Staff sign-in (admin, security, corporate) *(no sign-in)*. An account with the admin role or a staff password cannot sign in with an SMS code or Apple/Google (`403 password_required`) |
 | `POST` | `/v1/auth/refresh` | Swap a refresh token for new tokens (rotation) *(no sign-in)* |
 | `POST` | `/v1/auth/logout` | Sign out this device |
 
@@ -32,7 +32,9 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/v1/me` | My account, roles and rider preferences |
+| `GET` | `/v1/me` | My account, roles and rider preferences; `email_verified` says whether my email is confirmed |
+| `POST` | `/v1/me/email/code` | Send a 6-digit code to my email to confirm it (also sent when the email changes). Only a confirmed email can be used for email sign-in. `{ alreadyConfirmed: true }` if it is confirmed already |
+| `POST` | `/v1/me/email/verify` | Confirm my email with `{ code }` |
 | `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences. Also `chatLang` (the language chat is translated into for me: any code from `/v1/languages`, e.g. `sn` Shona, `zh` Chinese; `null` = same as the app language) and `access` (`{ blind, guideDog, hearing }`: what my driver is told before pickup) |
 | `GET` | `/v1/languages` | The 40 chat languages, and `translation: true/false` (whether a translation service is connected) |
 | `GET` | `/v1/me/contacts` | Trusted contacts (get an SMS when I press SOS) |
@@ -104,9 +106,9 @@ Booking errors from the rider gate: `profile_incomplete`, `identity_required`, `
 | `GET` | `/v1/trips/{id}` | Trip details (PIN shown to the rider only) |
 | `POST` | `/v1/trips/{id}/cancel` | Cancel. Rider: free for 2 min after a driver accepts, then R30 (also once the driver is waiting). Driver: reason `no_show` after 5 min at pickup charges the rider the same fee; any other reason hands the trip back and it is matched again. The driver gets the fee less the platform fee. Riders send `reasonCode`: `mistake`, `too_long`, `driver_asked`, `plans_changed`, `wrong_pickup`, `other_ride`, `safety` or `other`. No fee for `safety`, or for `driver_asked` up to 2 times in 30 days; both open a help-desk case. The response adds `cancelReason` and `feeNote`. |
 | `POST` | `/v1/trips/{id}/destination` | Rider: change the drop-off during the trip (fare priced again, driver told) |
-| `POST` | `/v1/trips/{id}/arrived` | Driver: I am at the pickup *(driver)* |
-| `POST` | `/v1/trips/{id}/start` | Driver: enter the rider's PIN to start *(driver)* |
-| `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)* |
+| `POST` | `/v1/trips/{id}/arrived` | Driver: I am at the pickup *(driver)*. The driver's last GPS fix must be within `arrive_max_m` (300 m) of the pickup, else `400 not_at_pickup` with `{ distanceM, maxM }` |
+| `POST` | `/v1/trips/{id}/start` | Driver: enter the rider's PIN to start *(driver)*. Allowed from `arrived` and from `accepted` (meeting the rider counts as arriving). 5 wrong PINs lock it: `400 pin_locked`, the rider is told and the trip gets a `pin_locked` event |
+| `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)*. The driver's last GPS fix must be within `complete_max_m` (1 km) of the drop-off, or their GPS trail since the start must cover half the trip, else `400 not_at_dropoff` with `{ distanceM, drivenM, maxM }`. FUO support (admin) can finish any trip |
 | `POST` | `/v1/trips/{id}/rating` | Rate the other person |
 | `POST` | `/v1/trips/{id}/tip` | Tip the driver (100% goes to the driver) |
 | `POST` | `/v1/trips/{id}/messages` | Trip chat (masked). Open during the trip, for 24 hours after it, and while a lost-item case is open (`chatOpen` on the trip says which). Otherwise `400 chat_closed`. Translated into the reader's chat language (`chatLang`, else the app language) when AI is on; the reply has `body` (what the reader sees), `original` and `lang` (the language it was written in). |
@@ -143,7 +145,7 @@ A driver who drops a trip (cancel with any reason but `no_show`) or is replaced 
 | `POST` | `/v1/driver/offline` | Go offline *(driver)* |
 | `POST` | `/v1/driver/location` | GPS fix (also accepted over the WebSocket); optional `accuracyM`. Rough or impossible fixes are ignored (see *When things go wrong*) *(driver)* |
 | `GET` | `/v1/driver/offer` | The trip currently offered to me, if any *(driver)* |
-| `POST` | `/v1/offers/{id}/accept` | Accept an offer *(driver)* |
+| `POST` | `/v1/offers/{id}/accept` | Accept an offer *(driver)*. `409 vehicle_not_checked` if the driver's vehicle changed and FUO has not checked it yet |
 | `POST` | `/v1/offers/{id}/decline` | Decline an offer *(driver)* |
 | `GET` | `/v1/driver/earnings` | Today, balance owed and payouts *(driver)* |
 
@@ -407,4 +409,46 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 | `GET` | `/v1/admin/pricing/zone?lat=&lng=` | The demand level a quote would use at a point *(admin, analyst)* |
 
 The driver's offer (`GET /v1/driver/offer` and the `offer` push) now includes `earnings: { estimatedCents, commissionBps, commissionCents }`.
+
+## Changes from the check-up (19 December 2026)
+
+The reviewers' check-up found 90 problems; all are fixed and each has an automated check. What changed for apps and integrations:
+
+**New endpoints**
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/me/email/code` | Send a code to confirm my email (see *Me*) |
+| `POST` | `/v1/me/email/verify` | Confirm my email with the code |
+| `POST` | `/v1/track/{token}/call` | From a tracking link: FUO calls the phone the link was sent to and connects it to the driver. Numbers stay hidden *(no sign-in)* |
+
+**New error codes**
+
+| Code | Status | Where |
+|---|---|---|
+| `not_at_pickup` | 400 | `/arrived`: the driver's GPS is more than 300 m from the pickup. `details: { distanceM, maxM }` |
+| `not_at_dropoff` | 400 | `/complete`: the driver's GPS is more than 1 km from the drop-off and their trail covers less than half the trip. `details: { distanceM, drivenM, maxM }` |
+| `pin_locked` | 400 | `/start`: 5 wrong PINs (counted from `accepted` and `arrived`) |
+| `vehicle_not_checked` | 409 | Accepting an offer with a new or changed vehicle FUO has not checked |
+| `women_for_self` | 400 | Booking FUO Women for someone else |
+| `credit_limit` | 400 | A company booking that would go past the company's credit limit |
+| `payment_in_progress` | 409 | Tip, top-up or "Pay now" while the same payment is still being processed |
+| `payment_unconfirmed` | 502 | The bank did not answer. Trying again is safe: the same payment is never taken twice |
+| `wallet_spent` | 400 | Admin refund of a top-up that is no longer in the FUO Wallet |
+| `password_required` | 403 / 400 | Sign-in by SMS code or Apple/Google for a staff account (403); granting the admin role to an account without a staff password (400) |
+| `account_blocked` | 403 | A suspended or banned account deleting itself, or signing in |
+| `too_early` | 409 | Getaway: starting before the departure day, or finishing before the last day |
+| `vehicle_not_eligible` | 403 / 409 | Getaway: accepting with a vehicle no longer approved for that holiday |
+
+**Changed behaviour and response shapes**
+
+- **Step-up actions** (`POST /v1/admin/step-up`): `role` (granting any staff role) and `phone` (an admin changing their phone) are new. Refunds and driver adjustments ask for the code when one admin's amounts in the same direction add up past the limit within 24 hours, not only per request.
+- **Name or phone change** on a verified account sets the identity to `reverification_required` (the person verifies again before their next ride). A gender sent by the app with a passport is ignored: only an SA ID number gives a gender.
+- **Privacy before the PIN:** the driver gets no route line (`routeLock.line`, route options without `line`) and no drop-off address (`dropoff_address` is `null` in `/v1/trips`) until the rider's PIN is verified.
+- **Tracking page** (`GET /v1/track/{token}`): `driver.phone` is removed; `driver.canCall` says whether `POST /v1/track/{token}/call` can be used.
+- **Vehicles:** a new vehicle, or a change of class, make and model, colour or seats, waits for FUO's check (`checked_at` is null). The driver goes offline and readiness lists `vehicle_awaiting_fuo_check`. Approving the driver again checks the vehicle. Vehicle responses carry `checked_at` and `checked_by`; the admin driver list carries `vehicle_id` and `vehicle_checked_at`.
+- **Payments:** `POST /v1/trips/{id}/pay` can answer `status: 'pending'` while the bank confirms (do not pay again). A cancellation's `cancellationFee.status` can be `'pending'` while the fee is retried. Receipts and invoices carry `durationCents` (extra trip time) and `tollCents`, and `totalCents` includes them. Company trips bill tolls and extra time to the company. A destination changed during the ride is priced from where the car is.
+- **Alerts:** an alert for the security team goes to the control room only; other alerts still go to every connection.
+- **Network** endpoints answer `403` for driver applicants until they are approved.
+- **Live connection** (`/v1/ws`): messages are at most 16 KB (bigger ones close the connection with code 1009). Drivers' connections are pinged every 20 s; the phone's answer keeps a parked, online driver matchable. Signing out, a ban, or a removed role closes the connection with code 4401 and reason `signed out`; an expired or refused token closes it with 4401 and `bad token`. Send nothing but the sign-in message until the server answers `ready`.
 

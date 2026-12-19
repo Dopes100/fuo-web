@@ -40,7 +40,8 @@ The API is **one deployable service**, split into modules inside `apps/api/src/m
 
 ```
 scheduled ─► requested ─► offered ─► accepted ─► arrived ─► in_progress ─► completed
-                 │  ▲         │                                   (PIN)
+                 │  ▲         │            │                (PIN)    ▲
+                 │  │         │            └──────── (PIN) ──────────┘  meeting the rider counts as arriving
                  │  └─────────┘ (driver declines / 15 s timeout → next driver)
                  ├─► no_driver   (180 s, or 6 drivers tried)
                  └─► cancelled   (any time before in_progress)
@@ -48,11 +49,16 @@ scheduled ─► requested ─► offered ─► accepted ─► arrived ─► 
 
 All transitions go through `trips/stateMachine.ts`. Any move not listed there is rejected.
 
+FUO checks the driver's GPS at two moves (since 19 December 2026): **arrived** needs the last fix within `arrive_max_m` (300 m) of the pickup; **completed** needs it within `complete_max_m` (1 km) of the drop-off, or a GPS trail since the start covering half the trip (the rider got out early). FUO support (admin) can finish any trip. The app sends a fresh fix just before both.
+
 ## Safety-critical rules
 
 - **PIN:** 4 digits, never a palindrome. The rider sees it; the driver must type it to start the trip. Typed **backwards** it still starts the trip, so the driver notices nothing, but it silently opens a critical incident for the control room (duress).
 - **SOS:** the incident row is written before the app gets an answer. The nearest free response unit is sent automatically. Trusted contacts get an SMS through the outbox. The app retries with the same `clientRef` until it gets an answer, so one press never creates two incidents.
-- **Driver privacy:** the driver does not see the destination until the PIN is entered.
+- **Driver privacy:** the driver does not see the destination, the drop-off address or the route line until the PIN is entered.
+- **PIN tries:** 5 wrong PINs, counted from `accepted` as well as `arrived`, lock the start. The rider is told and the trip gets a `pin_locked` event.
+- **Sessions:** signing out, a ban or a removed role is recorded in Redis, so that device's access tokens stop at once (not after 15 minutes) and its live connections close. Refresh tokens are revoked in Postgres.
+- **Client address:** per-address limits and the audit log use `X-Forwarded-For` only from the proxies named in `TRUST_PROXY` (default: never).
 - **Roles are checked on the server for every request,** never only in the app.
 
 ## Real-time
@@ -60,6 +66,11 @@ All transitions go through `trips/stateMachine.ts`. Any move not listed there is
 Connect to `GET /v1/ws` (WebSocket) and send `{"type":"auth","token":"<access token>"}` within 5 seconds.
 The server answers `ready`. Then it pushes events with these `type` values: `offer`, `trip_status`, `driver_location`, `message`, `payment`, `tip`, `alert` and `network_post` (to everyone), and `incident`, `incident_update`, `dispatch` and `unit` (control room).
 Drivers can send `{"type":"location","lat":..,"lng":..}` over the same socket. Send `{"type":"ping"}` to keep the connection alive; the server answers `pong`.
+Send nothing else before `ready`: a message sent first closes the connection (4401). Messages are at most 16 KB (bigger ones close it with 1009). Signing out, a ban or a removed role closes it with 4401 `signed out`; a refused token with 4401 `bad token` (the app then gets a new token, or signs out).
+
+**Signs of life and stale drivers.** The server pings drivers' connections every 20 s. The phone's answer, or any request from the driver's app, is a sign of life: a parked, online driver (whose phone sends a fix only after about 20 m of movement) stays matchable at the last position. Dispatch and the demand zones count a driver by the newer of their last fix and their last sign of life. Drivers with neither for 600 s leave the search set until their next fix. With the app in the background, an online driver's phone keeps sending fixes (Android: a foreground-service notice; iOS: background location), and stops when the driver goes offline or signs out.
+
+**Notifications outbox.** Each message is sent at least once, one run at a time per server, with 15 s per send. A provider that answers after that may cause a repeat send.
 
 ## Providers (swap without touching business code)
 
