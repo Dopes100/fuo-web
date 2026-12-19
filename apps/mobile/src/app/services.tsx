@@ -7,7 +7,7 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../session';
-import { font, homeImages, radius, space, useTheme } from '../theme';
+import { font, homeImages, space, useTheme } from '../theme';
 import { Logo, T } from '../ui';
 import { NavBar } from '../nav';
 import { WomenOnlyNotice, isWoman } from '../women';
@@ -31,25 +31,21 @@ export default function Services() {
     router.push(`/book?service=${k}`);
   };
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: inset.top + space(3), paddingHorizontal: space(5), paddingBottom: space(8), gap: space(3) }}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/ride'))} accessibilityRole="button" accessibilityLabel="Back"
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.pan, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: c.ink, fontSize: 18 }}>‹</Text>
-        </Pressable>
-        <View>
-          <Logo height={12} style={{ marginBottom: 5 }} />
-          <T v="h2">Special services</T>
-          <T v="sm" style={{ marginTop: 2 }}>Tap a service, then tell us where you're going.</T>
+    <View style={{ flex: 1, backgroundColor: c.pan }}>
+      <ScrollView contentContainerStyle={{ paddingTop: inset.top + space(4), paddingHorizontal: space(5), paddingBottom: space(8), gap: space(3) }}>
+        <View style={{ marginBottom: space(2) }}>
+          <Logo height={13} style={{ marginBottom: 4 }} />
+          <Text accessibilityRole="header" style={{ color: c.ink, fontFamily: font.bold, fontSize: 30, letterSpacing: -0.7, marginTop: 2 }}>Special services</Text>
+          <T v="sm" style={{ marginTop: 6 }}>{"Tap a service, then tell us where you're going."}</T>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3) }}>
           {SERVICES.map((s) => (
             <Pressable key={s.k} onPress={() => open(s.k)} accessibilityRole="button" accessibilityLabel={`${s.n}. ${s.d}. ${s.p}`}
-              style={({ pressed }) => ({ width: '47.5%', backgroundColor: c.pan, borderRadius: radius.xl, padding: 12, gap: 2, opacity: pressed ? 0.85 : 1 })}>
-              <Image source={s.img} style={{ width: '100%', height: 74 }} resizeMode="contain" />
-              <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 14, marginTop: 4 }}>{s.n}</Text>
-              <Text style={{ color: c.mut, fontFamily: font.regular, fontSize: 11.5 }} numberOfLines={2}>{s.d}</Text>
-              <Text style={{ color: c.acc, fontFamily: font.regular, fontSize: 11.5, marginTop: 4 }}>{s.p}</Text>
+              style={({ pressed }) => ({ width: '47.5%', backgroundColor: c.pan2, borderRadius: 20, padding: 14, opacity: pressed ? 0.85 : 1 })}>
+              <Image source={s.img} style={{ width: '100%', height: 92 }} resizeMode="contain" />
+              <Text style={{ color: c.ink, fontFamily: font.medium, fontSize: 15, marginTop: 8 }}>{s.n}</Text>
+              <Text style={{ color: c.mut, fontFamily: font.regular, fontSize: 12.5, lineHeight: 17, marginTop: 2 }} numberOfLines={2}>{s.d}</Text>
+              <Text style={{ color: c.mut, fontFamily: font.regular, fontSize: 12.5, marginTop: 6 }}>{s.p}</Text>
             </Pressable>
           ))}
         </View>
