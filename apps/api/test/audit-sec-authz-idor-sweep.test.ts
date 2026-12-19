@@ -84,6 +84,7 @@ describe('object-level access (expected to pass)', () => {
     await t.call('POST', `${T}/arrived`, tok.thabo);
     const pin = (await t.call('GET', T, tok.amahle)).body.pin;
     await t.call('POST', `${T}/start`, tok.thabo, { pin });
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver reaches the drop-off ("complete" checks the GPS)
     await t.call('POST', `${T}/complete`, tok.thabo, {});
     const rc = (await t.call('GET', `${T}/receipts`, tok.amahle)).body;
     const number = (Array.isArray(rc) ? rc : rc.receipts ?? [])[0]?.number;

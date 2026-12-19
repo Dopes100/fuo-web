@@ -33,6 +33,7 @@ describe('"Rider left an item"', () => {
     await t.call('POST', `/v1/trips/${id}/arrived`, tok.thabo);
     const pin = (await t.call('GET', `/v1/trips/${id}`, tok.rider)).body.pin;
     await t.call('POST', `/v1/trips/${id}/start`, tok.thabo, { pin });
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver reaches the drop-off ("complete" checks the GPS)
     await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, {});
     expect((await t.call('GET', `/v1/trips/${id}`, tok.rider)).body.status).toBe('completed');
     const say = async (who: string, body: string) => (await t.call('POST', `/v1/trips/${id}/messages`, tok[who], { body })).status;
