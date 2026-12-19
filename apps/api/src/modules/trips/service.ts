@@ -431,7 +431,8 @@ export async function verifyPin(ctx: Ctx, user: AuthUser, id: string, entered: s
   // at once cannot get more than MAX_PIN_TRIES checked. At the limit the rider is told.
   const pre = await tx(ctx.db, async (c) => {
     const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [id]);
-    if (!t || t.driver_id !== user.id || t.status !== 'arrived') return null;   // move() below gives the right error
+    // Both ways to start count: after "arrived", and straight from "accepted" (GPS refused "arrived" far from the pin).
+    if (!t || t.driver_id !== user.id || !['accepted', 'arrived'].includes(t.status)) return null;   // move() below gives the right error
     await photos(c, t);
     const p = await one(c, 'SELECT * FROM pins WHERE trip_id = $1 FOR UPDATE', [id]);
     if (p.attempts >= MAX_PIN_TRIES) return 'locked';

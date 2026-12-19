@@ -33,6 +33,7 @@ async function arrived() {
   const o = await t.call('GET', '/v1/driver/offer', tok.thabo);
   await t.call('POST', `/v1/offers/${o.body.id}/accept`, tok.thabo);
   const pin = (await trip(id)).pin as string;
+  await t.call('POST', '/v1/driver/location', tok.thabo, A);   // the driver reaches the pickup ("arrived" checks the GPS)
   await t.call('POST', `/v1/trips/${id}/arrived`, tok.thabo);
   return { id, pin };
 }
