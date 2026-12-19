@@ -38,6 +38,7 @@ async function accept(tripId: string) {
 }
 async function start(tripId: string, rider: string) {
   const pin = (await t.call('GET', `/v1/trips/${tripId}`, tok[rider])).body.pin;
+  await t.call('POST', '/v1/driver/location', tok.thabo, place('sandton'));   // the driver is at the pickup (FUO checks this GPS fix)
   await t.call('POST', `/v1/trips/${tripId}/arrived`, tok.thabo);
   expect((await t.call('POST', `/v1/trips/${tripId}/start`, tok.thabo, { pin })).body.status).toBe('in_progress');
 }
@@ -61,6 +62,7 @@ describe('AUDIT payments: fares and fees', () => {
     const before = await driverOwed();
     await t.call('POST', '/v1/driver/location', tok.thabo, { lat: place('airport').lat, lng: place('airport').lng });   // the car has reached the airport
     const ch = await t.call('POST', `/v1/trips/${id}/destination`, tok.r1, { lat: place('sandton').lat + 0.001, lng: place('sandton').lng + 0.001, address: '100 m from the pickup' });
+    await t.call('POST', '/v1/driver/location', tok.thabo, { lat: place('sandton').lat + 0.001, lng: place('sandton').lng + 0.001 });   // the driver takes the rider to the new drop-off
     const done = await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, { waitedUntilInside: false });
     const tr = await trip(id);
     console.log('F1', { quotedCents: q.totalCents, quotedKm: +(q.distanceM / 1000).toFixed(1), changeHttp: ch.status, newFareCents: ch.body?.fareCents, finalCents: Number(tr.final_cents),
@@ -111,6 +113,7 @@ describe('AUDIT payments: fares and fees', () => {
     await accept(id); await start(id, 'emp');
     const before = await driverOwed();
     expect((await t.call('POST', `/v1/driver/trips/${id}/tolls`, tok.thabo, { cents: 4300, plaza: 'Grasmere' })).status).toBe(200);
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver is at the drop-off (FUO checks this GPS fix)
     const done = await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, { waitedUntilInside: false });
     const credited = (await driverOwed()) - before, fareShare = splitFare(q.fareCents, 2000, 0).driverTotal;
     console.log('F4', { completeHttp: done.status, payment: done.body?.payment, fareCents: q.fareCents, tollCents: 4300, driverCredited: credited, driverShouldGet: fareShare + 4300,
@@ -123,6 +126,7 @@ describe('AUDIT payments: fares and fees', () => {
     const owes = await balance(t.db, `corporate_receivable:${ids.org}`);
     const a = await book('emp', SHORT, { orgId: ids.org });
     await accept(a.id); await start(a.id, 'emp');
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver is at the drop-off (FUO checks this GPS fix)
     await t.call('POST', `/v1/trips/${a.id}/complete`, tok.thabo, { waitedUntilInside: false });
     await t.call('POST', '/v1/driver/location', tok.thabo, at('d1'));
     const q = await t.call('POST', '/v1/quotes', tok.emp, { rideClass: 'saver', stops: SHORT });
@@ -140,6 +144,7 @@ describe('AUDIT payments: fares and fees', () => {
     const res = await Promise.all(Array.from({ length: 8 }, (_, i) => t.call('POST', `/v1/driver/trips/${id}/tolls`, tok.thabo, { cents: 50000, plaza: `Plaza ${i}` })));
     const tr = await trip(id);
     console.log('F6', { http: res.map((r) => r.status), tollCents: Number(tr.toll_cents), capCents: 200000 });
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver is at the drop-off (FUO checks this GPS fix)
     await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, { waitedUntilInside: false });
     expect(Number(tr.toll_cents)).toBeLessThanOrEqual(200000);
   });

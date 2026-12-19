@@ -32,6 +32,7 @@ async function acceptAndRide(tripId: string, rider: string) {
   expect(o.body?.trip_id).toBe(tripId);
   expect((await t.call('POST', `/v1/offers/${o.body.id}/accept`, tok.thabo)).status).toBe(200);
   const pin = (await t.call('GET', `/v1/trips/${tripId}`, tok[rider])).body.pin;
+  await t.call('POST', '/v1/driver/location', tok.thabo, place('sandton'));   // the driver is at the pickup (FUO checks this GPS fix)
   await t.call('POST', `/v1/trips/${tripId}/arrived`, tok.thabo);
   expect((await t.call('POST', `/v1/trips/${tripId}/start`, tok.thabo, { pin })).body.status).toBe('in_progress');
 }
@@ -57,6 +58,7 @@ describe('AUDIT payments: settlement', () => {
     const g = gw(); const real = g.capture.bind(g);
     let n = 0;
     (g as any).capture = async (ref: string, cents: number, key: string) => { if (n++ === 0) throw new Error('fetch failed: ETIMEDOUT'); return real(ref, cents, key); };
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver is at the drop-off (FUO checks this GPS fix)
     const done = await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, { waitedUntilInside: true });
     // The gateway is healthy again. A whole day passes; the background payment job runs many times.
     const saved = t.clock.t;
@@ -78,6 +80,7 @@ describe('AUDIT payments: settlement', () => {
     const before = await driverOwed();
     await t.db.query(`UPDATE payment_holds SET expires_at = now() - interval '1 day' WHERE trip_id = $1`, [id]);   // a long trip: the bank's hold lapsed
     const callsBefore = gw().calls.length;
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver is at the drop-off (FUO checks this GPS fix)
     const done = await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, { waitedUntilInside: true });
     const charged = gw().calls.slice(callsBefore).filter((c) => c.op === 'charge');
     const tr = await trip(id);
@@ -95,6 +98,7 @@ describe('AUDIT payments: settlement', () => {
     const before = await driverOwed();
     gw().failCaptures = 1;                                                    // gateway unreachable for a moment
     const callsBefore = gw().calls.length;
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver is at the drop-off (FUO checks this GPS fix)
     const done = await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, { waitedUntilInside: true });
     expect(done.body.payment.paymentStatus).toBe('capture_pending');
     const card = (await t.call('GET', '/v1/me/payment-methods', tok.r3)).body.methods[0];

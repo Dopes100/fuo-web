@@ -33,9 +33,11 @@ async function ride(who: string, extra: Record<string, unknown> = {}, beforeComp
   expect(o.body?.trip_id).toBe(b.id);
   expect((await t.call('POST', `/v1/offers/${o.body.id}/accept`, tok.thabo)).status).toBe(200);
   const pin = (await t.call('GET', `/v1/trips/${b.id}`, tok[who])).body.pin;
+  await t.call('POST', '/v1/driver/location', tok.thabo, place('sandton'));   // the driver is at the pickup (FUO checks this GPS fix)
   await t.call('POST', `/v1/trips/${b.id}/arrived`, tok.thabo);
   expect((await t.call('POST', `/v1/trips/${b.id}/start`, tok.thabo, { pin })).body.status).toBe('in_progress');
   if (beforeComplete) await beforeComplete(b.id);
+  await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver is at the drop-off (FUO checks this GPS fix)
   const done = await t.call('POST', `/v1/trips/${b.id}/complete`, tok.thabo, { waitedUntilInside: true });
   expect(done.status).toBe(200);
   return { ...b, done: done.body };
