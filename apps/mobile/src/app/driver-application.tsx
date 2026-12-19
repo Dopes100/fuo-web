@@ -11,6 +11,7 @@ import { font, space, useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Chip, Input, Alert, errMsg } from '../ui';
 import { pickAndUpload } from '../upload';
 import { COUNTRIES } from '../countries';
+import { useSession } from '../session';
 
 const STEPS = ['Personal', 'Documents', 'Vehicle', 'Payment', 'Review'];
 const KEYS = ['personal', 'documents', 'vehicle', 'payment'];
@@ -19,6 +20,7 @@ const WORD: Record<string, string> = {
   id_document: 'ID or passport', licence: 'Driving licence', pdp: 'Professional Driving Permit (PrDP)', profile_photo: 'Profile photo',
   vehicle_details: 'Vehicle details', vehicle_year: 'Vehicle year', vehicle_ownership: 'Ownership', vehicle_registration: 'Registration papers',
   insurance: 'Insurance', roadworthy: 'Roadworthy certificate', bank_account: 'Bank account', payout_method: 'Payout method',
+  bank_confirmation: 'Bank confirmation letter',
 };
 const OWN: [string, string][] = [['own', 'I own it'], ['financed', 'Financed'], ['family', 'Family car'], ['fleet_owner', 'Fleet owner’s car'], ['rental', 'Rental']];
 const COLOURS = ['White', 'Black', 'Silver', 'Grey', 'Red', 'Blue', 'Brown', 'Beige'];
@@ -29,6 +31,7 @@ type App = { stages: { key: string; done: boolean; missing: string[] }[]; readyT
 
 export default function DriverApplication() {
   const { c } = useTheme();
+  const { setMode } = useSession();
   const [app, setApp] = useState<App | null>(null);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -83,7 +86,7 @@ export default function DriverApplication() {
   const submit = () => run(() => api('POST', '/v1/driver/application/submit'), 5);
 
   const docRow = (k: string, label: string, onPress: () => void) => {
-    const todo = missing(1).includes(k) || missing(2).includes(k);
+    const todo = missing(1).includes(k) || missing(2).includes(k) || missing(3).includes(k);
     return (
       <Card key={k}>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -103,7 +106,8 @@ export default function DriverApplication() {
       <T v="h1">{'You’re one step closer to driving with FUO.'}</T>
       <T v="body">Your application has been submitted for verification. We will notify you once your account has been reviewed.</T>
       <Alert tone="warn" title="You can’t accept trips yet">{`Status: ${app.approvalStatus}. FUO checks your documents, vehicle and background first.`}</Alert>
-      <Button title="Done" onPress={() => router.replace('/')} />
+      {/* The driver screen shows what FUO is still checking, and turns on the moment FUO approves. */}
+      <Button title="Done" onPress={() => { setMode('driver'); router.replace('/driver'); }} />
     </Screen>
   );
 
@@ -187,6 +191,7 @@ export default function DriverApplication() {
             <Chip label="Instant payout (fee applies)" on={b.payout === 'bank_instant'} onPress={() => setB({ ...b, payout: 'bank_instant' })} />
           </Row>
           <T v="xs">Stored encrypted. You get an SMS every time it changes.</T>
+          {docRow('bank_confirmation', 'Bank confirmation letter', () => upload('bank_confirmation'))}
           <Button title="Continue" busy={busy} onPress={savePayment}
             disabled={missing(3).includes('bank_account') && (!b.accountHolder || !b.bankName || b.branchCode.length !== 6 || b.accountNumber.length < 6)} />
         </>

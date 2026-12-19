@@ -15,7 +15,8 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **471 / 471 pass** (19 Dec 2026) against PostgreSQL 16 + PostGIS and Redis 7 (62 test files, including the reviewers' 36 check-up files, all passing (see *Check-up fixes*), the 19 rider-verification tests, the 18 dynamic-pricing tests, the 17 payment tests (hold, capture lower / equal / higher, 3-D Secure, declines, refunds, receipts, webhooks, disputes, cash, admin finance, reconciliation, fraud flags), the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
+| Automated tests (`npm test`) | **482 / 482 pass** (19 Dec 2026) against PostgreSQL 16 + PostGIS and Redis 7 (64 test files, including the 7 Claude-language tests, the 4 road-distance fallback tests, the reviewers' 36 check-up files, all passing (see *Check-up fixes*), the 19 rider-verification tests, the 18 dynamic-pricing tests, the 17 payment tests (hold, capture lower / equal / higher, 3-D Secure, declines, refunds, receipts, webhooks, disputes, cash, admin finance, reconciliation, fraud flags), the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
+| Test server and full trip check (19 Dec) | Installed with `deploy/test-server/install.sh` in Docker here: the full trip check passed **21/21** inside the server and through HTTPS. Not yet run on a cloud server or on phones (see *Test server, full trip check and live test*) |
 | Every API endpoint has a test | Yes. The endpoints in [API.md](API.md), including the 6 added on 15 December (promos, referral, change destination, heading home), are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
 | Database | All 37 migrations apply to an empty database. Demo data loads, and loads again safely. |
@@ -55,7 +56,7 @@ Labels used here:
 | **Masked calls** through FUO | 🟡 | `console` provider. Twilio adapter ⚪ |
 | **Trip photos and audio/video recordings** | ✅ | Stored through signed upload links; kept longer when there is an incident |
 | **File uploads** (signed upload links, size and type checks) | 🟡 | `local` storage tested. S3-compatible storage adapter ⚪ |
-| **Voice destination and place matching** | ✅ / 🟡 | Built-in matcher tested. The optional Claude matcher (`AI_PROVIDER=anthropic`) is ⚪; it has refusal fallbacks turned on |
+| **Voice destination and place matching** | ✅ / 🟡 | Built-in matcher tested. The optional Claude matcher (`AI_PROVIDER=anthropic`) is 🟡: tested against a stand-in for the Claude API, not yet against the real API; it has refusal fallbacks turned on |
 | **Flight tracking for airport pickups** | 🟡 | `mock` provider tested, including a background job that moves the pickup when the flight is late. AeroDataBox adapter ⚪ |
 | Charge on completion, safe to retry | 🟡 | `mock` gateway. Peach and Paystack adapters ⚪ |
 | **Card capture in the app** | 🔴 | Still a "test card" button. Needs the gateway's SDK and account (card numbers must never reach FUO's server) |
@@ -335,7 +336,7 @@ Not done here: a map view (the console links to a map instead); payout bank file
 
 - **Provider accounts and keys:** payment gateway merchant account (Peach or Adyen, both can hold card funds; plus its secure card form and Apple Pay / Google Pay SDK in the app). Live payments stay off until FUO approves the integration, security test, reconciliation and regulatory review, SMS (Clickatell or Twilio), road distance (OSRM server or Google), ID checks (Smile ID), masked calls (Twilio), WhatsApp (Meta, with approved templates), flights (AeroDataBox), bank payouts (Paystack), push (Expo EAS project). Each adapter is written; each needs a sandbox test with the real account. In production the server refuses to start with the test-mode payment, SMS or ID-check provider, and warns about the others.
 - **App store accounts** (Apple and Google) and app signing.
-- **Translator:** an Anthropic API key (`AI_PROVIDER=anthropic`) to switch real translation on; and, if Shona voice input is wanted on phones that don't offer it, a choice of cloud speech-to-text provider.
+- **Translator:** an Anthropic API key (`AI_PROVIDER=anthropic`) to switch real translation on (on the test server: `install.sh --ai-key`); and, if Shona voice input is wanted on phones that don't offer it, a choice of cloud speech-to-text provider.
 - **Route lock:** a routing provider (OSRM server or Google Routes key) for real road choices; a decision on in-car GPS trackers (hardware and installer); the armed-response partner's agreement on how route-lock alarms are handled; a pilot to tune the thresholds and false-alarm rate.
 - **Vehicle library:** confirm the rights to the four demo car photos, including the white Toyota Corolla blueprint (or replace them), then photograph or license photos for the common makes, models and colours; the console's *cars without a photo* list shows which to do first.
 - **Accessibility:** testing with blind riders and a guide-dog user (with a local organisation for the blind) before launch.
@@ -423,6 +424,19 @@ The reviewers wrote 36 check files (security, dispatch and tracking, Route Lock 
 - Dispatch: the quote's pickup estimate looks at the 20 nearest drivers only; a scheduled trip waiting behind its rider's live trip has no expiry; failed notifications are retried every tick with no back-off; suspending a driver leaves them marked online in the database (dispatch refuses them anyway).
 - Lost items: a driver can open a case on any old trip; reopening a ticket does not reopen its lost-item case. The Getaway price check is not identity-gated (booking is).
 
+## Test server, full trip check and live test (19 December 2026)
+
+| Item | Status |
+|---|---|
+| **Private test server**: `deploy/test-server/install.sh` puts the API, the staff console and HTTPS on one Ubuntu server in test mode with one command. It writes new passwords and keys, asks for the address and the Claude key (optional, typed hidden), and ends with the full trip check. Guide: `deploy/test-server/README.md` | ✅ in Docker here, with a local certificate (`localhost`): install, second run, `--check`, `--ai-key` (a wrong key is refused; Enter turns other languages off), `--reset` (only after typing `reset`), new install after a reset. Console sign-in and the Drivers section checked in a browser over HTTPS. ⚪ **Not yet run on a cloud server** with a public address and a Let's Encrypt certificate. Here the API image was built from the same compiled code, because the build machine cannot download packages inside Docker; the lock file was checked with `npm ci --dry-run` |
+| **Full trip check**: `apps/api/src/tools/check-trip.ts`, 21 steps. Rider: sign-up, profile, ID check, test card. Driver: sign-up, application, documents, vehicle, bank letter. Staff approval, online, price, request, offer, accept, arrive, PIN, live tracking over the live connection, complete, payment, rating. It refuses to run outside test mode | ✅ 21/21 on the Docker test server, inside the server and from outside through HTTPS (secure live connection, uploads through the public address) |
+| **Two-phone checklist**: `deploy/test-server/LIVE_TEST.md` | ⚪ written against the app's screens, **not yet run on phones** |
+| **Bank confirmation letter** in the driver application. Before, an approved driver could not go online: the letter is a required document and no screen asked for it | ✅ server and onboarding test (6/6); app screen type-checked |
+| **After "Submit application"** the app opens the driver screen (*FUO is reviewing your application*), not the rider's *Tell us about yourself*. The driver screen checks every 10 seconds and switches on once FUO approves, without reopening the app | ⚪ type-checked, lint-clean; not yet run on a phone |
+| **Road distances**: a slow or broken routing service never stops a booking. Each call gives up after 5 seconds and FUO estimates the distance itself | ✅ 4 tests |
+| **The developer's 17 December screens** combined into `main` (logo images instead of typed "FUO"; his web-app shell `fuo-pwa.zip` kept). His APK and demo mode were not merged | ✅ type-check clean, no new lint findings |
+| **Other languages** (Claude): calls give up after 20 seconds with one retry; a declined or cut-off answer falls back to the built-in rules. The live check `check-ai` runs on the test server when the key is added (`install.sh --ai-key`) | 🟡 7 tests run the real SDK against a stand-in for the Claude API. **Not yet run against the real API** (needs FUO's key) |
+
 ## Before launch: checklist
 
 - [ ] Production `.env` (the server refuses development values, see SETUP.md)
@@ -433,6 +447,8 @@ The reviewers wrote 36 check files (security, dispatch and tracking, Route Lock 
 - [ ] Twilio, Meta WhatsApp, AeroDataBox, Paystack payouts sandbox tests
 - [ ] Expo EAS project, push test on real phones
 - [ ] Apps tested on real Android and iOS phones
+- [ ] Two-phone live test on the test server (`deploy/test-server/LIVE_TEST.md`)
+- [ ] Claude key on the server and `check-ai` passing (other languages)
 - [ ] Background location tested on real Android and iOS phones; Google Play background-location declaration and video; App Store review notes
 - [ ] `TRUST_PROXY` set to the load balancer's addresses
 - [ ] Decisions from the check-up (see *Check-up fixes*)

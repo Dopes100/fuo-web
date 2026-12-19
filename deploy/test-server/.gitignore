@@ -1,0 +1,3 @@
+# Written by install.sh. Holds the server's keys and passwords: never commit it.
+.env
+console-settings/

@@ -28,6 +28,10 @@ docker compose up --build
 - API: http://localhost:8080/health
 - API documentation, where you can try every endpoint: http://localhost:8080/docs
 
+To test on real phones, put a private test server with HTTPS on a cloud server with one command:
+[deploy/test-server/README.md](deploy/test-server/README.md). Then follow the two-phone checklist,
+[deploy/test-server/LIVE_TEST.md](deploy/test-server/LIVE_TEST.md).
+
 ## Install without Docker
 
 You need Node.js 22 or newer, PostgreSQL 16 with PostGIS 3, and Redis 7.

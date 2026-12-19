@@ -23,6 +23,14 @@ To start again from empty data: `docker compose down -v && docker compose up --b
 
 > Honest note: the Docker image build was not run end to end where this package was made, because the Docker registry rate-limited the build machine. Each step in the `Dockerfile` was run by hand and worked: install, build, migrate, seed, production start and the health check. If `docker compose up --build` fails on your machine, send the error to the backend lead. It will be a packaging issue, not a code issue.
 
+## Private test server for phones (HTTPS, test mode)
+
+Phones need an HTTPS address. `sudo bash deploy/test-server/install.sh` sets up the API, the
+staff console and HTTPS on one Ubuntu cloud server, in test mode, and ends with a full trip check.
+See [deploy/test-server/README.md](../deploy/test-server/README.md), then the two-phone checklist
+[deploy/test-server/LIVE_TEST.md](../deploy/test-server/LIVE_TEST.md). It is not the production
+setup: going live needs the changes in *Going live* below.
+
 ## Option B: Without Docker (for backend developers)
 
 Requirements: Node.js 22+, PostgreSQL 16 with PostGIS 3, and Redis 7.

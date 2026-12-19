@@ -60,6 +60,13 @@ export default function Driver() {
     } catch (e) { setErr(errMsg(e)); }
   }, [loadTrip]);
   useEffect(() => { load(); const i = setInterval(() => api('GET', '/v1/driver/offer').then(setOffer).catch(() => {}), 4000); return () => clearInterval(i); }, [load]);
+  // Until FUO approves the driver, check again every 10 s, so the approval shows without reopening the app.
+  const waiting = !!me && !me.readiness?.ready;
+  useEffect(() => {
+    if (!waiting) return;
+    const i = setInterval(() => api('GET', '/v1/driver/me').then((m) => { setMe(m); setOnline(m.online); }).catch(() => {}), 10000);
+    return () => clearInterval(i);
+  }, [waiting]);
   useEffect(() => subscribe((ev) => { if (ev.type === 'offer') api('GET', '/v1/driver/offer').then(setOffer); if (['trip_status', 'tip', 'still_ok', 'parcel_checked', 'route_changed', 'destination_changed'].includes(ev.type)) load(); }), [load]);
   useEffect(() => {
     if (!offer) return;
@@ -155,7 +162,7 @@ export default function Driver() {
           <Card>
             <T v="h3">Before you can drive</T>
             {me.readiness.missing.map((m: string) => <T key={m} v="sm">{`•  ${label(m)}`}</T>)}
-            <T v="xs">Upload documents in the FUO Driver onboarding flow (see docs/STATUS.md: document upload screen is outstanding).</T>
+            <T v="xs">Add any missing document in Setup, below.</T>
           </Card>
         ) : null}
 

@@ -6,3 +6,5 @@ design-reference
 .git
 *.log
 .env
+deploy
+**/.env

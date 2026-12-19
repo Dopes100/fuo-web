@@ -1,0 +1,78 @@
+# FUO private test server: database, API, staff console and HTTPS on one machine.
+# Start it with install.sh (it writes .env first). See README.md in this folder.
+name: fuo-test
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fuo
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run install.sh first}
+      POSTGRES_DB: fuo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fuo -d fuo"]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 30
+
+  # Creates or updates the database tables and loads the starting data (ride types, places,
+  # staff accounts), then exits. Runs again on every install.sh; it never deletes data.
+  setup:
+    build: { context: ../.., dockerfile: Dockerfile }
+    env_file: [.env]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://fuo:${DB_PASSWORD}@db:5432/fuo
+      REDIS_URL: redis://redis:6379
+    command: ["sh", "-c", "node apps/api/dist/db/migrate.js && node apps/api/dist/db/seed.js"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: { context: ../.., dockerfile: Dockerfile }
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgres://fuo:${DB_PASSWORD}@db:5432/fuo
+      REDIS_URL: redis://redis:6379
+      UPLOAD_DIR: /app/var/uploads
+    volumes:
+      - uploads:/app/var/uploads
+    depends_on:
+      redis: { condition: service_healthy }
+      setup: { condition: service_completed_successfully }
+
+  # HTTPS in front of everything. Caddy gets and renews the certificate by itself.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      FUO_DOMAIN: ${FUO_DOMAIN:?run install.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../apps/console:/srv/console:ro
+      - ./console-settings:/srv/console-settings:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
+  caddydata:
+  caddyconfig:

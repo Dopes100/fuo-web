@@ -87,6 +87,11 @@ describe('a rider applies to drive on the same account', () => {
     const bk = await t.call('PUT', '/v1/driver/bank-account', tok, { accountHolder: 'B Zulu', bankName: 'Capitec', branchCode: '470010', accountType: 'savings', accountNumber: '1234567890' });
     expect(bk.status).toBe(200);
     s = await t.call('PATCH', '/v1/driver/application', tok, { payoutMethod: 'bank_weekly' });
+    // A driver cannot go online without the bank confirmation letter, so the application asks for it too.
+    expect(s.body.stages[3]).toMatchObject({ key: 'payment', done: false, missing: ['bank_confirmation'] });
+    expect(s.body.readyToSubmit).toBe(false);
+    expect((await t.call('POST', '/v1/driver/documents', tok, { kind: 'bank_confirmation', storageKey: await upload(tok, 'driver_document') })).status).toBe(200);
+    s = await t.call('GET', '/v1/driver/application', tok);
     expect(s.body.stages.filter((x: any) => !x.done)).toEqual([]);
     expect(s.body.readyToSubmit).toBe(true);
   });

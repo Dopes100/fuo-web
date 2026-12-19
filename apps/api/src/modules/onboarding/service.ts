@@ -7,6 +7,7 @@ import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
 import { badRequest, forbidden } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
+import { getSetting } from '../../lib/settings.js';
 
 const MIN_AGE = 21;
 
@@ -39,6 +40,10 @@ export async function application(ctx: Ctx, user: AuthUser) {
   need(docs.has('vehicle_registration'), 'vehicle_registration', vehicleMissing); need(docs.has('insurance'), 'insurance', vehicleMissing);
   if (p.country === 'ZA') need(docs.has('roadworthy'), 'roadworthy', vehicleMissing);
   need(!!bank || !!p.bank_account_ref, 'bank_account', payment); need(!!p.payout_method, 'payout_method', payment);
+  // A driver cannot go online without every required document (drivers/service.ts readiness), so the application asks
+  // for the one no other step covers: the bank confirmation letter.
+  const required = await getSetting<string[]>(ctx.db, 'required_driver_documents', ['licence', 'pdp', 'vehicle_registration', 'bank_confirmation']);
+  if (required.includes('bank_confirmation')) need(docs.has('bank_confirmation'), 'bank_confirmation', payment);
   const stages = [
     { key: 'personal', done: personal.length === 0, missing: personal },
     { key: 'documents', done: documents.length === 0, missing: documents },
