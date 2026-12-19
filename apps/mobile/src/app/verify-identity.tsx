@@ -99,7 +99,6 @@ export default function VerifyIdentity() {
   const [selfie, setSelfie] = useState<string | null>(null);
   const [idType, setIdType] = useState<'sa_id' | 'passport'>('sa_id');
   const [idNumber, setIdNumber] = useState('');
-  const [pgender, setPgender] = useState<'female' | 'male' | null>(null);
   const [doc, setDoc] = useState<string | null>(null);
   const [ticket, setTicket] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -129,8 +128,7 @@ export default function VerifyIdentity() {
   const submit = async () => {
     setBusy(true); setErr('');
     try {
-      const r = await api('POST', '/v1/me/verification', { idType, idNumber: idNumber.replace(/\s/g, ''), documentKey: doc, selfieKey: selfie, sessionId: sess?.sessionId,
-        gender: idType === 'passport' ? pgender ?? undefined : undefined });
+      const r = await api('POST', '/v1/me/verification', { idType, idNumber: idNumber.replace(/\s/g, ''), documentKey: doc, selfieKey: selfie, sessionId: sess?.sessionId });
       setMsg(r.message); await reload();
       setStage(r.status === 'passed' ? 'passed' : r.status === 'review' ? 'review' : 'failed');
     } catch (e) {
@@ -205,19 +203,13 @@ export default function VerifyIdentity() {
       <Row><Chip label="South African ID" on={idType === 'sa_id'} onPress={() => setIdType('sa_id')} /><Chip label="Passport" on={idType === 'passport'} onPress={() => setIdType('passport')} /></Row>
       <Input label={idType === 'sa_id' ? 'ID number (13 digits)' : 'Passport number'} keyboardType={idType === 'sa_id' ? 'number-pad' : 'default'} autoCapitalize="characters"
         value={idNumber} onChangeText={setIdNumber} maxLength={idType === 'sa_id' ? 13 : 12} />
-      {idType === 'passport' ? (
-        <View style={{ gap: 6 }}>
-          <T v="ey">Sex as printed on the passport</T>
-          <Row><Chip label="F" on={pgender === 'female'} onPress={() => setPgender('female')} /><Chip label="M" on={pgender === 'male'} onPress={() => setPgender('male')} /></Row>
-        </View>
-      ) : null}
       <View style={{ gap: 8, padding: space(4), borderRadius: radius.xl, backgroundColor: c.pan, borderWidth: 1, borderColor: doc ? c.ok : c.line }}>
         <Text style={{ fontFamily: font.semibold, fontSize: 15, color: c.ink }}>{doc ? 'ID photo added ✓' : 'Photo of your ID'}</Text>
         <T v="xs">Lay it flat, all four corners in view, no glare.</T>
         <Row><Button style={{ flex: 1 }} kind="ghost" title="Take photo" onPress={() => addDoc('camera')} /><Button style={{ flex: 1 }} kind="ghost" title="Choose" onPress={() => addDoc('library')} /></Row>
       </View>
       <View style={{ flex: 1 }} />
-      <Button title="Verify" onPress={submit} busy={busy} disabled={!doc || !selfie || idNumber.replace(/\s/g, '').length < 6 || (idType === 'passport' && !pgender)} />
+      <Button title="Verify" onPress={submit} busy={busy} disabled={!doc || !selfie || idNumber.replace(/\s/g, '').length < 6} />
       <T v="xs" style={{ textAlign: 'center' }}>🔒 Your ID number is encrypted. FUO staff only ever see the last 3 digits.</T>
     </>,
   );

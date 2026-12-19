@@ -23,7 +23,7 @@ import { TripContactCard, DriverParcelCard } from '../parcel';
 import { R, km } from '../money';
 
 const driverShare = (fare: number, bps: number) => Math.floor((fare * (10000 - bps) + 5000) / 10000);
-const MISSING: Record<string, string> = { awaiting_fuo_approval: 'FUO is reviewing your application', no_vehicle: 'Add your vehicle', account_not_active: 'Your account is not active' };
+const MISSING: Record<string, string> = { awaiting_fuo_approval: 'FUO is reviewing your application', no_vehicle: 'Add your vehicle', vehicle_awaiting_fuo_check: 'FUO is checking your vehicle', account_not_active: 'Your account is not active' };
 const label = (m: string) => MISSING[m] ?? m.replace(/^document_/, '').replace(/_/g, ' ').replace(/ (missing|pending|rejected|expired)$/, ': $1');
 const BG_SNOOZE = 'fuo.bgloc.snooze';   // "Not now" on the background-location explanation: ask again after a day
 
@@ -43,6 +43,7 @@ export default function Driver() {
   const [bg, setBg] = useState(false);               // the background sender is running
   const [bgPossible, setBgPossible] = useState(false);
   const [askBg, setAskBg] = useState(false);
+  const [pinFirst, setPinFirst] = useState<string | null>(null);   // trip id: GPS refused "arrived", so the rider's PIN starts it
   const lastFix = useRef(0);
 
   const loadTrip = useCallback(async () => {
@@ -99,6 +100,16 @@ export default function Driver() {
     const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
     await api('POST', '/v1/driver/online', { lat: p.coords.latitude, lng: p.coords.longitude });
     setOnline(true);
+  };
+  /** FUO checks "arrived" and "complete" against the car's last position, so send a fresh one first. */
+  const freshFix = async () => {
+    const p = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), new Promise<null>((r) => setTimeout(() => r(null), 8000))]).catch(() => null);
+    if (p) await api('POST', '/v1/driver/location', toFix(p)).catch(() => {});
+  };
+  const arrived = (id: string) => async () => {
+    setErr('');
+    try { await freshFix(); await api('POST', `/v1/trips/${id}/arrived`); await load(); }
+    catch (e) { if ((e as { code?: string })?.code === 'not_at_pickup') setPinFirst(id); setErr(errMsg(e)); }
   };
   const run = (f: () => Promise<void>) => { setErr(''); f().catch((e) => setErr(errMsg(e))); };
   const toggle = async (v: boolean) => {
@@ -177,7 +188,7 @@ export default function Driver() {
             <DriverParcelCard t={trip} code={dcode} setCode={setDcode}
               takePhoto={(stage) => act(async () => { const k = await pickAndUpload('parcel_photo', 'camera'); if (k) await api('POST', `/v1/trips/${trip.id}/photos`, { stage, uploadKey: k }); })()}
               onStillOk={(note) => act(() => api('POST', `/v1/trips/${trip.id}/still-ok`, { note }))()} />
-            {trip.status === 'accepted' ? <Button title="I have arrived" onPress={act(() => api('POST', `/v1/trips/${trip.id}/arrived`))} /> : null}
+            {trip.status === 'accepted' ? <Button title="I have arrived" onPress={arrived(trip.id)} /> : null}
             {(trip as any).dmc && ['accepted', 'arrived', 'in_progress'].includes(trip.status) ? (
               <Card>
                 <T v="ey">Drive My Car</T>
@@ -187,8 +198,9 @@ export default function Driver() {
                   onPress={act(async () => { const k = await pickAndUpload('dmc_photo', 'camera'); if (k) await api('POST', `/v1/trips/${trip.id}/photos`, { stage: trip.status === 'in_progress' ? 'after' : 'before', uploadKey: k }); })} />
               </Card>
             ) : null}
-            {trip.status === 'arrived' ? (
+            {trip.status === 'arrived' || (trip.status === 'accepted' && pinFirst === trip.id) ? (
               <>
+                {trip.status === 'accepted' ? <T v="sm">FUO’s GPS does not show you at the pickup yet. When you meet the rider, their PIN starts the trip.</T> : null}
                 <Input label="Rider's PIN" keyboardType="number-pad" maxLength={4} value={pin} onChangeText={setPin} placeholder="••••" />
                 <T v="xs">If you are in danger, type the PIN backwards. The trip starts as normal and FUO's control room is alerted silently.</T>
                 <Button title="Start trip" disabled={pin.length !== 4} onPress={act(async () => {
@@ -201,7 +213,7 @@ export default function Driver() {
               <>
                 {trip.waitingFeeCents ? <Row><Chip label={waited ? '✓ I waited until they were inside' : 'I waited until they were inside'} on={waited} onPress={() => setWaited(!waited)} /></Row> : null}
                 <Button title={trip.parcel ? 'Parcel delivered' : 'Complete trip'} disabled={!!trip.parcel && dcode.length !== 4}
-                  onPress={act(() => api('POST', `/v1/trips/${trip.id}/complete`, { waitedUntilInside: waited, ...(trip.parcel ? { deliveryCode: dcode } : {}) }).then(() => setDcode('')))} />
+                  onPress={act(async () => { await freshFix(); await api('POST', `/v1/trips/${trip.id}/complete`, { waitedUntilInside: waited, ...(trip.parcel ? { deliveryCode: dcode } : {}) }); setDcode(''); })} />
               </>
             ) : null}
             <DriverCancel t={trip} act={act} />

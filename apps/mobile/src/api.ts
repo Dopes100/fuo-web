@@ -143,7 +143,7 @@ export interface RiderNeeds { blind?: boolean; guideDog?: boolean; hearing?: boo
 export type RouteChoice = 'fastest' | 'medium' | 'slowest';
 export interface RouteOption { choice: RouteChoice; label: string; distanceM: number; durationS: number; line?: [number, number][]; provider: string; approximate: boolean }
 export interface RouteLock {
-  choice: RouteChoice; label: string; line: [number, number][]; options: RouteOption[]; durationS: number | null; distanceM: number | null; approximate: boolean;
+  choice: RouteChoice; label: string; /** Withheld from the driver until the rider's PIN. */ line?: [number, number][]; options: RouteOption[]; durationS: number | null; distanceM: number | null; approximate: boolean;
   /** Rider only: the server's watch. "checking" = "Is everything OK?" is open until expiresAt. */
   watch?: { state: 'ok' | 'off' | 'checking' | 'confirmed' | 'sos'; expiresAt: string | null; offM: number | null };
   /** Driver only. */

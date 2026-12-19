@@ -7,6 +7,8 @@ import { stopBackgroundLocation } from './bglocation';
 
 export interface Me { id: string; phone: string; full_name: string; gender: string; locale: string; id_verified: boolean; gender_verified: boolean; roles: string[]; wait_until_inside: boolean; women_only_pref: boolean;
   chat_lang?: string | null; access_needs?: { blind?: boolean; guideDog?: boolean; hearing?: boolean }; email?: string | null; photoUrl?: string | null;
+  /** Only a confirmed email can be used to sign in (POST /v1/me/email/code, then /v1/me/email/verify). */
+  email_verified?: boolean;
   /** Decided by the server (GET /v1/me); the app only shows it. */
   accountState?: AccountState; canBook?: boolean;
   profile?: { firstName: string | null; middleName: string | null; lastName: string | null; dateOfBirth: string | null; gender: string; genderDescription: string | null; country: string | null; completedAt: string | null };
