@@ -4,7 +4,7 @@
 import { riderCard } from './rider-card.js';
 import { requireRiderState, loadAccount, womenEligibility } from '../identity/state.js';
 import { newTrackToken, trackUrl, type ParcelContact } from './share.js';
-import { routeLockView } from './routelock.js';
+import { routeLockView, retryLock } from './routelock.js';
 import { riderNeedsView } from './access.js';
 import { langName } from '../../providers/ai.js';
 import { newDeliveryCode, startWatch, parcelView, MAX_CODE_TRIES } from './parcelguard.js';
@@ -28,7 +28,7 @@ import { placeHold, failTripForPayment, releaseTrip, settleTrip, captureCancella
 import { inviteSplits } from '../payments/splits.js';
 import { notify } from '../../lib/notify.js';
 import { getSetting } from '../../lib/settings.js';
-import { raiseIncident } from '../safety/service.js';
+import { recordIncident, afterIncident, type Recorded } from '../safety/service.js';
 import { audit } from '../../lib/audit.js';
 import { lateness, paymentView, unpaidTrip } from './reliability.js';
 import { randomUUID } from 'node:crypto';
@@ -414,34 +414,59 @@ export const arrive = (ctx: Ctx, user: AuthUser, id: string) => move(ctx, user, 
   return { distanceM: g ? Math.round(Number(g.m)) : null };
 }).then(() => getTrip(ctx, user, id));
 
+export const MAX_PIN_TRIES = 5;
+
 /**
  * Driver types the rider's PIN to start. The PIN typed BACKWARDS starts the trip normally
  * (so an attacker sees nothing unusual) but silently raises a duress incident in the control room.
  */
 export async function verifyPin(ctx: Ctx, user: AuthUser, id: string, entered: string, at?: LatLng) {
-  let duress = false;
-  await move(ctx, user, id, 'in_progress', async (c, t) => {
-    if (t.driver_id !== user.id) throw forbidden();
+  const photos = async (c: any, t: any) => {
     if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'before'`, [id])))
       throw badRequest('photos_before', "Take photos of the client's car before you start");
     if (t.parcel && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'before'`, [id])))
       throw badRequest('parcel_photo', 'Take a photo of the parcel before you start');
+  };
+  // A wrong PIN is counted in its own transaction, one guess at a time (the trip row is locked), so guesses sent all
+  // at once cannot get more than MAX_PIN_TRIES checked. At the limit the rider is told.
+  const pre = await tx(ctx.db, async (c) => {
+    const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [id]);
+    if (!t || t.driver_id !== user.id || t.status !== 'arrived') return null;   // move() below gives the right error
+    await photos(c, t);
     const p = await one(c, 'SELECT * FROM pins WHERE trip_id = $1 FOR UPDATE', [id]);
-    if (p.attempts >= 5) throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
+    if (p.attempts >= MAX_PIN_TRIES) return 'locked';
+    if (checkPin(p.pin, entered) !== 'wrong') return null;
+    const n = (await one(c, 'UPDATE pins SET attempts = attempts + 1 WHERE trip_id = $1 RETURNING attempts', [id])).attempts;
+    if (n >= MAX_PIN_TRIES) {
+      await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,'pin_locked',$2,$3)`, [id, user.id, { attempts: n }]);
+      await notify(c, t.rider_id, { template: 'pin_locked', priority: 1, title: 'Trip PIN locked',
+        body: `A wrong trip PIN was entered ${n} times, so your trip cannot start. If you are not in the car, call FUO support.`, data: { tripId: id } });
+    }
+    return 'wrong';
+  });
+  if (pre === 'locked') throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
+  if (pre === 'wrong') throw badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.');
+  let alarm = null as Recorded | null;
+  await move(ctx, user, id, 'in_progress', async (c, t) => {
+    if (t.driver_id !== user.id) throw forbidden();
+    await photos(c, t);
+    const p = await one(c, 'SELECT * FROM pins WHERE trip_id = $1 FOR UPDATE', [id]);
+    if (p.attempts >= MAX_PIN_TRIES) throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
     const r = checkPin(p.pin, entered);
-    if (r === 'wrong') throw Object.assign(badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.'), { pinWrong: true });
-    duress = r === 'duress';
+    if (r === 'wrong') throw badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.');
+    const duress = r === 'duress';
     await c.query(`UPDATE pins SET verified_at = now() ${duress ? ', duress_at = now()' : ''} WHERE trip_id = $1`, [id]);
     // Only the rider has the PIN, so the driver is with them: this counts as arriving (e.g. "arrived" was refused far from the pin).
     if (t.status === 'accepted') await c.query('UPDATE trips SET arrived_at = now() WHERE id = $1', [id]);
     if (t.parcel) await startWatch(c, id, ctx.now());
+    // The rider is in danger: the alarm is theirs (their trusted contacts are told, and the driver can never see it),
+    // saved with the trip start so it cannot be lost. With no GPS from the phone, the car's last position is used.
+    if (duress) alarm = await recordIncident(c, ctx, { id: t.rider_id, roles: ['rider'], sid: 'trip-pin' },
+      { kind: 'duress', tripId: id, location: at ?? null, silent: true, clientRef: `duress:${id}`, description: 'Trip PIN entered backwards at pickup' });
     return {};   // the event looks identical either way
-  }).catch(async (e) => {
-    // Count the wrong attempt after the transaction has rolled back (and released the row lock).
-    if (e.pinWrong) await ctx.db.query('UPDATE pins SET attempts = attempts + 1 WHERE trip_id = $1', [id]);
-    throw e;
   });
-  if (duress) await raiseIncident(ctx, user, { kind: 'duress', tripId: id, location: at, silent: true, clientRef: `duress:${id}` });
+  if (alarm) await afterIncident(ctx, alarm).catch((e) => ctx.log.error(e, 'duress follow-up failed'));
+  await retryLock(ctx, id).catch((e) => ctx.log.error(e, 'route lock failed'));   // no road locked at booking: try again now
   return getTrip(ctx, user, id);
 }
 

@@ -33,7 +33,7 @@ export function tripExtraRoutes(app: FastifyInstance, ctx: Ctx) {
     body: z.object({ pin: z.string().regex(/^\d{4}$/).optional(), help: z.boolean().optional() }).refine((b) => b.pin || b.help, 'Enter your PIN or press Help') },
   ({ user, params, body }) => rl.answerCheck(ctx, user, params.id, body));
   route(app, ctx, { method: 'POST', url: '/v1/trips/:id/ping', tags: ['Safety'], summary: "Rider's phone: still here, with its GPS (every 10 s during the trip)", params: IdParam,
-    body: LatLng, rateLimit: { max: 30, timeWindow: '1 minute' } },
+    body: LatLng.extend({ accuracyM: z.number().min(0).optional() }), rateLimit: { max: 30, timeWindow: '1 minute' } },
   ({ user, params, body }) => rl.riderPing(ctx, user, params.id, body));
 
   route(app, ctx, { method: 'GET', url: '/v1/flights/:number', tags: ['Airport'], summary: 'Flight status and suggested pickup time',

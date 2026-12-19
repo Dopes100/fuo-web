@@ -60,7 +60,7 @@ async function judgeFix(ctx: Ctx, driverId: string, f: Fix): Promise<'ok' | 'low
 /** Called for every GPS fix from the driver app (HTTP or WebSocket), every 3-5 s on a trip. */
 export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
   const verdict = await judgeFix(ctx, driverId, f);
-  if (verdict !== 'ok') return badFix(ctx, driverId, verdict);
+  if (verdict !== 'ok') return badFix(ctx, driverId, verdict, f);
   if (await ctx.redis.exists(badKey(driverId))) {
     const was = await ctx.redis.hget(badKey(driverId), 'told');
     await ctx.redis.del(badKey(driverId));
@@ -94,11 +94,13 @@ export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
   return { trip: trip.id, zone };
 }
 
-async function badFix(ctx: Ctx, driverId: string, why: 'low_accuracy' | 'jump') {
+async function badFix(ctx: Ctx, driverId: string, why: 'low_accuracy' | 'jump', f: Fix) {
   const k = badKey(driverId), now = ctx.now().getTime();
   await ctx.redis.hsetnx(k, 'since', now); await ctx.redis.hincrby(k, 'n', 1); await ctx.redis.expire(k, 3600);
   const st = await ctx.redis.hgetall(k);
-  const trip = await one(ctx.db, `SELECT id, rider_id FROM trips WHERE driver_id = $1 AND status IN ('accepted','arrived','in_progress')`, [driverId]);
+  const trip = await one(ctx.db, `SELECT id, rider_id, status FROM trips WHERE driver_id = $1 AND status IN ('accepted','arrived','in_progress')`, [driverId]);
+  // Not used as a position, but it shows the driver's phone is on: the route watch must not count it as silent.
+  if (trip?.status === 'in_progress') await routeWatch(ctx, trip.id, f, 'driver', true).catch((e) => ctx.log.error(e, 'route watch failed'));
   const afterS = Number(await getSetting(ctx.db, 'gps_poor_after_s', 60));
   if (trip && !st.told && now - Number(st.since) >= afterS * 1000) {
     await ctx.redis.hset(k, 'told', 1);

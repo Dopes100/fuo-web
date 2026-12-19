@@ -12,7 +12,7 @@ export function safetyRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'POST', url: '/v1/safety/sos', tags, summary: 'EMERGENCY. Saved before it returns. Retry with the same clientRef is safe.',
     body: z.object({ kind: z.enum(['sos', 'unsafe', 'crash', 'harassment']).default('sos'), tripId: z.string().uuid().nullish(), location: LatLng.nullish(),
       accuracyM: z.number().min(0).optional(), clientRef: z.string().min(6).max(64), description: z.string().max(500).optional() }) },
-  ({ user, body }) => s.raiseIncident(ctx, user, { ...body, silent: false }));
+  ({ user, body }) => s.raiseIncident(ctx, user, { ...body, silent: false, fromApp: true }));
   route(app, ctx, { method: 'GET', url: '/v1/safety/safe-places', tags, summary: 'Nearest police stations and 24h fuel stations', query: z.object({ lat: z.coerce.number(), lng: z.coerce.number() }) },
     ({ query }) => s.nearestSafePlaces(ctx, query));
   route(app, ctx, { method: 'GET', url: '/v1/safety/zone', tags, summary: 'Is this point in a red, amber or green zone?', query: z.object({ lat: z.coerce.number(), lng: z.coerce.number() }) },
