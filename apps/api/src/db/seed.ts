@@ -68,9 +68,9 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
       // Demo people have a completed profile; approved ones are identity-verified (women with a verified ID are FUO Women eligible).
       const [first, ...rest] = String(p.name).split(' ');
       const u = await one(c, `INSERT INTO users (phone, email, full_name, gender, status, id_verified, gender_verified, rating,
-          first_name, last_name, country, profile_completed_at, phone_verified_at, identity_status, identity_verified_at, women_eligibility)
+          first_name, last_name, country, profile_completed_at, phone_verified_at, identity_status, identity_verified_at, women_eligibility, email_verified_at)
         VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,'ZA',now(),now(), CASE WHEN $6 THEN 'verified' ELSE 'unverified' END, CASE WHEN $6 THEN now() END,
-          CASE WHEN $6 AND $4 = 'female' THEN 'eligible' ELSE 'none' END)
+          CASE WHEN $6 AND $4 = 'female' THEN 'eligible' ELSE 'none' END, CASE WHEN $2::citext IS NOT NULL THEN now() END)
         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id`,
         [p.phone, p.email ?? null, p.name, p.gender, p.status === 'pending' ? 'pending' : 'active', p.status !== 'pending', p.rating, first, rest.join(' ') || null]);
       for (const r of roles) await c.query('INSERT INTO user_roles (user_id, role) VALUES ($1,$2) ON CONFLICT DO NOTHING', [u.id, r]);
@@ -109,7 +109,7 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
       { email: 'escortco@fuo.test', name: 'Demo Shield Security operations', phone: '+27100000005', roles: ['rider'] },
     ];
     for (const s of staff) {
-      const u = await one(c, `INSERT INTO users (email, phone, full_name, status) VALUES ($1,$2,$3,'active') ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id`, [s.email, s.phone, s.name]);
+      const u = await one(c, `INSERT INTO users (email, phone, full_name, status, email_verified_at) VALUES ($1,$2,$3,'active',now()) ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id`, [s.email, s.phone, s.name]);
       for (const r of s.roles) await c.query('INSERT INTO user_roles (user_id, role) VALUES ($1,$2) ON CONFLICT DO NOTHING', [u.id, r]);
       await c.query(`INSERT INTO credentials (user_id, password_hash) VALUES ($1,$2) ON CONFLICT (user_id) DO NOTHING`, [u.id, pw]);
     }

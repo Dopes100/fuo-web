@@ -66,7 +66,8 @@ export async function runPayouts(ctx: Ctx, admin: AuthUser, minCents = 10000, st
   return { batch, provider: ctx.payouts.name, payouts: out };
 }
 
-const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+// A cell starting with = + - @ (or tab / CR) would run as a formula in a spreadsheet: prefix it with '.
+const csvCell = (v: unknown) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
 /**
  * Bulk-payment file for the bank (one row per payout in the batch). Columns follow the common South African

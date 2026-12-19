@@ -12,6 +12,7 @@ import type { Ctx, AuthUser } from './context.js';
 import { ch } from './context.js';
 import { AppError } from './lib/errors.js';
 import { verifyAccess } from './lib/tokens.js';
+import { checkSignedIn, SIGNED_OUT_CHANNEL } from './lib/sessions.js';
 import { openApiDoc, registry } from './http/route.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { userRoutes } from './modules/users/routes.js';
@@ -39,7 +40,8 @@ import { metricsText } from './lib/metrics.js';
 import { LOGO_PNG } from './lib/brand.js';
 
 export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {}): Promise<FastifyInstance> {
-  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true, bodyLimit: 256 * 1024 });
+  // req.ip comes from X-Forwarded-For only when TRUST_PROXY names the proxy that sets it (default: never).
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: ctx.cfg.TRUST_PROXY, bodyLimit: 256 * 1024 });
 
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(cors, { origin: ctx.cfg.CORS_ORIGINS === '*' ? true : ctx.cfg.CORS_ORIGINS.split(','), methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] });
@@ -50,7 +52,10 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
       if (h?.startsWith('Bearer ')) { try { return `u:${(await verifyAccess(ctx.cfg.JWT_SECRET, h.slice(7))).id}`; } catch { /* fall through */ } }
       return `ip:${req.ip}`;
     } });
-  await app.register(websocket);
+  // Messages on the live connection are small (sign-in, ping, GPS). Anything bigger is refused unread (close code 1009).
+  // A refused connection is already closing with its code, so it is not cut off here.
+  await app.register(websocket, { options: { maxPayload: 16 * 1024 },
+    errorHandler: (err, socket) => { ctx.log.warn({ err: err.message }, 'websocket error'); if (socket.readyState === socket.OPEN) socket.close(1011); } });
 
   app.setErrorHandler((err: any, req, reply) => {
     if (err instanceof AppError) return reply.code(err.status).send({ error: { code: err.code, message: err.message, details: err.details } });
@@ -113,7 +118,20 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
   const sub = new Redis(ctx.cfg.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: null });
   await sub.connect();
   const sockets = new Map<string, Set<WebSocket>>();
-  sub.on('message', (channel, msg) => { for (const s of sockets.get(channel) ?? []) if (s.readyState === 1) s.send(msg); });
+  const signedIn = new Map<WebSocket, AuthUser>();
+  // A device signed out, or an admin blocked the account or removed a role: its open connections are closed at once.
+  const signedOut = (msg: string) => {
+    let e: { userId?: string; family?: string; active?: boolean; roles?: string[] };
+    try { e = JSON.parse(msg); } catch { return; }
+    const ended = [...signedIn].filter(([, u]) => u.id === e.userId &&
+      (e.family ? (u.fam ?? u.sid) === e.family : !e.active || u.roles.some((r) => !e.roles?.includes(r))));
+    for (const [s] of ended) s.close(4401, 'signed out');
+  };
+  sub.on('message', (channel, msg) => {
+    if (channel === SIGNED_OUT_CHANNEL) return signedOut(msg);
+    for (const s of sockets.get(channel) ?? []) if (s.readyState === 1) s.send(msg);
+  });
+  await sub.subscribe(SIGNED_OUT_CHANNEL);
   const join = async (c: string, s: WebSocket) => { if (!sockets.has(c)) { sockets.set(c, new Set()); await sub.subscribe(c); } sockets.get(c)!.add(s); };
   const leave = async (c: string, s: WebSocket) => { const set = sockets.get(c); if (!set) return; set.delete(s); if (!set.size) { sockets.delete(c); await sub.unsubscribe(c); } };
 
@@ -127,8 +145,10 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
       try { m = JSON.parse(raw.toString()); } catch { return; }
       if (!user) {
         if (m.type !== 'auth') return socket.close(4401, 'auth first');
-        try { user = await verifyAccess(ctx.cfg.JWT_SECRET, String(m.token)); } catch { return socket.close(4401, 'bad token'); }
+        try { user = await checkSignedIn(ctx, await verifyAccess(ctx.cfg.JWT_SECRET, String(m.token))); } catch { return socket.close(4401, 'bad token'); }
+        if (socket.readyState !== 1) return;
         clearTimeout(t);
+        signedIn.set(socket, user);
         const chans = [ch.user(user.id), 'broadcast', ...(user.roles.some((r) => r === 'security' || r === 'admin') ? [ch.controlRoom] : [])];
         for (const c of chans) { await join(c, socket); joined.push(c); }
         if (user.roles.includes('driver') && socket.readyState === 1 && !alive) {
@@ -146,7 +166,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
         await ingest(ctx, user.id, { lat: m.lat, lng: m.lng, heading: m.heading, speedKmh: m.speedKmh, accuracyM: typeof m.accuracyM === 'number' ? m.accuracyM : undefined }).catch((e) => ctx.log.warn(e.message));
       }
     });
-    socket.on('close', () => { clearTimeout(t); clearInterval(alive); for (const c of joined) void leave(c, socket); });
+    socket.on('close', () => { clearTimeout(t); clearInterval(alive); signedIn.delete(socket); for (const c of joined) void leave(c, socket); });
   });
   app.addHook('onClose', async () => { await sub.quit().catch(() => {}); });
 

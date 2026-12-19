@@ -13,6 +13,15 @@ const Env = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(30),
   CORS_ORIGINS: z.string().default('*'),
   RATE_LIMIT_PER_MIN: z.coerce.number().default(300),
+  /**
+   * Which proxy may tell the API the client's address (X-Forwarded-For). Per-address limits and the audit log use it.
+   * false (default): the connecting address; a header the client sends is ignored. Behind a load balancer set its
+   * addresses or CIDRs, comma-separated (e.g. 10.0.0.0/8). true trusts any sender: only if nothing else can reach the API.
+   * A number of hops is not accepted (it would silently trust nothing).
+   */
+  TRUST_PROXY: z.union([z.boolean(), z.string()]).default('false')
+    .transform((v): boolean | string => (typeof v === 'boolean' ? v : v === 'false' || v === '0' ? false : v === 'true' ? true : v))
+    .refine((v) => typeof v !== 'string' || !/^\s*\d+\s*$/.test(v), 'TRUST_PROXY takes false, true, or the proxy addresses (not a number of hops)'),
   /** In development the OTP is echoed in the API response so you can test without SMS. Never in production. */
   OTP_DEV_ECHO: z.union([z.boolean(), z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1')]).default(false),
 
@@ -120,6 +129,7 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
     if (cfg.DATA_ENCRYPTION_KEY.startsWith('ZGV2LW9ubHkt')) throw new Error('Set DATA_ENCRYPTION_KEY to a new random 32-byte key in production');
     if (cfg.KYC_PROVIDER === 'mock') throw new Error('KYC_PROVIDER=mock is not allowed in production (identities would not be checked). Use smileid.');
     if (cfg.STORAGE_PROVIDER === 'local') console.warn('WARNING: STORAGE_PROVIDER=local keeps files on this server only; use s3 when running more than one server.');
+    if (cfg.TRUST_PROXY === false) console.warn('WARNING: TRUST_PROXY is off. Behind a load balancer every client looks like the balancer to the per-address limits: set TRUST_PROXY to its addresses.');
     for (const [k, v] of [['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
       if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
     if (cfg.ROUTING_PROVIDER === 'straight') console.warn('WARNING: ROUTING_PROVIDER=straight estimates distance; use osrm or google before charging real riders.');

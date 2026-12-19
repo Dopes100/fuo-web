@@ -1,9 +1,11 @@
 import argon2 from 'argon2';
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import type { Ctx, AuthUser, Role } from '../../context.js';
 import { one, many, tx, Q } from '../../db/pool.js';
 import { badRequest, tooMany, unauthorized, AppError } from '../../lib/errors.js';
 import { hmac, randomToken, safeEqualHex, sha256, signAccess } from '../../lib/tokens.js';
+import { encrypt, decrypt } from '../../lib/crypto.js';
+import { signOutDevices } from '../../lib/sessions.js';
 import { audit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
 import { SignJWT, jwtVerify } from 'jose';
@@ -35,12 +37,14 @@ export async function requestOtp(ctx: Ctx, phone: string, ip: string) {
  * Sign-in code by email, for people who already have an account with that email. The code signs in to that account
  * (the challenge carries the account's phone). The answer is the same whether or not the email is known, so nobody
  * can use this to find out who has a FUO account: for an unknown email the challenge can never be passed.
+ * Only a confirmed address signs in (confirmed with the code sent to it, or by Apple/Google): an address typed into
+ * a profile is not proof that the account owns it.
  */
 export async function requestEmailOtp(ctx: Ctx, email: string, ip: string) {
   const e = email.trim().toLowerCase();
   if (!(await allow(ctx, `otp:email:${e}`, 3, 600))) throw tooMany('Too many codes requested for this email. Wait 10 minutes.');
   if (!(await allow(ctx, `otp:ip:${ip}`, 20, 3600))) throw tooMany();
-  const u = await one(ctx.db, `SELECT u.id, u.phone FROM users u WHERE u.email = $1 AND u.phone IS NOT NULL AND u.status IN ('active','pending')`, [e]);
+  const u = await one(ctx.db, `SELECT u.id, u.phone FROM users u WHERE u.email = $1 AND u.email_verified_at IS NOT NULL AND u.phone IS NOT NULL AND u.status IN ('active','pending')`, [e]);
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   const ch = await one<{ id: string }>(ctx.db,
     `INSERT INTO otp_challenges (phone, purpose, code_hash, expires_at, ip) VALUES ($1,'login',$2, now() + $3 * interval '1 second', $4) RETURNING id`,
@@ -59,11 +63,12 @@ export async function rolesOf(q: Q, userId: string): Promise<Role[]> {
 async function issueTokens(ctx: Ctx, q: Q, userId: string, opts: { familyId?: string; deviceId?: string | null; ip?: string; ua?: string } = {}) {
   const roles = await rolesOf(q, userId);
   const refresh = randomToken(48);
+  const familyId = opts.familyId ?? randomUUID();
   const s = await one<{ id: string }>(q,
     `INSERT INTO sessions (user_id, device_id, family_id, refresh_hash, expires_at, ip, user_agent)
      VALUES ($1,$2,$3,$4, now() + $5 * interval '1 day', $6, $7) RETURNING id`,
-    [userId, opts.deviceId ?? null, opts.familyId ?? randomUUID(), sha256(refresh), ctx.cfg.REFRESH_TOKEN_TTL_DAYS, opts.ip ?? null, opts.ua ?? null]);
-  const user: AuthUser = { id: userId, roles, sid: s!.id };
+    [userId, opts.deviceId ?? null, familyId, sha256(refresh), ctx.cfg.REFRESH_TOKEN_TTL_DAYS, opts.ip ?? null, opts.ua ?? null]);
+  const user: AuthUser = { id: userId, roles, sid: s!.id, fam: familyId };
   return { accessToken: await signAccess(ctx.cfg.JWT_SECRET, ctx.cfg.ACCESS_TOKEN_TTL_S, user), refreshToken: refresh, expiresInS: ctx.cfg.ACCESS_TOKEN_TTL_S, sessionId: s!.id, roles };
 }
 
@@ -72,17 +77,21 @@ export interface VerifyInput { challengeId: string; code: string; linkToken?: st
 export async function verifyOtp(ctx: Ctx, i: VerifyInput, ip: string, ua?: string) {
   // Checked before the code is used up, so an expired Apple/Google link doesn't waste the SMS code.
   const link = i.linkToken ? await readLinkToken(ctx, i.linkToken) : null;
+  // Each check first takes one of the challenge's tries in a single statement, so codes sent together
+  // never get more than max_attempts checks.
+  const chg = await one(ctx.db, `UPDATE otp_challenges SET attempts = attempts + 1
+    WHERE id = $1 AND purpose = 'login' AND consumed_at IS NULL AND expires_at >= $2 AND attempts < max_attempts RETURNING *`, [i.challengeId, ctx.now()]);
+  if (!chg) {
+    const was = await one(ctx.db, `SELECT consumed_at, expires_at FROM otp_challenges WHERE id = $1 AND purpose = 'login'`, [i.challengeId]);
+    if (!was || was.consumed_at) throw badRequest('otp_invalid', 'This code is no longer valid. Request a new one.');
+    if (new Date(was.expires_at) < ctx.now()) throw badRequest('otp_expired', 'This code has expired. Request a new one.');
+    throw tooMany('Too many wrong codes. Request a new one.');
+  }
+  if (!safeEqualHex(chg.code_hash, hmac(ctx.cfg.OTP_PEPPER, `${chg.phone}:${i.code}`)))
+    throw badRequest('otp_wrong', `Wrong code. ${chg.max_attempts - chg.attempts} tries left.`);
   return tx(ctx.db, async (c) => {
-    const chg = await one(c, 'SELECT * FROM otp_challenges WHERE id = $1 FOR UPDATE', [i.challengeId]);
-    if (!chg || chg.consumed_at) throw badRequest('otp_invalid', 'This code is no longer valid. Request a new one.');
-    if (new Date(chg.expires_at) < ctx.now()) throw badRequest('otp_expired', 'This code has expired. Request a new one.');
-    if (chg.attempts >= chg.max_attempts) throw tooMany('Too many wrong codes. Request a new one.');
-    const ok = safeEqualHex(chg.code_hash, hmac(ctx.cfg.OTP_PEPPER, `${chg.phone}:${i.code}`));
-    if (!ok) {
-      // The attempt is counted in the catch below (this transaction rolls back).
-      throw Object.assign(badRequest('otp_wrong', `Wrong code. ${chg.max_attempts - chg.attempts - 1} tries left.`), { commit: true });
-    }
-    await c.query('UPDATE otp_challenges SET consumed_at = now() WHERE id = $1', [chg.id]);
+    const used = await c.query('UPDATE otp_challenges SET consumed_at = now() WHERE id = $1 AND consumed_at IS NULL', [chg.id]);
+    if (!used.rowCount) throw badRequest('otp_invalid', 'This code is no longer valid. Request a new one.');
 
     if (!chg.phone) throw badRequest('otp_wrong', 'Wrong code.');
     let user = await one(c, 'SELECT * FROM users WHERE phone = $1', [chg.phone]);
@@ -98,18 +107,25 @@ export async function verifyOtp(ctx: Ctx, i: VerifyInput, ip: string, ua?: strin
       await c.query('INSERT INTO driver_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [user.id]);
     }
     if (['suspended', 'banned'].includes(user.status)) throw new AppError(403, 'account_blocked', 'This account is blocked. Contact FUO support.');
+    if (!isNew && await isStaffAccount(c, user.id)) throw passwordRequired();
     if (link) await linkIdentity(c, user, link, ip);
     if (!user.phone_verified_at) await c.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [user.id]);
     const deviceId = i.device ? await saveDevice(c, user.id, i.device, !isNew) : null;
     const t = await issueTokens(ctx, c, user.id, { deviceId, ip, ua });
     await audit(c, { id: user.id, roles: t.roles, sid: t.sessionId }, isNew ? 'auth.signup' : 'auth.login', 'user', user.id, { method: link ? `otp+${link.provider}` : 'otp' }, ip);
     return { ...t, isNew, user: { id: user.id, phone: user.phone, fullName: user.full_name, status: user.status } };
-  }).catch(async (e) => {
-    // Wrong-code attempts must be counted even though the transaction rolled back.
-    if ((e as any).commit) await ctx.db.query('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = $1', [i.challengeId]);
-    throw e;
   });
 }
+
+/**
+ * Admin accounts and accounts with a staff password sign in with the password only. An SMS or emailed code, or
+ * Apple/Google, is not enough on its own: the admin step-up code goes to the same phone.
+ */
+async function isStaffAccount(q: Q, userId: string) {
+  return !!(await one(q, `SELECT 1 FROM users u WHERE u.id = $1 AND (EXISTS (SELECT 1 FROM credentials c WHERE c.user_id = u.id)
+    OR EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'admin'))`, [userId]));
+}
+const passwordRequired = () => new AppError(403, 'password_required', 'This is a FUO staff account. Sign in with your email and password.');
 
 /** Remembers the app install. A sign-in from a new install on an account that has others gets a notice. */
 async function saveDevice(c: Q, userId: string, d: NonNullable<VerifyInput['device']>, warnIfNew: boolean) {
@@ -156,7 +172,9 @@ async function linkIdentity(c: Q, user: any, l: LinkClaims, ip: string) {
   // Fill in the name and a verified email only where the account has none, and only if no other account uses that email.
   if (!user.full_name && l.name) await c.query('UPDATE users SET full_name = $2 WHERE id = $1', [user.id, l.name]);
   if (!user.email && l.email && l.emailVerified)
-    await c.query('UPDATE users SET email = $2 WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM users WHERE email = $2)', [user.id, l.email]);
+    await c.query('UPDATE users SET email = $2, email_verified_at = now() WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM users WHERE email = $2)', [user.id, l.email]);
+  else if (user.email && l.email && l.emailVerified && String(user.email).toLowerCase() === l.email.toLowerCase())
+    await c.query('UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1', [user.id]);
   if (!mine) await audit(c, null, 'auth.identity_linked', 'user', user.id, { provider: l.provider }, ip);
 }
 
@@ -181,6 +199,7 @@ export async function socialSignIn(ctx: Ctx, i: SocialInput, ip: string, ua?: st
       profile: { fullName: i.fullName ?? null, email: id.emailVerified ? id.email : null } };
   }
   if (['suspended', 'banned'].includes(linked.status)) throw new AppError(403, 'account_blocked', 'This account is blocked. Contact FUO support.');
+  if (await isStaffAccount(ctx.db, linked.id)) throw passwordRequired();
   // New-device check: once an account has a known app install, Apple/Google sign-in from any other install
   // (or with no install id) also needs the SMS code sent to the account's phone.
   const installs = await many(ctx.db, 'SELECT install_id FROM devices WHERE user_id = $1 AND install_id IS NOT NULL', [linked.id]);
@@ -225,12 +244,30 @@ export async function passwordLogin(ctx: Ctx, email: string, password: string, i
   return t;
 }
 
+/** A refresh sent again this soon (its answer was lost on a weak signal) gets the same answer. */
+const REFRESH_RETRY_S = 60;
+const retryKey = (token: string) => `auth:refresh-answer:${sha256(token)}`;
+// The answer is stored encrypted with a key made from the old refresh token, so Redis never holds a usable token.
+const retryLock = (token: string) => createHash('sha256').update(`fuo-refresh-answer:${token}`).digest('base64');
+
+async function lostAnswer(ctx: Ctx, c: Q, s: any, token: string) {
+  if (!s.replaced_by) return null;
+  // Only while the new refresh token from that answer has not been used yet (or signed out).
+  const unused = await one(c, `SELECT 1 FROM sessions WHERE id = $1 AND revoked_at IS NULL AND $2::timestamptz > now() - $3 * interval '1 second'`,
+    [s.replaced_by, s.revoked_at, REFRESH_RETRY_S]);
+  const box = unused ? await ctx.redis.get(retryKey(token)) : null;
+  if (!box) return null;
+  try { return JSON.parse(decrypt(retryLock(token), box)); } catch { return null; }
+}
+
 /** Rotate a refresh token. Re-use of an already-rotated token revokes the whole family. */
 export async function refresh(ctx: Ctx, token: string, ip: string, ua?: string) {
   return tx(ctx.db, async (c) => {
     const s = await one(c, 'SELECT * FROM sessions WHERE refresh_hash = $1 FOR UPDATE', [sha256(token)]);
     if (!s) throw unauthorized('Sign in again');
     if (s.revoked_at) {
+      const again = await lostAnswer(ctx, c, s, token);
+      if (again) return again;
       // Revocation and the audit entry are written in the catch below, after this transaction rolls back.
       throw Object.assign(unauthorized('Sign in again'), { commit: true });
     }
@@ -239,6 +276,8 @@ export async function refresh(ctx: Ctx, token: string, ip: string, ua?: string) 
     if (u?.status !== 'active' && u?.status !== 'pending') throw unauthorized('Account is not active');
     const t = await issueTokens(ctx, c, s.user_id, { familyId: s.family_id, deviceId: s.device_id, ip, ua });
     await c.query('UPDATE sessions SET revoked_at = now(), replaced_by = $2 WHERE id = $1', [s.id, t.sessionId]);
+    // Saved before COMMIT, so a retry waiting on this row's lock finds it.
+    await ctx.redis.set(retryKey(token), encrypt(retryLock(token), JSON.stringify(t)), 'EX', REFRESH_RETRY_S);
     return t;
   }).catch(async (e) => {
     if ((e as any).commit) {
@@ -252,8 +291,11 @@ export async function refresh(ctx: Ctx, token: string, ip: string, ua?: string) 
   });
 }
 
-export async function logout(ctx: Ctx, sid: string) {
-  await ctx.db.query('UPDATE sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL', [sid]);
+/** Sign out this device: its refresh token and its access tokens stop working now. Other devices stay signed in. */
+export async function logout(ctx: Ctx, user: AuthUser) {
+  const r = await ctx.db.query(`UPDATE sessions SET revoked_at = now() WHERE family_id = (SELECT family_id FROM sessions WHERE id = $1)
+    AND revoked_at IS NULL RETURNING family_id`, [user.sid]);
+  await signOutDevices(ctx, user.id, [user.fam ?? user.sid, ...r.rows.map((x) => x.family_id as string)]);
 }
 
 export const hashPassword = (p: string) => argon2.hash(p, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });

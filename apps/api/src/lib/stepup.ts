@@ -15,7 +15,8 @@ import { audit } from './audit.js';
 const CODE_TTL_S = 300;
 const TOKEN_TTL_S = 600;
 export const STEP_UP_HEADER = 'x-fuo-step-up';
-export type StepUpAction = 'refund' | 'payout' | 'commission' | 'bank_account' | 'dispute';
+export type StepUpAction = 'refund' | 'payout' | 'commission' | 'bank_account' | 'dispute' | 'role' | 'phone';
+const LABEL: Partial<Record<StepUpAction, string>> = { role: 'staff role', phone: 'phone number change' };
 
 async function bump(ctx: Ctx, k: string, max: number, windowS: number) {
   const n = await ctx.redis.incr(k);
@@ -30,7 +31,7 @@ export async function startStepUp(ctx: Ctx, user: AuthUser, action: StepUpAction
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   const id = randomToken(12);
   await ctx.redis.set(`stepup:code:${id}`, JSON.stringify({ uid: user.id, sid: user.sid, action, h: hmac(ctx.cfg.OTP_PEPPER, `${id}:${code}`), tries: 0 }), 'EX', CODE_TTL_S);
-  const sent = await ctx.sms.send(u.phone, `FUO admin approval code: ${code}. It approves one ${action.replace('_', ' ')} action and expires in 5 minutes. If you did not ask for it, tell security now.`);
+  const sent = await ctx.sms.send(u.phone, `FUO admin approval code: ${code}. It approves one ${LABEL[action] ?? action.replace('_', ' ')} action and expires in 5 minutes. If you did not ask for it, tell security now.`);
   if (!sent.ok) ctx.log.error({ err: sent.error }, 'step-up SMS failed');
   return { challengeId: id, expiresInS: CODE_TTL_S, ...(ctx.cfg.OTP_DEV_ECHO ? { devCode: code } : {}) };
 }
@@ -41,13 +42,13 @@ export async function finishStepUp(ctx: Ctx, user: AuthUser, challengeId: string
   if (!raw) throw badRequest('code_expired', 'That code has expired. Ask for a new one.');
   const c = JSON.parse(raw);
   if (c.uid !== user.id || c.sid !== user.sid) throw forbidden();
-  if (c.tries >= 5) { await ctx.redis.del(k); throw tooMany('Too many wrong codes. Ask for a new one.'); }
-  if (!safeEqualHex(c.h, hmac(ctx.cfg.OTP_PEPPER, `${challengeId}:${code}`))) {
-    c.tries++;
-    await ctx.redis.set(k, JSON.stringify(c), 'KEEPTTL');
-    throw badRequest('wrong_code', 'That code is not right.');
-  }
-  await ctx.redis.del(k);
+  // Tries are counted in one Redis step, so codes sent together cannot get more than 5 checks.
+  const tries = await ctx.redis.incr(`${k}:tries`);
+  if (tries === 1) await ctx.redis.expire(`${k}:tries`, CODE_TTL_S);
+  if (tries > 5) { await ctx.redis.del(k); throw tooMany('Too many wrong codes. Ask for a new one.'); }
+  if (!safeEqualHex(c.h, hmac(ctx.cfg.OTP_PEPPER, `${challengeId}:${code}`))) throw badRequest('wrong_code', 'That code is not right.');
+  // One code gives one token, even when the right code arrives twice at once.
+  if (!(await ctx.redis.del(k))) throw badRequest('code_expired', 'That code has expired. Ask for a new one.');
   const token = randomToken(24);
   await ctx.redis.set(`stepup:tok:${token}`, JSON.stringify({ uid: user.id, sid: user.sid, action: c.action }), 'EX', TOKEN_TTL_S);
   await audit(ctx.db, user, 'admin.step_up', 'user', user.id, { action: c.action });

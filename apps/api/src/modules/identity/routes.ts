@@ -5,6 +5,7 @@ import { route, IdParam } from '../../http/route.js';
 import * as s from './service.js';
 import * as pf from './profile.js';
 import { Phone } from '../../http/route.js';
+import { STEP_UP_HEADER } from '../../lib/stepup.js';
 
 export function identityRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Verification & privacy'];
@@ -40,12 +41,19 @@ export function identityRoutes(app: FastifyInstance, ctx: Ctx) {
   ({ user, body }) => pf.requestWomenReview(ctx, user, body));
   route(app, ctx, { method: 'GET', url: '/v1/me/women-review', tags, summary: 'My FUO Women reviews' }, ({ user }) => pf.myWomenReviews(ctx, user));
 
-  route(app, ctx, { method: 'POST', url: '/v1/me/phone', tags: ['Me'], summary: 'Change my phone number: sends a code to the new number',
+  route(app, ctx, { method: 'POST', url: '/v1/me/phone', tags: ['Me'], summary: 'Change my phone number: sends a code to the new number (admins: step-up code "phone" first)',
     body: z.object({ phone: Phone }), rateLimit: { max: 5, timeWindow: '1 hour' } },
-  ({ user, body, req }) => pf.requestPhoneChange(ctx, user, body.phone, req.ip));
+  ({ user, body, req }) => pf.requestPhoneChange(ctx, user, body.phone, req.ip, req.headers[STEP_UP_HEADER]));
   route(app, ctx, { method: 'POST', url: '/v1/me/phone/verify', tags: ['Me'], summary: 'Confirm the new number with the code (verified riders verify their identity again)',
     body: z.object({ challengeId: z.string().uuid(), code: z.string().regex(/^\d{6}$/) }) },
   ({ user, body }) => pf.confirmPhoneChange(ctx, user, body.challengeId, body.code));
+
+  route(app, ctx, { method: 'POST', url: '/v1/me/email/code', tags: ['Me'], summary: 'Send a code to confirm my email (also sent when the email changes). Only a confirmed email can sign in',
+    rateLimit: { max: 5, timeWindow: '1 hour' } },
+  ({ user }) => pf.requestEmailCode(ctx, user));
+  route(app, ctx, { method: 'POST', url: '/v1/me/email/verify', tags: ['Me'], summary: 'Confirm my email with the code sent to it',
+    body: z.object({ code: z.string().regex(/^\d{6}$/) }), rateLimit: { max: 10, timeWindow: '15 minutes' } },
+  ({ user, body }) => pf.confirmEmail(ctx, user, body.code));
 
   route(app, ctx, { method: 'POST', url: '/v1/me/devices', tags: ['Me'], summary: 'Register this phone for push notifications',
     body: z.object({ platform: z.enum(['android', 'ios', 'web']), pushToken: z.string().max(300).nullish(), label: z.string().max(80).optional() }) },

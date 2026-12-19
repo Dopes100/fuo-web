@@ -75,8 +75,10 @@ describe('sign-in and access control', () => {
     const s = await t.otpLogin('+27725550144');   // Zanele (staff sign-in is rate-limited to 10/min per IP)
     const r1 = await t.call('POST', '/v1/auth/refresh', null, { refreshToken: s.refreshToken });
     expect(r1.status).toBe(200);
+    const r2 = await t.call('POST', '/v1/auth/refresh', null, { refreshToken: r1.body.refreshToken });   // the new token is used, so the old one is spent
+    expect(r2.status).toBe(200);
     expect((await t.call('POST', '/v1/auth/refresh', null, { refreshToken: s.refreshToken })).status).toBe(401);   // reuse
-    expect((await t.call('POST', '/v1/auth/refresh', null, { refreshToken: r1.body.refreshToken })).status).toBe(401); // family revoked
+    expect((await t.call('POST', '/v1/auth/refresh', null, { refreshToken: r2.body.refreshToken })).status).toBe(401); // family revoked
     expect((await t.db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'auth.refresh_reuse_detected'`)).rows[0].n).toBe(2); // both attempts with revoked tokens are logged
   });
 });

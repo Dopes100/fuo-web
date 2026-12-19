@@ -290,7 +290,8 @@ describe('admin: users, roles, settings', () => {
   });
 
   it('granting and removing a staff role', async () => {
-    const g = await t.call('POST', `/v1/admin/users/${ids.sipho}/roles`, tok.admin, { role: 'support', grant: true });
+    expect((await t.call('POST', `/v1/admin/users/${ids.sipho}/roles`, tok.admin, { role: 'support', grant: true })).status).toBe(403);  // needs a step-up code
+    const g = await t.call('POST', `/v1/admin/users/${ids.sipho}/roles`, tok.admin, { role: 'support', grant: true }, await t.stepUp(tok.admin, 'role'));
     expect(g.body.ok).toBe(true);
     expect((await rows('SELECT granted_by FROM user_roles WHERE user_id = $1 AND role = $2', [ids.sipho, 'support']))[0].granted_by).toBe(ids.admin);
     expect((await t.otpLogin('+27615550133')).roles).toContain('support');      // new tokens carry the role

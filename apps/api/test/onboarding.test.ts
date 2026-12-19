@@ -19,6 +19,9 @@ describe('sign-in code by email', () => {
   it('signs in to the account that owns the email', async () => {
     const r = await t.otpLogin('+27825550801', { fullName: 'Naledi Khumalo' });
     await t.call('PATCH', '/v1/me', r.accessToken, { email: 'naledi@example.com' });
+    // An address signs in only after its owner confirms it with the code sent to it.
+    const c = await t.call('POST', '/v1/me/email/code', r.accessToken);
+    expect((await t.call('POST', '/v1/me/email/verify', r.accessToken, { code: c.body.devCode })).status).toBe(200);
     const a = await t.call('POST', '/v1/auth/otp/request', null, { email: 'Naledi@Example.com' });
     expect(a.status).toBe(200);
     expect(a.body.sentTo).toBe('email');

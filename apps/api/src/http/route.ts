@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z, ZodType } from 'zod';
 import { forbidden, unauthorized } from '../lib/errors.js';
 import { verifyAccess } from '../lib/tokens.js';
+import { checkSignedIn } from '../lib/sessions.js';
 import type { AuthUser, Ctx, Role } from '../context.js';
 import { seen } from '../modules/location/service.js';
 
@@ -26,11 +27,14 @@ export const registry: { method: string; url: string; summary: string; tags: str
 export async function authenticate(ctx: Ctx, req: FastifyRequest): Promise<AuthUser> {
   const h = req.headers.authorization;
   if (!h?.startsWith('Bearer ')) throw unauthorized();
+  let user: AuthUser;
   try {
-    return await verifyAccess(ctx.cfg.JWT_SECRET, h.slice(7));
+    user = await verifyAccess(ctx.cfg.JWT_SECRET, h.slice(7));
   } catch {
     throw unauthorized('Your session has expired. Sign in again.');
   }
+  // Signed out on this device, or blocked by an admin, since the token was issued.
+  return checkSignedIn(ctx, user);
 }
 
 export function route<B extends ZodType = ZodType<any>, Qy extends ZodType = ZodType<any>, P extends ZodType = ZodType<any>>(

@@ -3,15 +3,15 @@ import * as pm from '../payments/methods.js';
 import { z } from 'zod';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
-import { one, many } from '../../db/pool.js';
+import { one, many, tx } from '../../db/pool.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { pointWkt } from '../../lib/geo.js';
 import { walletBalance, topUp } from '../payments/service.js';
 import { evaluate, myReferral } from '../payments/promos.js';
 import { LANGUAGES } from '../../providers/ai.js';
-import { requireUpload } from '../uploads/service.js';
+import { requireUpload, removeStored } from '../uploads/service.js';
 import { audit } from '../../lib/audit.js';
-import { accountView } from '../identity/profile.js';
+import { accountView, setEmail, sendEmailCode } from '../identity/profile.js';
 
 /** What a rider can tell the driver before pickup. */
 export const AccessNeeds = z.object({
@@ -23,7 +23,7 @@ export const AccessNeeds = z.object({
 export function userRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Me'];
   route(app, ctx, { method: 'GET', url: '/v1/me', tags, summary: 'My account, roles and rider preferences' }, async ({ user }) => {
-    const u = await one(ctx.db, `SELECT u.id, u.phone, u.email, u.full_name, u.gender, u.status, u.locale, u.chat_lang, u.access_needs, u.id_verified, u.gender_verified, u.rating,
+    const u = await one(ctx.db, `SELECT u.id, u.phone, u.email, u.email_verified_at IS NOT NULL AS email_verified, u.full_name, u.gender, u.status, u.locale, u.chat_lang, u.access_needs, u.id_verified, u.gender_verified, u.rating,
         rp.women_only_pref, rp.wait_until_inside, rp.record_audio, rp.chat_pref, rp.pass_active_until, rp.loyalty_points
       FROM users u LEFT JOIN rider_profiles rp ON rp.user_id = u.id WHERE u.id = $1`, [user.id]);
     if (!u) throw notFound('User');
@@ -39,14 +39,14 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
     await requireUpload(ctx, body.key, user.id, ['profile_photo']);
     const old = (await one(ctx.db, 'SELECT photo_key FROM users WHERE id = $1', [user.id]))?.photo_key;
     await ctx.db.query('UPDATE users SET photo_key = $2 WHERE id = $1', [user.id, body.key]);
-    if (old && old !== body.key) await ctx.db.query(`UPDATE uploads SET status = 'deleted' WHERE key = $1`, [old]);
+    if (old && old !== body.key) { await ctx.db.query(`UPDATE uploads SET status = 'deleted' WHERE key = $1`, [old]); await removeStored(ctx, [old]); }
     await audit(ctx.db, user, 'profile.photo_set', 'user', user.id);
     return { photoUrl: (await ctx.storage.signDownload(body.key, 3600)).url };
   });
   route(app, ctx, { method: 'DELETE', url: '/v1/me/photo', tags, summary: 'Remove my profile photo' }, async ({ user }) => {
     const old = (await one(ctx.db, 'SELECT photo_key FROM users WHERE id = $1', [user.id]))?.photo_key;
     await ctx.db.query('UPDATE users SET photo_key = NULL WHERE id = $1', [user.id]);
-    if (old) await ctx.db.query(`UPDATE uploads SET status = 'deleted' WHERE key = $1`, [old]);
+    if (old) { await ctx.db.query(`UPDATE uploads SET status = 'deleted' WHERE key = $1`, [old]); await removeStored(ctx, [old]); }
     return { photoUrl: null };
   });
 
@@ -74,8 +74,11 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
         WHERE id = $1 AND identity_status = 'verified' AND lower(regexp_replace(full_name, '\\s+', ' ', 'g')) <> lower(regexp_replace($2, '\\s+', ' ', 'g'))`, [user.id, b.fullName]);
       if (renamed.rowCount) await audit(ctx.db, user, 'identity.reverify_required', 'user', user.id, { reason: 'name_changed' });
     }
-    await ctx.db.query(`UPDATE users SET full_name = coalesce($2, full_name), locale = coalesce($3, locale), gender = coalesce($4, gender), email = coalesce($5, email) WHERE id = $1`,
-      [user.id, b.fullName ?? null, b.locale ?? null, b.gender ?? null, b.email ?? null]);
+    await ctx.db.query(`UPDATE users SET full_name = coalesce($2, full_name), locale = coalesce($3, locale), gender = coalesce($4, gender) WHERE id = $1`,
+      [user.id, b.fullName ?? null, b.locale ?? null, b.gender ?? null]);
+    // A new email is not a way to sign in until the code sent to it is entered (POST /v1/me/email/verify).
+    const email = b.email;
+    if (email && await tx(ctx.db, (c) => setEmail(c, user.id, email))) await sendEmailCode(ctx, user.id);
     if (b.chatLang !== undefined) await ctx.db.query('UPDATE users SET chat_lang = $2 WHERE id = $1', [user.id, b.chatLang]);
     if (b.access) {
       // Only the needs that are switched on are kept.
