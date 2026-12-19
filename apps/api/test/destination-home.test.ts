@@ -42,6 +42,7 @@ describe('change destination', () => {
     await t.call('POST', `/v1/trips/${id}/start`, tok.thabo, { pin });
     expect((await t.call('GET', `/v1/trips/${id}`, tok.thabo)).body.dropoff.address).toBe(place('braam').address);
     const d0 = await owed(t.db, `driver_payable:${ids.thabo}`);
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('braam'));   // the driver reaches the new drop-off ("complete" checks the GPS)
     const c = await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, {});
     expect(c.body.payment.status).toBe('succeeded');
     expect((await owed(t.db, `driver_payable:${ids.thabo}`)) - d0).toBe(Math.floor((far.fareCents * 8000 + 5000) / 10000));

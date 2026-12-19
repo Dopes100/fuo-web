@@ -42,7 +42,10 @@ async function acceptAndRide(tripId: string, rider: string) {
   await t.call('POST', `/v1/trips/${tripId}/arrived`, tok.thabo);
   expect((await t.call('POST', `/v1/trips/${tripId}/start`, tok.thabo, { pin })).body.status).toBe('in_progress');
 }
-const complete = async (tripId: string) => (await t.call('POST', `/v1/trips/${tripId}/complete`, tok.thabo, { waitedUntilInside: true })).body;
+const complete = async (tripId: string) => {
+  await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver reaches the drop-off ("complete" checks the GPS)
+  return (await t.call('POST', `/v1/trips/${tripId}/complete`, tok.thabo, { waitedUntilInside: true })).body;
+};
 const hold = async (tripId: string) => (await t.db.query(`SELECT * FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL ORDER BY created_at DESC LIMIT 1`, [tripId])).rows[0];
 const trip = async (tripId: string) => (await t.db.query('SELECT * FROM trips WHERE id = $1', [tripId])).rows[0];
 const balanced = async () => (await t.call('GET', '/v1/admin/finance/summary', tok.admin)).body.ledgerBalanced;

@@ -6,6 +6,7 @@
  *   scheduled --> requested --> offered --> accepted --> arrived --> in_progress --> completed
  *                     ^            |            (PIN verified)
  *                     +------------+ (offer declined / expired: back to requested)
+ *   accepted --> in_progress  with the right PIN too: the rider is with the driver ("arrived" needs GPS near the pickup)
  *   requested/offered --> no_driver (after SEARCH_TIMEOUT_S, or MAX_DISPATCH_ATTEMPTS refusals)
  *   any live state before in_progress --> cancelled
  *   in_progress --> cancelled  only by admin/security (e.g. after an incident)
@@ -20,7 +21,7 @@ const T: Record<TripStatus, Partial<Record<TripStatus, Actor[]>>> = {
   requested:   { offered: ['system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },
   offered:     { accepted: ['driver'], requested: ['driver', 'system'], cancelled: ['rider', 'admin', 'system'], no_driver: ['system'] },
   // A driver who drops a trip sends it back to the search (the rider is not left without a car).
-  accepted:    { arrived: ['driver'], requested: ['driver', 'rider', 'system'], cancelled: ['rider', 'driver', 'admin', 'security'] },
+  accepted:    { arrived: ['driver'], in_progress: ['driver'], requested: ['driver', 'rider', 'system'], cancelled: ['rider', 'driver', 'admin', 'security'] },
   arrived:     { in_progress: ['driver'], requested: ['driver'], cancelled: ['rider', 'driver', 'admin', 'security'] },
   in_progress: { completed: ['driver', 'admin'], cancelled: ['admin', 'security'] },
   completed:   {},

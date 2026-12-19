@@ -42,7 +42,10 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
   if (near.length > 100) {
     const busy = new Set((await many(c, `SELECT driver_id FROM trips WHERE driver_id = ANY($1::uuid[]) AND status IN ('accepted','arrived','in_progress')
       UNION SELECT driver_id FROM trip_offers WHERE driver_id = ANY($1::uuid[]) AND status = 'pending'`, [near.map((n) => n.driverId)])).map((r) => r.driver_id));
-    near = near.filter((n) => !busy.has(n.driverId)).slice(0, 100);
+    // Phones that went quiet go to the back (still nearest first within each group), so they cannot fill the list
+    // and hide a live driver a little further out.
+    const quiet = (n: { ageS: number }) => Number(n.ageS > ctx.cfg.LOCATION_STALE_S);
+    near = near.filter((n) => !busy.has(n.driverId)).sort((a, b) => quiet(a) - quiet(b)).slice(0, 100);
     if (!near.length) return [];
   }
   // Busy drivers and approved documents are read once for the whole list (not once per driver), so the search stays
@@ -139,9 +142,10 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
       claims.push(key);
       try {
         await c.query('SAVEPOINT offer');
+        // Timed by the same clock that expires it (sweep, respond, the driver's offer screen).
         const offer = await one(c, `INSERT INTO trip_offers (trip_id, driver_id, distance_m, eta_s, expires_at)
-          VALUES ($1,$2,$3,$4, now() + $5 * interval '1 second') RETURNING *`,
-          [tripId, d.driverId, d.distanceM, etaSeconds(d.distanceM), ctx.cfg.OFFER_TIMEOUT_S]);
+          VALUES ($1,$2,$3,$4, $6::timestamptz + $5 * interval '1 second') RETURNING *`,
+          [tripId, d.driverId, d.distanceM, etaSeconds(d.distanceM), ctx.cfg.OFFER_TIMEOUT_S, ctx.now()]);
         await c.query('RELEASE SAVEPOINT offer');
         assertTransition('requested', 'offered', 'system');
         await c.query(`UPDATE trips SET status = 'offered' WHERE id = $1`, [tripId]);
@@ -177,11 +181,14 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
 
 export async function respond(ctx: Ctx, driverId: string, offerId: string, accept: boolean) {
   const out = await tx(ctx.db, async (c) => {
+    // Lock the trip first, then the offer: the same order as cancel and the dispatcher, so an accept and a
+    // cancel at the same moment wait for each other instead of deadlocking.
+    const o0 = await one(c, 'SELECT trip_id, driver_id FROM trip_offers WHERE id = $1', [offerId]);
+    if (!o0) throw notFound('Offer');
+    if (o0.driver_id !== driverId) throw forbidden();
+    const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [o0.trip_id]);
     const o = await one(c, 'SELECT * FROM trip_offers WHERE id = $1 FOR UPDATE', [offerId]);
-    if (!o) throw notFound('Offer');
-    if (o.driver_id !== driverId) throw forbidden();
     if (o.status !== 'pending') throw conflict('offer_closed', 'This offer is no longer available');
-    const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [o.trip_id]);
     if (new Date(o.expires_at) < ctx.now()) {
       await c.query(`UPDATE trip_offers SET status = 'expired', responded_at = now() WHERE id = $1`, [offerId]);
       if (t.status === 'offered') await c.query(`UPDATE trips SET status = 'requested' WHERE id = $1`, [t.id]);
@@ -227,14 +234,27 @@ export async function respond(ctx: Ctx, driverId: string, offerId: string, accep
  * pickup, and (re)dispatch every trip that is waiting for a driver.
  */
 export async function sweep(ctx: Ctx) {
+  // Trips are locked before their offers (the same order as accept and cancel); a trip busy elsewhere waits for the next sweep.
   const expired = await many(ctx.db, `
-    WITH x AS (UPDATE trip_offers SET status = 'expired', responded_at = now()
-               WHERE status = 'pending' AND expires_at < $1::timestamptz RETURNING trip_id, driver_id)
+    WITH due AS MATERIALIZED (SELECT t.id FROM trips t
+               WHERE t.id IN (SELECT trip_id FROM trip_offers WHERE status = 'pending' AND expires_at < $1::timestamptz) FOR UPDATE OF t SKIP LOCKED),
+         x AS (UPDATE trip_offers o SET status = 'expired', responded_at = now() FROM due
+               WHERE o.trip_id = due.id AND o.status = 'pending' AND o.expires_at < $1::timestamptz RETURNING o.trip_id, o.driver_id)
     UPDATE trips t SET status = 'requested' FROM x WHERE t.id = x.trip_id AND t.status = 'offered' RETURNING t.id`, [ctx.now()]);
-  await ctx.db.query(`UPDATE trips SET status = 'requested', requested_at = now() WHERE status = 'scheduled' AND scheduled_for <= $1::timestamptz + interval '15 minutes'`, [ctx.now()]);
+  // Scheduled trips go to the search one at a time. A rider who is still on another trip keeps the scheduled one
+  // until that trip ends (one live trip per rider), and one trip that cannot move never stops the sweep for everyone.
+  const due = await many(ctx.db, `SELECT s.id FROM trips s WHERE s.status = 'scheduled' AND s.scheduled_for <= $1::timestamptz + interval '15 minutes'
+      AND NOT EXISTS (SELECT 1 FROM trips l WHERE l.rider_id = s.rider_id AND l.status IN ('requested','offered','accepted','arrived','in_progress'))
+    ORDER BY s.scheduled_for LIMIT 200`, [ctx.now()]);
+  for (const s of due) {
+    await ctx.db.query(`UPDATE trips SET status = 'requested', requested_at = $2 WHERE id = $1 AND status = 'scheduled'`, [s.id, ctx.now()])
+      .catch((e) => { if (e.code !== '23505') ctx.log.error({ err: e, tripId: s.id }, 'scheduled trip not released'); });
+  }
   const waiting = await many(ctx.db, `SELECT id FROM trips WHERE status = 'requested' ORDER BY requested_at LIMIT 200`);
   let offers = 0;
-  for (const w of waiting) if (await dispatchTrip(ctx, w.id)) offers++;
+  for (const w of waiting) {
+    if (await dispatchTrip(ctx, w.id).catch((e) => { ctx.log.error({ err: e, tripId: w.id }, 'dispatch failed'); return null; })) offers++;
+  }
   return { expired: expired.length, waiting: waiting.length, offers };
 }
 

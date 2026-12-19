@@ -138,6 +138,7 @@ describe('a full ride: quote → dispatch → PIN → GPS → complete → 20% /
   });
 
   it('wrong PIN is refused and counted; right PIN starts the trip', async () => {
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('sandton'));   // the driver drives to the pickup ("arrived" checks the GPS)
     expect((await t.call('POST', `/v1/trips/${trip.id}/arrived`, tok.thabo)).body.status).toBe('arrived');
     const wrong = pin === '1111' ? '2222' : '1111';
     expect((await t.call('POST', `/v1/trips/${trip.id}/start`, tok.thabo, { pin: wrong })).body.error.code).toBe('pin_wrong');
@@ -153,11 +154,13 @@ describe('a full ride: quote → dispatch → PIN → GPS → complete → 20% /
       const p = { lat: a.lat + ((b.lat - a.lat) * i) / 4, lng: a.lng + ((b.lng - a.lng) * i) / 4, heading: 200, speedKmh: 42 };
       expect((await t.call('POST', '/v1/driver/location', tok.thabo, p)).body.trip).toBe(trip.id);
     }
-    expect((await t.db.query('SELECT count(*)::int AS n FROM trip_routes WHERE trip_id = $1', [trip.id])).rows[0].n).toBe(3);
-    expect(t.events.filter((e) => e.channel === `user:${ids.amahle}` && e.event.type === 'driver_location')).toHaveLength(3);
+    // the 3 fixes on the way, and the one at the pickup before "arrived"
+    expect((await t.db.query('SELECT count(*)::int AS n FROM trip_routes WHERE trip_id = $1', [trip.id])).rows[0].n).toBe(4);
+    expect(t.events.filter((e) => e.channel === `user:${ids.amahle}` && e.event.type === 'driver_location')).toHaveLength(4);
   });
 
   it('completing charges the card once and splits the money exactly', async () => {
+    await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver reaches the drop-off ("complete" checks the GPS)
     const r = await t.call('POST', `/v1/trips/${trip.id}/complete`, tok.thabo, { waitedUntilInside: true });
     expect(r.body.payment.status).toBe('succeeded');
     const fare = quote.fareCents, total = fare + 1000;

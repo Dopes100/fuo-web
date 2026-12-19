@@ -68,7 +68,15 @@ export async function newDriver(ctx: Ctx, user: AuthUser, id: string) {
 
 /** Background job: drivers who are far too late lose the trip to another driver. */
 export async function lateWatch(ctx: Ctx) {
-  const rows = await ctx.db.query(`SELECT * FROM trips WHERE status = 'accepted' AND accepted_at < $1::timestamptz - interval '5 minutes' LIMIT 100`, [ctx.now()]);
+  // Only the trips that are already past the automatic swap (accepted + offered ETA + late_auto_s), most overdue first,
+  // so on-time pickups can never fill the batch and hide a very late driver.
+  const autoS = Number(await getSetting(ctx.db, 'late_auto_s', 900));
+  const rows = await ctx.db.query(`SELECT t.* FROM trips t
+    LEFT JOIN LATERAL (SELECT eta_s FROM trip_offers o WHERE o.trip_id = t.id AND o.driver_id = t.driver_id AND o.status = 'accepted'
+      ORDER BY o.offered_at DESC LIMIT 1) o ON true
+    WHERE t.status = 'accepted' AND t.driver_id IS NOT NULL
+      AND t.accepted_at + make_interval(secs => coalesce(o.eta_s, 600) + $2) <= $1::timestamptz
+    ORDER BY t.accepted_at + make_interval(secs => coalesce(o.eta_s, 600)) LIMIT 100`, [ctx.now(), autoS]);
   let replaced = 0;
   for (const t of rows.rows) {
     const late = await lateness(ctx, t);

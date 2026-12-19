@@ -398,7 +398,21 @@ async function move(ctx: Ctx, user: AuthUser, tripId: string, to: TripStatus, ex
   return res;
 }
 
-export const arrive = (ctx: Ctx, user: AuthUser, id: string) => move(ctx, user, id, 'arrived').then(() => getTrip(ctx, user, id));
+const far = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+
+/**
+ * Driver: "I have arrived". Arriving stops the lateness clock and starts the no-show wait, so the driver's last GPS fix
+ * must be within arrive_max_m (300 m: phone GPS drifts and pins are rough) of the pickup. A driver who is with the
+ * rider anyway (the rider walked to the car, the GPS lags) starts the trip with the rider's PIN, which counts as arriving.
+ */
+export const arrive = (ctx: Ctx, user: AuthUser, id: string) => move(ctx, user, id, 'arrived', async (c, t) => {
+  const maxM = Number(await getSetting(c, 'arrive_max_m', 300));
+  const g = await one(c, `SELECT ST_Distance(p.location, t.pickup) AS m FROM trips t JOIN driver_presence p ON p.driver_id = t.driver_id
+    WHERE t.id = $1 AND p.location IS NOT NULL`, [t.id]);
+  if (g && Number(g.m) > maxM) throw badRequest('not_at_pickup', `Your location is ${far(Number(g.m))} from the pickup. Drive to the pickup first. If you are already there, wait a moment for your GPS to catch up and try again, or start the trip with the rider's PIN when you meet them.`,
+    { distanceM: Math.round(Number(g.m)), maxM });
+  return { distanceM: g ? Math.round(Number(g.m)) : null };
+}).then(() => getTrip(ctx, user, id));
 
 /**
  * Driver types the rider's PIN to start. The PIN typed BACKWARDS starts the trip normally
@@ -418,6 +432,8 @@ export async function verifyPin(ctx: Ctx, user: AuthUser, id: string, entered: s
     if (r === 'wrong') throw Object.assign(badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.'), { pinWrong: true });
     duress = r === 'duress';
     await c.query(`UPDATE pins SET verified_at = now() ${duress ? ', duress_at = now()' : ''} WHERE trip_id = $1`, [id]);
+    // Only the rider has the PIN, so the driver is with them: this counts as arriving (e.g. "arrived" was refused far from the pin).
+    if (t.status === 'accepted') await c.query('UPDATE trips SET arrived_at = now() WHERE id = $1', [id]);
     if (t.parcel) await startWatch(c, id, ctx.now());
     return {};   // the event looks identical either way
   }).catch(async (e) => {
@@ -443,6 +459,18 @@ export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boo
     }
     if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'after'`, [id])))
       throw badRequest('photos_after', "Take photos of the client's car at drop-off before you finish");
+    // The driver finishes at the drop-off: their last GPS fix within complete_max_m (1 km) of it, or a GPS trail since the
+    // start that covers at least half the trip (the rider got out early). Otherwise FUO support (admin) finishes the trip.
+    if (t.driver_id === user.id) {
+      const maxM = Number(await getSetting(c, 'complete_max_m', 1000));
+      const g = await one(c, `SELECT ST_Distance(p.location, t.dropoff) AS m,
+          (SELECT coalesce(sum(ST_Distance(r.location, r.prev)), 0) FROM (SELECT location, lag(location) OVER (ORDER BY recorded_at, id) AS prev
+            FROM trip_routes WHERE trip_id = t.id AND recorded_at >= t.started_at) r) AS driven
+        FROM trips t JOIN driver_presence p ON p.driver_id = t.driver_id WHERE t.id = $1 AND p.location IS NOT NULL`, [id]);
+      if (g && Number(g.m) > maxM && Number(g.driven) < Number(t.distance_m) / 2)
+        throw badRequest('not_at_dropoff', `Your location is ${far(Number(g.m))} from the drop-off. Finish the trip at the drop-off. If you are there, wait a moment for your GPS to catch up and try again. If the rider ended the trip early, call FUO support to finish it.`,
+          { distanceM: Math.round(Number(g.m)), drivenM: Math.round(Number(g.driven)), maxM });
+    }
     // Waiting fee is charged only if the driver actually waited.
     if (!waited && t.waiting_fee_cents) await c.query('UPDATE trips SET waiting_fee_cents = 0 WHERE id = $1', [id]);
     await c.query('UPDATE trip_stops SET reached_at = coalesce(reached_at, now()) WHERE trip_id = $1', [id]);
@@ -528,6 +556,8 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
   }
   if (actor === 'rider' && reasonCode) reason = reasonCode;
   await move(ctx, user, id, 'cancelled', async (c, t) => {
+    // The fee was decided from an earlier read: if the trip changed since (the driver dropped it a moment ago), no fee.
+    if (t.status !== t0.status || t.driver_id !== t0.driver_id) feeCents = 0;
     await c.query('UPDATE trips SET cancelled_by = $2, cancel_reason = $3 WHERE id = $1', [id, user.id, reason ?? null]);
     if (t.status === 'in_progress') await audit(c, user, 'trip.force_cancelled', 'trip', id, { reason });
     return { reason, feeCents };

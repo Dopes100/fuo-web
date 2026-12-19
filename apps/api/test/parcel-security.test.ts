@@ -79,6 +79,7 @@ describe('sending a parcel', () => {
     const wrong = code === '1111' ? '2222' : '1111';
     expect((await t.call('POST', `/v1/trips/${id}/complete`, tok.musa, { deliveryCode: wrong })).body.error.code).toBe('code_wrong');
     expect((await t.db.query('SELECT delivery_attempts FROM trips WHERE id = $1', [id])).rows[0].delivery_attempts).toBe(1);
+    await t.call('POST', '/v1/driver/location', tok.musa, place('rosebank'));   // the driver reaches the drop-off ("complete" checks the GPS)
     expect((await t.call('POST', `/v1/trips/${id}/complete`, tok.musa, { deliveryCode: code })).status).toBe(200);
     expect((await trip(id)).status).toBe('completed');
   });

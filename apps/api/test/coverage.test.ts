@@ -567,6 +567,7 @@ describe('corporate portal', () => {
       const pin = (await t.call('GET', `/v1/trips/${trip.id}`, tok.priya)).body.pin;
       await t.call('POST', `/v1/trips/${trip.id}/arrived`, tok.naledi);
       expect((await t.call('POST', `/v1/trips/${trip.id}/start`, tok.naledi, { pin })).body.status).toBe('in_progress');
+      await t.call('POST', '/v1/driver/location', tok.naledi, place('sandton'));   // the driver reaches the drop-off ("complete" checks the GPS)
       const done = await t.call('POST', `/v1/trips/${trip.id}/complete`, tok.naledi, { waitedUntilInside: false });
       expect(done.body.payment.status).toBe('succeeded');
       trip = done.body.trip;

@@ -59,8 +59,9 @@ async function main() {
     if (busy) return; busy = true;
     try { await sweep(ctx); } catch (e) { log.error(e, 'dispatch sweep failed'); } finally { busy = false; }
   }, 2000);
+  let sending = false;   // the outbox rows are locked while sent; this only saves an overlapping tick on the same server
   const notifyLoop = setInterval(() => {
-    deliverQueued(ctx).catch((e) => log.error(e, 'notifications failed'));
+    if (!sending) { sending = true; deliverQueued(ctx).catch((e) => log.error(e, 'notifications failed')).finally(() => { sending = false; }); }
     flushDemand(ctx).catch((e) => log.error(e, 'demand flush failed'));   // heat-map counts from Redis into Postgres
   }, 3000);
   // Every minute: flight updates, unpaid split fares, data retention (POPIA). Safe on several instances (advisory lock).

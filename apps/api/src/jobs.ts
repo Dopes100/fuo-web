@@ -13,8 +13,11 @@ import { getawayTick } from './modules/getaway/service.js';
 import { watchParcels } from './modules/trips/parcelguard.js';
 import { lateWatch } from './modules/trips/reliability.js';
 import { demandTick } from './modules/pricing/engine.js';
+import { dropSilent } from './modules/location/service.js';
 
 const LOCK = 727_001;
+/** Online drivers with no GPS fix and no sign of life from the app for this long leave the search set (phone off, app closed). */
+const SILENT_DRIVER_S = 600;
 
 export async function backgroundTick(ctx: Ctx) {
   const c = await ctx.db.connect();
@@ -24,7 +27,7 @@ export async function backgroundTick(ctx: Ctx) {
     try {
       // Demand levels first: they are recalculated every 60 s and must not wait behind slower jobs.
       const pricing = await demandTick(ctx).catch((e) => { ctx.log.error(e, 'demand job failed'); return { error: true }; });
-      return { pricing, flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), emails: await sendEmails(ctx) };
+      return { pricing, flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), silentDrivers: await dropSilent(ctx, SILENT_DRIVER_S), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), emails: await sendEmails(ctx) };
     } finally {
       await c.query('SELECT pg_advisory_unlock($1)', [LOCK]);
     }

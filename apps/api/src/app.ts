@@ -24,7 +24,7 @@ import { pricingAdminRoutes } from './modules/pricing/admin.js';
 import { escortRoutes } from './modules/escort/routes.js';
 import { networkRoutes } from './modules/admin/network.js';
 import { corporateRoutes } from './modules/corporate/routes.js';
-import { ingest } from './modules/location/service.js';
+import { ingest, seen } from './modules/location/service.js';
 import { uploadRoutes } from './modules/uploads/routes.js';
 import { supportRoutes } from './modules/support/routes.js';
 import { identityRoutes } from './modules/identity/routes.js';
@@ -119,6 +119,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
 
   app.get('/v1/ws', { websocket: true }, (socket) => {
     let user: AuthUser | null = null;
+    let alive: ReturnType<typeof setInterval> | undefined;
     const joined: string[] = [];
     const t = setTimeout(() => { if (!user) socket.close(4401, 'auth timeout'); }, 5000);
     socket.on('message', async (raw: Buffer) => {
@@ -130,14 +131,22 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
         clearTimeout(t);
         const chans = [ch.user(user.id), 'broadcast', ...(user.roles.some((r) => r === 'security' || r === 'admin') ? [ch.controlRoom] : [])];
         for (const c of chans) { await join(c, socket); joined.push(c); }
+        if (user.roles.includes('driver') && socket.readyState === 1 && !alive) {
+          // A parked phone sends no GPS fix (it waits for 20 m of movement). The phone answers these pings by itself
+          // while the app is open, which tells dispatch the driver is still there and still free.
+          const id = user.id;
+          alive = setInterval(() => { if (socket.readyState === 1) socket.ping(); }, 20_000);
+          socket.on('pong', () => void seen(ctx, id).catch(() => {}));
+        }
         return socket.send(JSON.stringify({ type: 'ready', channels: joined.length }));
       }
+      if (user.roles.includes('driver')) void seen(ctx, user.id).catch(() => {});
       if (m.type === 'ping') return socket.send(JSON.stringify({ type: 'pong' }));
       if (m.type === 'location' && user.roles.includes('driver') && Number.isFinite(m.lat) && Number.isFinite(m.lng)) {
         await ingest(ctx, user.id, { lat: m.lat, lng: m.lng, heading: m.heading, speedKmh: m.speedKmh, accuracyM: typeof m.accuracyM === 'number' ? m.accuracyM : undefined }).catch((e) => ctx.log.warn(e.message));
       }
     });
-    socket.on('close', () => { clearTimeout(t); for (const c of joined) void leave(c, socket); });
+    socket.on('close', () => { clearTimeout(t); clearInterval(alive); for (const c of joined) void leave(c, socket); });
   });
   app.addHook('onClose', async () => { await sub.quit().catch(() => {}); });
 
