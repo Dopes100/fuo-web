@@ -167,7 +167,9 @@ export async function arrangeReturn(ctx: Ctx, user: AuthUser, id: string, method
   const fee = method === 'delivery' ? await getSetting<number>(ctx.db, 'lost_item_delivery_fee_cents', 4000) : 0;
   if (fee) await chargeRiderForDriver(ctx, l.rider_id, l.driver_id, fee, `lost:${id}`, `${l.trip_ref}-lost`, 'lost_item_delivery');
   await tx(ctx.db, async (c) => {
-    await c.query(`UPDATE lost_items SET status = 'return_arranged', return_method = $2, delivery_fee_cents = $3 WHERE id = $1`, [id, method, fee]);
+    // A double tap pays once (above) and tells the driver once: only the first request moves the item on.
+    const r = await c.query(`UPDATE lost_items SET status = 'return_arranged', return_method = $2, delivery_fee_cents = $3 WHERE id = $1 AND status = 'found'`, [id, method, fee]);
+    if (!r.rowCount) return;
     await notify(c, l.driver_id, { template: 'lost_return', title: method === 'delivery' ? 'Please deliver the item' : 'Please drop the item at a FUO Help Point',
       body: method === 'delivery' ? `The rider paid ${rands(fee)} for delivery of the ${l.description}. You get all of it.` : `Drop the ${l.description} at your nearest FUO Help Point.`,
       data: { lostItemId: id }, sms: 'always' });

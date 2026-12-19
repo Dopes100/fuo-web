@@ -9,13 +9,13 @@
 import { randomBytes } from 'node:crypto';
 import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx, type Q } from '../../db/pool.js';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { getSetting, platformFeeBps } from '../../lib/settings.js';
 import { notify, smsTo } from '../../lib/notify.js';
 import { audit } from '../../lib/audit.js';
 import { allocate, rands, bpsOf } from '../../lib/money.js';
-import { post, owed } from '../payments/ledger.js';
-import { defaultMethod, walletBalance } from '../payments/service.js';
+import { post, owed, lockWallet } from '../payments/ledger.js';
+import { defaultMethod, walletBalance, attemptState, claimAttempt, sendIntent, unconfirmed, inProgress, cardOf } from '../payments/service.js';
 import { requireRiderState } from '../identity/state.js';
 import { ch } from '../../context.js';
 import {
@@ -275,6 +275,7 @@ export async function replaceContributor(ctx: Ctx, user: AuthUser, id: string, c
     const old = await one(c, 'SELECT * FROM getaway_contributors WHERE id = $1 AND booking_id = $2 FOR UPDATE', [cid, id]);
     if (!old || old.is_organiser) throw notFound('Contributor');
     if (old.status !== 'pending') throw conflict('allocation_locked', 'This person has already paid');
+    if ((await attemptState(c, `getaway:${cid}`)).open) throw inProgress();   // they are paying right now
     await c.query(`UPDATE getaway_contributors SET status = 'replaced' WHERE id = $1`, [cid]);
     const u = who.phone ? await one(c, 'SELECT id FROM users WHERE phone = $1 AND deleted_at IS NULL', [who.phone]) : null;
     return one(c, `INSERT INTO getaway_contributors (booking_id, expense_id, user_id, name, phone, email, passengers, share_cents, pay_token)
@@ -318,38 +319,73 @@ export async function publicShare(ctx: Ctx, t: string) {
     shareCents: Number(p.share_cents), paidCents: Number(p.paid_cents), status: p.status, deadline: p.pay_deadline, bookingStatus: p.booking_status };
 }
 
-async function chargeContributor(ctx: Ctx, p: any, how: { cardToken?: string; payerUserId?: string }, status: 'paid' | 'covered' = 'paid', amount?: number) {
-  const cents = amount ?? Number(p.share_cents) - Number(p.paid_cents);
-  if (cents <= 0) return { ok: true, cents: 0 };
-  const key = `getaway:${p.id}:${status}:${cents}`;
-  let source: 'card' | 'wallet' = 'card', fee = 0, ref: string | null = null, pmId: string | null = null;
-  if (how.cardToken) {
-    const r = await ctx.gateway.charge({ amountCents: cents, token: how.cardToken, reference: `getaway-${p.id.slice(0, 8)}`, idempotencyKey: key });
-    if (r.status !== 'succeeded') throw badRequest('payment_failed', 'The card was declined');
-    fee = r.feeCents; ref = r.gatewayRef;
-  } else if (how.payerUserId) {
-    const pm = await defaultMethod(ctx.db, how.payerUserId);
-    if (pm?.kind === 'card') {
-      const r = await ctx.gateway.charge({ amountCents: cents, token: pm.token, reference: `getaway-${p.id.slice(0, 8)}`, idempotencyKey: key });
-      if (r.status !== 'succeeded') throw badRequest('payment_failed', 'Your card was declined');
-      fee = r.feeCents; ref = r.gatewayRef; pmId = pm.id;
-    } else if ((await walletBalance(ctx.db, how.payerUserId)) >= cents) source = 'wallet';
-    else throw badRequest('payment_failed', 'Add a card or top up your wallet first');
-  } else throw badRequest('payment_failed', 'No payment method');
-  await tx(ctx.db, async (c) => {
-    const cur = await one(c, 'SELECT status FROM getaway_contributors WHERE id = $1 FOR UPDATE', [p.id]);
-    if (cur!.status !== 'pending') return;
-    await c.query(`INSERT INTO payment_intents (user_id, payment_method_id, purpose, gateway, gateway_ref, amount_cents, gateway_fee_cents, status, idempotency_key, getaway_booking_id)
-      VALUES ($1,$2,'getaway',$3,$4,$5,$6,'succeeded',$7,$8) ON CONFLICT (idempotency_key) DO NOTHING`,
-      [how.payerUserId ?? p.user_id ?? null, pmId, source === 'card' ? ctx.gateway.name : 'wallet', ref, cents, fee, key, p.booking_id]);
-    await post(c, { kind: 'getaway_payment', refType: 'getaway_contributor', refId: p.id, idempotencyKey: key, lines: [
-      { account: source === 'card' ? 'gateway_clearing' : `rider_wallet:${how.payerUserId}`, cents },
-      { account: held(p.booking_id), cents: -cents },
-      ...(fee ? [{ account: 'gateway_fees', cents: fee }, { account: 'gateway_clearing', cents: -fee }] : []),
-    ] });
-    await c.query(`UPDATE getaway_contributors SET status = $2, paid_cents = paid_cents + $3, paid_at = now(), gateway_ref = coalesce($4, gateway_ref) WHERE id = $1`, [p.id, status, cents, ref]);
+/**
+ * Charge one share of a holiday (or of an extra expense). The share is locked while the attempt is written down, before
+ * the bank is called, so a double tap, a retry or two payers at the same moment (the person by link, the organiser
+ * covering it) take the share once. Only the payer who started an attempt sends it again: the link its link attempts, a
+ * FUO user their own card attempts. Returns the cents this request charged; settled means it was already paid.
+ */
+async function chargeContributor(ctx: Ctx, p: any, how: { cardToken?: string; payerUserId?: string }, status: 'paid' | 'covered' = 'paid') {
+  if (!how.cardToken && !how.payerUserId) throw badRequest('payment_failed', 'No payment method');
+  const pm = how.cardToken ? null : await defaultMethod(ctx.db, how.payerUserId!);
+  const byCard = !!how.cardToken || pm?.kind === 'card';
+  const base = `getaway:${p.id}`;
+  const claim = await tx(ctx.db, async (c) => {
+    const cur = await one(c, 'SELECT * FROM getaway_contributors WHERE id = $1 FOR UPDATE', [p.id]);
+    if (cur.status !== 'pending') return { settled: true };
+    const cents = Number(cur.share_cents) - Number(cur.paid_cents);
+    if (cents <= 0) return { cents: 0 };
+    if (byCard) {
+      const a = await claimAttempt(c, base, { userId: how.payerUserId ?? cur.user_id ?? null, pmId: pm?.id ?? null, purpose: 'getaway', gateway: ctx.gateway.name, cents, bookingId: cur.booking_id },
+        (o) => (how.cardToken ? o.payment_method_id == null : o.payment_method_id != null && o.user_id === how.payerUserId));
+      if (a.done) return { settled: true };
+      if (!a.intent) throw inProgress();
+      return { intent: a.intent };
+    }
+    const s = await attemptState(c, base);
+    if (s.done) return { settled: true };
+    if (s.open) throw inProgress();
+    // FUO Wallet: no network call, so the whole payment is this one transaction.
+    await lockWallet(c, how.payerUserId!);
+    if ((await walletBalance(c, how.payerUserId!)) < cents) throw badRequest('payment_failed', 'Add a card or top up your wallet first');
+    const pi = await one(c, `INSERT INTO payment_intents (user_id, purpose, gateway, amount_cents, status, idempotency_key, getaway_booking_id)
+      VALUES ($1,'getaway','wallet',$2,'succeeded',$3,$4) RETURNING *`, [how.payerUserId, cents, s.nextKey, cur.booking_id]);
+    await bookShare(c, cur, pi, 0, status, null);
+    return { cents };
   });
-  return { ok: true, cents };
+  if (!claim.intent) return { ok: true, cents: claim.cents ?? 0, settled: !!claim.settled };
+  const pi = claim.intent;
+  const token = how.cardToken ?? (pi.payment_method_id === pm!.id ? pm : (await cardOf(ctx.db, pi)) ?? pm).token;
+  const r = await sendIntent(ctx, pi, token, `getaway-${p.id.slice(0, 8)}`);
+  if (!r) throw unconfirmed();
+  const ok = await tx(ctx.db, async (c) => {
+    const share = await one(c, 'SELECT * FROM getaway_contributors WHERE id = $1 FOR UPDATE', [p.id]);   // same lock order as above
+    const cur = await one(c, 'SELECT * FROM payment_intents WHERE id = $1 FOR UPDATE', [pi.id]);
+    if (cur.status !== 'pending') return cur.status !== 'failed';
+    if (r.status !== 'succeeded') {
+      await c.query(`UPDATE payment_intents SET status = 'failed', gateway_ref = $2, failure_reason = $3 WHERE id = $1`, [cur.id, r.gatewayRef, r.failureReason ?? 'declined']);
+      return false;
+    }
+    await c.query(`UPDATE payment_intents SET status = 'succeeded', gateway_ref = $2, gateway_fee_cents = $3 WHERE id = $1`, [cur.id, r.gatewayRef, r.feeCents]);
+    await bookShare(c, share, cur, r.feeCents, status, r.gatewayRef);
+    return true;
+  });
+  if (!ok) throw badRequest('payment_failed', how.cardToken ? 'The card was declined' : 'Your card was declined');
+  return { ok: true, cents: Number(pi.amount_cents), settled: false };
+}
+
+/** Book a paid share: the money is held for the holiday until it is delivered. Runs inside the payment's transaction. */
+async function bookShare(c: Q, share: any, pi: any, fee: number, status: 'paid' | 'covered', gatewayRef: string | null) {
+  const cents = Number(pi.amount_cents);
+  await post(c, { kind: 'getaway_payment', refType: 'getaway_contributor', refId: share.id, idempotencyKey: pi.idempotency_key, lines: [
+    { account: pi.gateway === 'wallet' ? `rider_wallet:${pi.user_id}` : 'gateway_clearing', cents },
+    { account: held(share.booking_id), cents: -cents },
+    ...(fee ? [{ account: 'gateway_fees', cents: fee }, { account: 'gateway_clearing', cents: -fee }] : []),
+  ] });
+  // Cannot normally happen: the share closed while the bank answered (the holiday was cancelled at that moment).
+  // The money stays with the holiday and staff are told, so they refund it.
+  if (share.status !== 'pending') return audit(c, 'system', 'getaway.paid_after_close', 'getaway_contributor', share.id, { cents, intentId: pi.id, shareStatus: share.status });
+  await c.query(`UPDATE getaway_contributors SET status = $2, paid_cents = paid_cents + $3, paid_at = now(), gateway_ref = coalesce($4, gateway_ref) WHERE id = $1`, [share.id, status, cents, gatewayRef]);
 }
 
 /** Pay from a link (no app needed). The card is tokenised by the gateway's hosted form; FUO never sees the number. */
@@ -358,7 +394,7 @@ export async function payByLink(ctx: Ctx, t: string, cardToken: string) {
   if (!p || p.status === 'replaced') throw notFound('Payment link');
   if (p.status !== 'pending') throw conflict('already_paid', 'This share is already paid');
   if (p.bs === 'cancelled') throw conflict('cancelled', 'This holiday was cancelled');
-  await chargeContributor(ctx, p, { cardToken });
+  if ((await chargeContributor(ctx, p, { cardToken })).settled) throw conflict('already_paid', 'This share is already paid');
   const org = await one(ctx.db, 'SELECT organiser_id FROM getaway_bookings WHERE id = $1', [p.booking_id]);
   await notify(ctx.db, org!.organiser_id, { template: 'getaway_paid', title: 'Holiday payment received', body: `${p.name} paid ${rands(Number(p.share_cents))}.`, sms: 'never' });
   await maybeConfirm(ctx, p.booking_id);
@@ -371,7 +407,7 @@ export async function payMine(ctx: Ctx, user: AuthUser, id: string) {
   const p = await one(ctx.db, `SELECT * FROM getaway_contributors WHERE booking_id = $1 AND status = 'pending' AND (user_id = $2 OR (phone IS NOT NULL AND phone = $3))
     ORDER BY expense_id NULLS FIRST LIMIT 1`, [id, user.id, me?.phone ?? null]);
   if (!p) throw notFound('Unpaid share');
-  await chargeContributor(ctx, p, { payerUserId: user.id });
+  if ((await chargeContributor(ctx, p, { payerUserId: user.id })).settled) throw conflict('already_paid', 'This share is already paid');
   await maybeConfirm(ctx, id);
   if (p.is_organiser) return dashboard(ctx, user, id);
   return publicShare(ctx, p.pay_token);
@@ -383,8 +419,14 @@ export async function coverBalance(ctx: Ctx, user: AuthUser, id: string) {
   if (b.status === 'cancelled') throw conflict('cancelled', 'This holiday was cancelled');
   const rows = await many(ctx.db, `SELECT * FROM getaway_contributors WHERE booking_id = $1 AND expense_id IS NULL AND status = 'pending' ORDER BY is_organiser DESC`, [id]);
   let covered = 0;
-  for (const p of rows) covered += (await chargeContributor(ctx, p, { payerUserId: user.id }, p.is_organiser ? 'paid' : 'covered')).cents;
-  for (const p of rows.filter((x) => !x.is_organiser && x.phone)) await smsTo(ctx.db, p.phone, 'getaway_covered', `FUO: ${p.name.split(' ')[0]}, your share of the holiday was covered by the organiser. You do not need to pay.`);
+  const done: any[] = [];
+  for (const p of rows) {
+    // A share someone is paying at this moment is left to them, and one paid meanwhile is skipped: never charged twice.
+    const r = await chargeContributor(ctx, p, { payerUserId: user.id }, p.is_organiser ? 'paid' : 'covered')
+      .catch((e) => { if (e instanceof AppError && e.code === 'payment_in_progress') return null; throw e; });
+    if (r?.cents) { covered += r.cents; done.push(p); }
+  }
+  for (const p of done.filter((x) => !x.is_organiser && x.phone)) await smsTo(ctx.db, p.phone, 'getaway_covered', `FUO: ${p.name.split(' ')[0]}, your share of the holiday was covered by the organiser. You do not need to pay.`);
   await audit(ctx.db, user, 'getaway.covered', 'getaway_booking', id, { cents: covered });
   await maybeConfirm(ctx, id);
   return { coveredCents: covered, ...(await dashboard(ctx, user, id)) };
@@ -651,14 +693,19 @@ export async function decideChange(ctx: Ctx, user: AuthUser, cid: string, accept
   if (ch0.driver_id !== user.id) throw forbidden();
   if (ch0.status !== 'awaiting_driver') throw conflict('not_waiting', 'This change is not waiting for you');
   if (!accept) {
-    await ctx.db.query(`UPDATE getaway_changes SET status = 'declined', decided_at = now() WHERE id = $1`, [cid]);
+    const d = await ctx.db.query(`UPDATE getaway_changes SET status = 'declined', decided_at = now() WHERE id = $1 AND status = 'awaiting_driver'`, [cid]);
+    if (!d.rowCount) throw conflict('not_waiting', 'This change is not waiting for you');
     await notify(ctx.db, ch0.organiser_id, { template: 'getaway_change', title: 'Change not possible', body: 'Your driver could not accept the change. You have not been charged.' });
     return { status: 'declined' };
   }
   const r = await rules(ctx.db);
-  if (ch0.kind === 'extend' || ch0.kind === 'collection_time') {
-    const nr = new Date(ch0.details.newReturnAt);
-    await tx(ctx.db, async (c) => {
+  // The change is locked while it is prepared, so a double tap on Accept prepares it once: one expense, one share to pay.
+  // A second tap (or one after a declined card) finds that share again, and chargeContributor takes it once.
+  const p = await tx(ctx.db, async (c) => {
+    const cur = await one(c, 'SELECT status FROM getaway_changes WHERE id = $1 FOR UPDATE', [cid]);
+    if (cur.status !== 'awaiting_driver') throw conflict('not_waiting', 'This change is not waiting for you');
+    if (ch0.kind === 'extend' || ch0.kind === 'collection_time') {
+      const nr = new Date(ch0.details.newReturnAt);
       const b = await one(c, 'SELECT * FROM getaway_bookings WHERE id = $1 FOR UPDATE', [ch0.booking_id]);
       await c.query('DELETE FROM driver_reservations WHERE booking_id = $1', [b.id]);
       try {
@@ -666,17 +713,19 @@ export async function decideChange(ctx: Ctx, user: AuthUser, cid: string, accept
           await c.query('INSERT INTO driver_reservations (driver_id, booking_id, period) VALUES ($1,$2,tstzrange($3,$4))', [b.driver_id, b.id, a, z]);
       } catch (e: any) { if (e.code === '23P01') throw conflict('driver_busy', 'You have another holiday booked on those dates'); throw e; }
       await c.query('UPDATE getaway_bookings SET return_at = $2 WHERE id = $1', [b.id, nr]);
-    });
-  }
-  if (Number(ch0.extra_cents) > 0) {
-    const e = await one(ctx.db, `INSERT INTO getaway_expenses (booking_id, description, amount_cents, mode, change_id) VALUES ($1,$2,$3,'self',$4) RETURNING id`,
+    }
+    if (!(Number(ch0.extra_cents) > 0)) return null;
+    const had = await one(c, `SELECT p.* FROM getaway_contributors p JOIN getaway_expenses e ON e.id = p.expense_id WHERE e.change_id = $1 AND p.status <> 'replaced' LIMIT 1`, [cid]);
+    if (had) return had;
+    const e = await one(c, `INSERT INTO getaway_expenses (booking_id, description, amount_cents, mode, change_id) VALUES ($1,$2,$3,'self',$4) RETURNING id`,
       [ch0.booking_id, `Change: ${ch0.kind.replace('_', ' ')}`, ch0.extra_cents, cid]);
-    const org = await one(ctx.db, 'SELECT full_name, phone FROM users WHERE id = $1', [ch0.organiser_id]);
-    const p = await one(ctx.db, `INSERT INTO getaway_contributors (booking_id, expense_id, user_id, name, phone, passengers, share_cents, is_organiser, pay_token)
+    const org = await one(c, 'SELECT full_name, phone FROM users WHERE id = $1', [ch0.organiser_id]);
+    return one(c, `INSERT INTO getaway_contributors (booking_id, expense_id, user_id, name, phone, passengers, share_cents, is_organiser, pay_token)
       VALUES ($1,$2,$3,$4,$5,0,$6,true,$7) RETURNING *`, [ch0.booking_id, e!.id, ch0.organiser_id, org?.full_name || 'Organiser', org?.phone ?? null, ch0.extra_cents, token()]);
-    await chargeContributor(ctx, p, { payerUserId: ch0.organiser_id });
-  }
-  await ctx.db.query(`UPDATE getaway_changes SET status = 'accepted', decided_at = now() WHERE id = $1`, [cid]);
+  });
+  if (p) await chargeContributor(ctx, p, { payerUserId: ch0.organiser_id });
+  const done = await ctx.db.query(`UPDATE getaway_changes SET status = 'accepted', decided_at = now() WHERE id = $1 AND status = 'awaiting_driver'`, [cid]);
+  if (!done.rowCount) return { status: 'accepted' };   // the other tap finished first and told the customer
   await notify(ctx.db, ch0.organiser_id, { template: 'getaway_change', title: 'Change accepted', body: Number(ch0.extra_cents) ? `Your driver accepted. ${rands(Number(ch0.extra_cents))} was charged.` : 'Your driver accepted the change.' });
   return { status: 'accepted' };
 }

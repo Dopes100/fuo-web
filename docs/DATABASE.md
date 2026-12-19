@@ -28,6 +28,7 @@ PostgreSQL 16 with PostGIS 3.4. 67 tables in 9 migrations. Every table has a pri
 | 024 vehicle blueprints | `vehicle_models.painted_from`: the white photo a computer-painted colour was made from (null for a real photo) |
 | 036 email confirmed | `users.email_verified_at`: only a confirmed email can be used for email sign-in. Staff addresses and addresses Apple/Google verified count as confirmed; other existing addresses wait until their owner confirms them |
 | 037 vehicle checks | `vehicles.checked_at`, `vehicles.checked_by`: a vehicle is used for trips only after FUO checked it (vehicles already on file count as checked). `zone_versions.edited_by`: everyone who changed a danger-zone draft, so none of them can publish it (four-eyes rule) |
+| 038 lost-item payments | `payment_intents.purpose` may be `lost_item`: the lost-item delivery fee is written down as its own payment before the card is charged, so a double tap or a retry charges it once |
 
 Some tables exist so the data model is complete but are not used by any endpoint yet: `family_members`, `camera_installs`, `dress_code_acks`, `recordings`, `vouchers` and `voucher_redemptions`, and `fare_splits` charging. See [STATUS.md](STATUS.md).
 

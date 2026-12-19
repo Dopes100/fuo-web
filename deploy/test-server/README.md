@@ -23,6 +23,7 @@ test mode.
 | **Ports 80 and 443 open** | In the cloud provider's firewall or security group. The script opens them in `ufw` when `ufw` is on |
 | A web address (optional) | A DNS **A record**, for example `test.fuo.africa`, pointing to the server's IP. No address yet? The script offers `<ip>.sslip.io`, which works straight away |
 | A Claude API key (optional) | Turns on the other languages: speaking a destination and chat translation. Without it FUO works in English. Create it at platform.claude.com > API keys. You can add it later |
+| A Google key for road directions (optional) | Without it, road distances come from a free public service that can be slow. When it does not answer within 5 seconds, FUO estimates the distance itself. With a key, FUO asks Google (real roads, times with traffic). Make a **server** key in console.cloud.google.com, turn on the **Routes API** and billing, and limit the key to the Routes API. It is not the app's Maps SDK for Android key. Google bills each request: check Google's price list and set a budget alert. You can add it later with `--google-maps` |
 
 The HTTPS certificate comes from Let's Encrypt automatically. It only works once the address
 points to the server and port 80 is reachable from the internet.
@@ -48,7 +49,9 @@ The script:
 6. Waits for HTTPS, then runs the **full trip check**. This creates a test rider and a test
    driver, approves the driver, books, matches, picks up with the PIN, drives, completes and
    charges the test card. It must end with `FULL TRIP CHECK PASSED`.
-7. Prints the addresses and the staff password.
+7. Checks road directions: two test trips in Johannesburg and their route choices, with the
+   time each answer took.
+8. Prints the addresses and the staff password.
 
 The first build takes a few minutes. At the end you see:
 
@@ -93,7 +96,8 @@ Run these on the server, inside the `fuo-platform` folder:
 |---|---|
 | Update to the latest code | `git pull`, then `sudo bash deploy/test-server/install.sh` (settings and test data are kept) |
 | Add or change the Claude key | `sudo bash deploy/test-server/install.sh --ai-key` (press Enter instead to turn other languages off) |
-| Run the full trip check again | `sudo bash deploy/test-server/install.sh --check` |
+| Use Google for road directions | `sudo bash deploy/test-server/install.sh --google-maps` (the key is typed hidden and tried with Google before it is saved; press Enter instead to go back to the free service) |
+| Run the trip and directions checks again | `sudo bash deploy/test-server/install.sh --check` |
 | See the API log | `sudo docker compose -f deploy/test-server/docker-compose.yml logs -f api` |
 | See what is running | `sudo docker compose -f deploy/test-server/docker-compose.yml ps` |
 | Restart the API | `sudo docker compose -f deploy/test-server/docker-compose.yml restart api` |
@@ -110,7 +114,7 @@ plate `CHK … GP`) in the data. They are only test accounts.
   server. A clear photo of any document is enough for the test.
 - **Wipe before launch.** Run `--reset` when testing ends. The live service runs on its own
   server with production settings (`docs/SETUP.md`), never on this one.
-- The Claude key stays on the server in `.env`. It is never in the app.
+- The Claude key and the Google server key stay on the server in `.env`. They are never in the app.
 
 ## If something goes wrong
 
@@ -119,6 +123,8 @@ plate `CHK … GP`) in the data. They are only test accounts.
 | `https://… does not answer yet` | The DNS record does not point to this server yet, or port 80/443 is closed in the cloud firewall. Fix it and run the script again. The sslip.io address avoids DNS problems |
 | `FUO did not start` and port 80 or 443 is in use | Another web server (nginx, apache) runs on this machine. Stop it, or use a fresh server |
 | `The full trip check failed at the step shown above` | The lines above it name the step and the reason. Send that output and the API log (command above) to the developer |
+| `Google did not give directions with that key` | Nothing was changed. In Google Cloud, for the key's project: turn on the Routes API and billing, and check the key's limits (not limited to Android apps; if it is limited to server addresses, add this server's IP) |
+| `The free directions service did not answer well` | The free public service is busy or down. Bookings still work: FUO estimates distances until it answers again. For steadier directions use Google (`--google-maps`) |
 | `The settings file is missing but test data from an earlier install exists` | `.env` was deleted. Put it back, or start again with `--reset` |
 | The app says "Network request failed" | The APK was built with the wrong `EXPO_PUBLIC_API_URL`. It must be the `https://` address the script printed. Rebuild |
 | Building stops with `toomanyrequests` | Docker Hub limits downloads. Wait a few minutes and run the script again |

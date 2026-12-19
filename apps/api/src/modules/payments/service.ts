@@ -23,7 +23,7 @@ import { issueReceipt } from './receipts.js';
 import { availableCents, payoutBlock } from './earnings.js';
 import type { ChargeResult } from '../../providers/payments.js';
 
-export interface Claim { key: string; userId: string; tripId?: string | null; pmId?: string | null; purpose: string; gateway: string; cents: number; holdId?: string | null }
+export interface Claim { key: string; userId: string | null; tripId?: string | null; pmId?: string | null; purpose: string; gateway: string; cents: number; holdId?: string | null; bookingId?: string | null }
 
 /**
  * Each payment reaches the gateway once. Before any gateway call the intent is written 'pending' under its idempotency
@@ -32,9 +32,9 @@ export interface Claim { key: string; userId: string; tripId?: string | null; pm
  * taken over by one request and sent again with the same key, which the gateway answers with the first result.
  */
 export async function claimIntent(q: Q, i: Claim): Promise<{ intent: any; mine: boolean }> {
-  const ins = await one(q, `INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, amount_cents, idempotency_key, hold_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *`,
-    [i.tripId ?? null, i.userId, i.pmId ?? null, i.purpose, i.gateway, i.cents, i.key, i.holdId ?? null]);
+  const ins = await one(q, `INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, amount_cents, idempotency_key, hold_id, getaway_booking_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *`,
+    [i.tripId ?? null, i.userId, i.pmId ?? null, i.purpose, i.gateway, i.cents, i.key, i.holdId ?? null, i.bookingId ?? null]);
   if (ins) return { intent: ins, mine: true };
   const back = await one(q, `UPDATE payment_intents SET failure_reason = NULL, updated_at = now() WHERE idempotency_key = $1 AND status = 'pending'
     AND (failure_reason = 'gateway_error' OR updated_at < now() - interval '10 minutes') RETURNING *`, [i.key]);
@@ -56,6 +56,36 @@ async function nextAttempt(c: Q, key: (n: number) => string, i: Omit<Claim, 'key
   return r.mine ? { intent: r.intent } : {};
 }
 
+/**
+ * The attempts so far of a payment whose attempts are keyed base, base:2, base:3... (a lost-item delivery fee, a
+ * cancellation fee without a card hold, a holiday share, a split share). Each is found by its unique key. Returns the one
+ * that went through (done), the one still waiting for the bank (open), and the key the next attempt gets.
+ */
+export async function attemptState(q: Q, base: string): Promise<{ done?: any; open?: any; nextKey: string }> {
+  const prior: any[] = [];
+  for (;;) {
+    const p = await one(q, 'SELECT * FROM payment_intents WHERE idempotency_key = $1', [prior.length ? `${base}:${prior.length + 1}` : base]);
+    if (!p) break;
+    prior.push(p);
+  }
+  return { done: prior.find((p) => p.status !== 'failed' && p.status !== 'pending'), open: prior.find((p) => p.status === 'pending'),
+    nextKey: prior.length ? `${base}:${prior.length + 1}` : base };
+}
+
+/**
+ * The next card attempt of such a payment. Call inside tx() while holding the lock of what is being paid. Returns the
+ * attempt that went through (done), or a claimed 'pending' attempt to send (intent). Neither means an attempt is still
+ * with its sender, or was started by another payer: only a request that `mayResend` accepts sends an open attempt again.
+ * After a decline the next attempt gets a new key, so the bank never answers it with the earlier decline.
+ */
+export async function claimAttempt(c: Q, base: string, i: Omit<Claim, 'key'>, mayResend: (open: any) => boolean): Promise<{ done?: any; intent?: any }> {
+  const s = await attemptState(c, base);
+  if (s.done) return { done: s.done };
+  if (s.open && !mayResend(s.open)) return {};
+  const r = await claimIntent(c, { ...i, key: s.open?.idempotency_key ?? s.nextKey });
+  return r.mine ? { intent: r.intent } : {};
+}
+
 /** Send a claimed intent to the gateway. A network error leaves it 'pending' (outcome unknown, marked gateway_error) and returns null. */
 export async function sendIntent(ctx: Ctx, pi: any, token: string, reference: string): Promise<ChargeResult | null> {
   try {
@@ -66,10 +96,10 @@ export async function sendIntent(ctx: Ctx, pi: any, token: string, reference: st
     return null;
   }
 }
-const unconfirmed = () => new AppError(502, 'payment_unconfirmed', 'We could not get an answer from the bank. Try again in a minute: the same payment is never taken twice.');
-const inProgress = () => conflict('payment_in_progress', 'This payment is already being processed. Check again in a moment.');
+export const unconfirmed = () => new AppError(502, 'payment_unconfirmed', 'We could not get an answer from the bank. Try again in a minute: the same payment is never taken twice.');
+export const inProgress = () => conflict('payment_in_progress', 'This payment is already being processed. Check again in a moment.');
 /** The card a claimed intent was made with (a request that takes over an intent sends it with the same card). */
-const cardOf = (q: Q, pi: any) => one(q, 'SELECT * FROM payment_methods WHERE id = $1', [pi.payment_method_id]);
+export const cardOf = (q: Q, pi: any) => one(q, 'SELECT * FROM payment_methods WHERE id = $1', [pi.payment_method_id]);
 
 /**
  * Company credit limit, checked when an employee books: what the company already owes FUO, plus its trips still under way,
@@ -140,7 +170,8 @@ export async function chargeTrip(ctx: Ctx, tripId: string, keyOverride?: string)
   const parts: Parts = { fareCents: f.fareCents + f.durationCents, extrasCents: f.waitingFeeCents + f.tollCents };
   const amount = parts.fareCents + parts.extrasCents;
   // A payment of this trip still waiting for the bank's answer is sent again under its own key, never under a second one.
-  const open = await one(ctx.db, `SELECT idempotency_key FROM payment_intents WHERE trip_id = $1 AND purpose = 'trip' AND status = 'pending' ORDER BY created_at LIMIT 1`, [tripId]);
+  // (Split shares are also trip payments, under split: keys: those belong to the friend who pays them.)
+  const open = await one(ctx.db, `SELECT idempotency_key FROM payment_intents WHERE trip_id = $1 AND purpose = 'trip' AND status = 'pending' AND idempotency_key LIKE 'trip:%' ORDER BY created_at LIMIT 1`, [tripId]);
   const key = open?.idempotency_key ?? keyOverride ?? `trip:${trip.id}`;   // a new key when the rider pays again after a failed payment
   // Split fare: the booker pays their own share now; the rest is requested from the others.
   const bookerShare = await tx(ctx.db, (c) => finaliseShares(c, trip, amount));
@@ -482,25 +513,62 @@ export async function financeSummary(q: Q) {
 }
 
 /**
- * Charge a rider a small amount that goes 100% to a driver (e.g. delivering a lost item).
- * Card first, wallet if there is no card. Safe to retry with the same key.
+ * Charge the rider an amount owed to a driver: delivering a lost item, or a cancellation fee on a trip without a card hold
+ * (tripId given). FUO keeps platformFeeBps of it. Card first, wallet if there is no card.
+ * Like every card payment, the attempt is written down before the bank is called, under this payment's lock: a double tap
+ * or a retry charges once. An attempt after a decline gets the next key (key, key:2, ...).
  */
-/** Charge the rider an amount owed to a driver (lost-item delivery, late cancellation, no-show). FUO keeps platformFeeBps of it. */
-export async function chargeRiderForDriver(ctx: Ctx, riderId: string, driverId: string, cents: number, key: string, reference: string, kind: string, platformFeeBps = 0) {
-  const ex = await one(ctx.db, `SELECT 1 FROM ledger_journals WHERE idempotency_key = $1`, [key]);
-  if (ex) return { status: 'succeeded', duplicate: true };
+export async function chargeRiderForDriver(ctx: Ctx, riderId: string, driverId: string, cents: number, key: string, reference: string, kind: string, platformFeeBps = 0, tripId: string | null = null) {
+  const purpose = kind === 'lost_item_delivery' ? 'lost_item' : 'cancellation_fee';
+  const book = (c: Q, pi: any, fee: number) => {
+    const amount = Number(pi.amount_cents), fuo = Math.round((amount * platformFeeBps) / 10000);
+    return post(c, { kind, refType: 'user', refId: riderId, idempotencyKey: pi.idempotency_key, lines: [
+      { account: pi.gateway === 'wallet' ? `rider_wallet:${riderId}` : 'gateway_clearing', cents: amount },
+      { account: `driver_payable:${driverId}`, cents: -(amount - fuo) },
+      ...(fuo ? [{ account: 'platform_revenue', cents: -fuo }] : []),
+      ...(fee ? [{ account: 'gateway_fees', cents: fee }, { account: 'gateway_clearing', cents: -fee }] : []),
+    ] });
+  };
   const pm = await defaultMethod(ctx.db, riderId);
-  let fee = 0, source = 'wallet';
-  if (pm?.kind === 'card') {
-    const r = await ctx.gateway.charge({ amountCents: cents, token: pm.token, reference, idempotencyKey: key });
-    if (r.status !== 'succeeded') throw badRequest('payment_failed', r.failureReason ?? 'Card declined');
-    fee = r.feeCents; source = 'card';
-  } else if ((await walletBalance(ctx.db, riderId)) < cents) throw badRequest('insufficient_wallet_balance', 'Add a card or top up your wallet');
-  await tx(ctx.db, (c) => post(c, { kind, refType: 'user', refId: riderId, idempotencyKey: key, lines: [
-    { account: source === 'card' ? 'gateway_clearing' : `rider_wallet:${riderId}`, cents },
-    { account: `driver_payable:${driverId}`, cents: -(cents - Math.round((cents * platformFeeBps) / 10000)) },
-    ...(platformFeeBps ? [{ account: 'platform_revenue', cents: -Math.round((cents * platformFeeBps) / 10000) }] : []),
-    ...(fee ? [{ account: 'gateway_fees', cents: fee }, { account: 'gateway_clearing', cents: -fee }] : []),
-  ] }));
-  return { status: 'succeeded', source };
+  const lock = (c: Q) => lockScope(c, `charge:${key}`);
+  const claim = await tx(ctx.db, async (c) => {
+    await lock(c);
+    // Paid already: by an earlier attempt, or before attempts were written down (one journal under the first key).
+    if (await one(c, 'SELECT 1 FROM ledger_journals WHERE idempotency_key = $1', [key])) return 'paid';
+    if (pm?.kind === 'card') {
+      const a = await claimAttempt(c, key, { userId: riderId, tripId, pmId: pm.id, purpose, gateway: ctx.gateway.name, cents }, () => true);
+      if (a.done) return 'paid';
+      if (!a.intent) throw inProgress();
+      return a.intent;
+    }
+    const s = await attemptState(c, key);
+    if (s.done) return 'paid';
+    if (s.open) throw inProgress();
+    // FUO Wallet: no network call, so the whole payment is this one transaction.
+    await lockWallet(c, riderId);
+    if ((await walletBalance(c, riderId)) < cents) throw badRequest('insufficient_wallet_balance', 'Add a card or top up your wallet');
+    const pi = await one(c, `INSERT INTO payment_intents (trip_id, user_id, purpose, gateway, amount_cents, status, idempotency_key)
+      VALUES ($1,$2,$3,'wallet',$4,'succeeded',$5) RETURNING *`, [tripId, riderId, purpose, cents, s.nextKey]);
+    await book(c, pi, 0);
+    return 'wallet';
+  });
+  if (claim === 'paid') return { status: 'succeeded', duplicate: true };
+  if (claim === 'wallet') return { status: 'succeeded', source: 'wallet' };
+  const card = claim.payment_method_id === pm.id ? pm : (await cardOf(ctx.db, claim)) ?? pm;
+  const r = await sendIntent(ctx, claim, card.token, reference);
+  if (!r) throw unconfirmed();
+  const ok = await tx(ctx.db, async (c) => {
+    await lock(c);
+    const cur = await one(c, 'SELECT * FROM payment_intents WHERE id = $1 FOR UPDATE', [claim.id]);
+    if (cur.status !== 'pending') return cur.status !== 'failed';
+    if (r.status !== 'succeeded') {
+      await c.query(`UPDATE payment_intents SET status = 'failed', gateway_ref = $2, failure_reason = $3 WHERE id = $1`, [cur.id, r.gatewayRef, r.failureReason ?? 'declined']);
+      return false;
+    }
+    await c.query(`UPDATE payment_intents SET status = 'succeeded', gateway_ref = $2, gateway_fee_cents = $3 WHERE id = $1`, [cur.id, r.gatewayRef, r.feeCents]);
+    await book(c, cur, r.feeCents);
+    return true;
+  });
+  if (!ok) throw badRequest('payment_failed', r.failureReason ?? 'Card declined');
+  return { status: 'succeeded', source: 'card' };
 }

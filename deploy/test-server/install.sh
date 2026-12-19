@@ -4,7 +4,8 @@
 #
 #   sudo bash deploy/test-server/install.sh            install, and again after every git pull
 #   sudo bash deploy/test-server/install.sh --ai-key   add or change the Claude key (other languages)
-#   sudo bash deploy/test-server/install.sh --check    run the full trip check again
+#   sudo bash deploy/test-server/install.sh --google-maps   use Google for road directions (Enter: free service)
+#   sudo bash deploy/test-server/install.sh --check    run the trip and directions checks again
 #   sudo bash deploy/test-server/install.sh --reset    delete all test data and settings
 #
 # Safe to run again: it keeps the settings and data from the first run.
@@ -29,6 +30,7 @@ env_set()  {   # replace or add KEY=VALUE in .env; the file stays private (600)
   chmod 600 "$tmp"; mv "$tmp" "$ENV_FILE"
 }
 valid_key() { [[ "$1" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]]; }
+valid_gkey() { [[ "$1" =~ ^AIza[0-9A-Za-z_-]{30,}$ ]]; }
 
 public_ip() {
   local ip url
@@ -123,6 +125,7 @@ FLIGHT_PROVIDER=mock
 PAYOUT_PROVIDER=manual
 
 # Road distances from the free public OSRM service. If it is slow or down, FUO estimates the distance itself.
+# Google instead (paid, steadier):  install.sh --google-maps
 ROUTING_PROVIDER=osrm
 OSRM_URL=https://router.project-osrm.org
 
@@ -201,6 +204,16 @@ check_trip() {
     || warn "The full trip check failed at the step shown above. Send that output to whoever looks after the server."
 }
 
+check_route() {
+  bold "Checking road directions..."
+  dc exec -T api node apps/api/dist/tools/check-route.js && return 0
+  if [ "$(env_get ROUTING_PROVIDER)" = google ]; then
+    warn "Google did not give directions (see above). Until it does, FUO estimates distances itself. Change the key, or go back to the free service, with:  $SELF --google-maps"
+  else
+    warn "The free directions service did not answer well (see above). When that happens FUO estimates distances itself. For steadier directions use Google:  $SELF --google-maps"
+  fi
+}
+
 check_ai() {
   [ "$(env_get AI_PROVIDER)" = anthropic ] || return 0
   bold "Checking other languages with Claude..."
@@ -209,15 +222,17 @@ check_ai() {
 }
 
 summary() {
-  local domain ai
+  local domain ai roads
   domain="$(env_get FUO_DOMAIN)"
   if [ "$(env_get AI_PROVIDER)" = anthropic ]; then ai="on (Claude)"; else ai="off, English only (add a key:  $SELF --ai-key)"; fi
+  if [ "$(env_get ROUTING_PROVIDER)" = google ]; then roads="Google (billed per request)"; else roads="free public service (for Google:  $SELF --google-maps)"; fi
   bold "FUO test server is running."
   cat <<EOF
   App server address (for the APK build):  https://$domain
   Staff console:                           https://$domain/console/
   Staff sign-in:                           admin@fuo.test   password: $(env_get SEED_STAFF_PASSWORD)
   Other languages:                         $ai
+  Road directions:                         $roads
 
   TEST MODE: sign-in codes show on the phone screen, cards are test cards ("Add a test card"
   in Account), ID checks are simulated, push messages are off (keep the driver app open).
@@ -246,6 +261,33 @@ set_ai_key() {
   summary
 }
 
+set_google_key() {
+  [ -f "$ENV_FILE" ] || die "Install first:  $SELF"
+  local key="${GOOGLE_MAPS_API_KEY:-}"
+  if [ -z "$key" ]; then
+    echo "Google road directions: real roads and times with traffic, instead of the free public service."
+    echo "Use a SERVER key from console.cloud.google.com with the Routes API turned on. Not the app's"
+    echo "Maps SDK for Android key. Google bills every request: set a budget alert in Google Cloud."
+    read -r -s -p "Google key (starts with AIza; hidden). Press Enter to use the free service: " key || true; echo
+  fi
+  key="$(printf '%s' "$key" | tr -d '[:space:]')"
+  if [ -z "$key" ]; then
+    env_set ROUTING_PROVIDER osrm; env_set GOOGLE_MAPS_API_KEY ""
+    echo "Road directions: the free public service."
+  else
+    valid_gkey "$key" || die "That does not look like a Google API key (it starts with AIza). Nothing changed."
+    wait_api
+    bold "Trying the key with Google before saving it..."
+    printf '%s' "$key" | dc exec -T api node apps/api/dist/tools/check-route.js --google-key-on-stdin \
+      || die "Google did not give directions with that key (the reason is above), so nothing changed. Check that the Routes API is turned on in the key's Google Cloud project, that billing is on, and that the key is not limited to Android apps or to other server addresses."
+    env_set ROUTING_PROVIDER google; env_set GOOGLE_MAPS_API_KEY "$key"
+  fi
+  dc up -d --no-deps --force-recreate api
+  wait_api
+  check_route
+  summary
+}
+
 reset_all() {
   echo "This deletes ALL test data on this server (accounts, trips, uploads) and the settings file."
   local answer=""
@@ -259,16 +301,17 @@ reset_all() {
 
 MODE="${1:-}"
 case "$MODE" in
-  ""|--ai-key|--check|--reset) ;;
-  -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
-  *) die "Unknown option '$MODE'. Use --ai-key, --check, --reset, or nothing." ;;
+  ""|--ai-key|--google-maps|--check|--reset) ;;
+  -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+  *) die "Unknown option '$MODE'. Use --ai-key, --google-maps, --check, --reset, or nothing." ;;
 esac
 [ "$(id -u)" -eq 0 ] || die "Run it with sudo:  sudo bash $0 $MODE"
 
 case "$MODE" in
   --reset) need_tools; reset_all; exit 0 ;;
   --ai-key) need_tools; set_ai_key; exit 0 ;;
-  --check) need_tools; [ -f "$ENV_FILE" ] || die "Install first:  $SELF"; wait_api; check_trip; exit 0 ;;
+  --google-maps) need_tools; set_google_key; exit 0 ;;
+  --check) need_tools; [ -f "$ENV_FILE" ] || die "Install first:  $SELF"; wait_api; check_trip; check_route; exit 0 ;;
 esac
 
 need_tools
@@ -286,5 +329,6 @@ elif [ "$DOMAIN" != localhost ]; then
   dc logs --tail 15 caddy >&2 || true
 fi
 check_trip
+check_route
 check_ai
 summary

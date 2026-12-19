@@ -593,7 +593,7 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
   if (feeCents && t0.driver_id) {
     try {
       // Capture only the fee from the hold and release the rest; trips without a hold are charged the old way.
-      const r = (await captureCancellationFee(ctx, id, feeCents, feeKind)) ?? await chargeRiderForDriver(ctx, t0.rider_id, t0.driver_id, feeCents, `${feeKind}:${id}`, `${t0.ref}-cancel`, feeKind, t0.platform_fee_bps);
+      const r = (await captureCancellationFee(ctx, id, feeCents, feeKind)) ?? await chargeRiderForDriver(ctx, t0.rider_id, t0.driver_id, feeCents, `${feeKind}:${id}`, `${t0.ref}-cancel`, feeKind, t0.platform_fee_bps, id);
       fee = { cents: feeCents, kind: feeKind, status: r.status };
     } catch (e) {
       fee = { cents: feeCents, kind: feeKind, status: 'failed' };
