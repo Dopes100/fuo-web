@@ -134,6 +134,9 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
       if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
     if (cfg.ROUTING_PROVIDER === 'straight') console.warn('WARNING: ROUTING_PROVIDER=straight estimates distance; use osrm or google before charging real riders.');
   }
+  // Without a key every AI call would fail quietly and FUO would understand English only: say so at start-up instead.
+  if (cfg.AI_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN)
+    throw new Error('AI_PROVIDER=anthropic needs ANTHROPIC_API_KEY (the Claude API key from console.anthropic.com). Set it, or use AI_PROVIDER=none.');
   checkPaymentMode(cfg);
   return cfg;
 }
