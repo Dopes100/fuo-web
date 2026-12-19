@@ -74,6 +74,14 @@ function refreshOnce(): Promise<RefreshResult> {
 /** Get new tokens now, e.g. after the account gains the driver role (roles live in the access token). */
 export const refreshNow = async () => (await refreshOnce()) === 'ok';
 
+/** The live connection refused this access token (expired, or the server ended this sign-in): renew it as an API call
+ *  would. Signs the phone out when the server refuses the refresh too; true when there is a new token to connect with. */
+export async function renewAfterRefusal(): Promise<boolean> {
+  const r = await refreshOnce();
+  if (r === 'rejected') onSignedOut();
+  return r === 'ok';
+}
+
 /** Network state seen by API calls: a request that cannot reach the server at all means the phone is offline. */
 let netOk = true;
 const netListeners = new Set<(ok: boolean) => void>();

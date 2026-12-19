@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
 import { api, clearTokens, loadTokens, saveTokens, setSignedOutHandler, store } from './api';
 import { connect, disconnect } from './realtime';
 import { registerForPush } from './push';
@@ -30,6 +31,8 @@ export const useSession = () => useContext(Ctx);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
+  const meRef = useRef<Me | null>(null);
+  useEffect(() => { meRef.current = me; }, [me]);
   const [mode, setModeState] = useState<'rider' | 'driver'>('rider');
   // Remember riding/driving across app restarts, so a driver reopening the app lands on the driver screen.
   const setMode = useCallback((m: 'rider' | 'driver') => { setModeState(m); store.set('fuo.mode', m).catch(() => {}); }, []);
@@ -48,7 +51,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(async (a: string, r: string) => { await saveTokens(a, r); await reload(); }, [reload]);
 
   useEffect(() => {
-    setSignedOutHandler(() => { disconnect(); setMe(null); });
+    // The server ended this sign-in (signed out on another device, account blocked): clean up as signing out here does,
+    // and leave the screen, which would otherwise stay open with nothing working behind it.
+    setSignedOutHandler(() => {
+      const wasSignedIn = meRef.current != null;
+      void stopBackgroundLocation().catch(() => {});
+      disconnect(); setMe(null);
+      if (wasSignedIn) router.replace('/sign-in');
+    });
     loadTokens().then((has) => (has ? reload() : undefined)).finally(() => setReady(true));
   }, [reload]);
 
