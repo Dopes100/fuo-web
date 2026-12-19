@@ -28,7 +28,10 @@ export async function changeDestination(ctx: Ctx, user: AuthUser, id: string, to
     if (t.options?.hire) throw badRequest('destination_hire', 'Day hire is priced by time: tell your driver where to go');
     const cls = await one(c, 'SELECT * FROM ride_classes WHERE key = $1', [t.ride_class]);
     const stops = await many(c, 'SELECT seq, ST_Y(location::geometry) lat, ST_X(location::geometry) lng, address FROM trip_stops WHERE trip_id = $1 ORDER BY seq', [id]);
-    const route = await ctx.router.route([...stops.slice(0, -1).map((s) => ({ lat: s.lat, lng: s.lng, address: s.address })), to]);
+    const via = stops.slice(0, -1).map((s) => ({ lat: s.lat, lng: s.lng, address: s.address }));
+    // During the ride the road already driven still counts: price from the pickup to where the car is now, then on to the new drop-off.
+    const car = t.status === 'in_progress' ? await one(c, 'SELECT ST_Y(location::geometry) lat, ST_X(location::geometry) lng FROM driver_presence WHERE driver_id = $1 AND location IS NOT NULL', [t.driver_id]) : null;
+    const route = await ctx.router.route(car ? [via[0], { lat: car.lat, lng: car.lng }, ...via.slice(1), to] : [...via, to]);
     const airport = await one(c, `SELECT 1 FROM zones WHERE kind = 'airport' AND active AND (ST_Covers(area, $1::geography) OR ST_Covers(area, $2::geography))`, [pointWkt(stops[0]), pointWkt(to)]);
     const rider = await one(c, 'SELECT pass_active_until FROM rider_profiles WHERE user_id = $1', [t.rider_id]);
     // Same rule version and the demand level locked at booking: today's demand never changes the price of this trip.

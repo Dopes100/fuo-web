@@ -7,7 +7,7 @@
  */
 import { randomInt } from 'node:crypto';
 import type { Ctx, AuthUser } from '../context.js';
-import { one } from '../db/pool.js';
+import { one, Q } from '../db/pool.js';
 import { AppError, badRequest, forbidden, tooMany } from './errors.js';
 import { hmac, randomToken, safeEqualHex } from './tokens.js';
 import { audit } from './audit.js';
@@ -64,4 +64,20 @@ export async function requireStepUp(ctx: Ctx, user: AuthUser, action: StepUpActi
   if (!raw) throw err();
   const s = JSON.parse(raw);
   if (s.uid !== user.id || s.sid !== user.sid || s.action !== action) throw err();
+}
+
+/**
+ * Step-up for amounts that add up (refunds, driver adjustments): the limit counts what this person did WITHOUT a code in the
+ * last 24 hours (same audit action, same direction) plus this amount, so a large amount cannot be sent in small slices.
+ * Call it inside the transaction that then writes that audit row with `stepUp` and `cents` in its data; a lock per person
+ * and action makes parallel requests wait their turn. Returns true when a code was used.
+ */
+export async function stepUpForTotal(ctx: Ctx, q: Q, user: AuthUser, o: { action: StepUpAction; kind: string; cents: number; limit: number; token?: string | string[] }) {
+  await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`stepup:${user.id}:${o.kind}`]);
+  const r = await one(q, `SELECT coalesce(sum(abs((data->>'cents')::bigint)), 0)::bigint AS s FROM audit_log
+    WHERE actor_id = $1 AND action = $2 AND created_at > now() - interval '24 hours' AND coalesce((data->>'stepUp')::boolean, false) = false
+      AND sign((data->>'cents')::bigint) = sign($3::bigint)`, [user.id, o.kind, o.cents]);
+  if (Number(r!.s) + Math.abs(o.cents) <= o.limit) return false;
+  await requireStepUp(ctx, user, o.action, o.token);
+  return true;
 }

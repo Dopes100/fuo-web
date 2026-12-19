@@ -23,7 +23,7 @@ import { routeRisk, recordDemand, zoneAt } from '../hotspots/service.js';
 import { dispatchTrip } from '../dispatch/service.js';
 import { applyToTrip } from '../payments/promos.js';
 import { createTicket } from '../support/service.js';
-import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance } from '../payments/service.js';
+import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance, checkCompanyCredit } from '../payments/service.js';
 import { placeHold, failTripForPayment, releaseTrip, settleTrip, captureCancellationFee, MSG, holdAmount } from '../payments/holds.js';
 import { inviteSplits } from '../payments/splits.js';
 import { notify } from '../../lib/notify.js';
@@ -215,6 +215,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     let pmId: string | null = null;
     if (r.orgId) {
       await checkPolicy(c, user.id, r.orgId, q.ride_class, q.total_cents, ctx.now());
+      await checkCompanyCredit(c, r.orgId, q.total_cents);
     } else if (!r.useWallet) {
       const pm = r.paymentMethodId ? await one(c, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [r.paymentMethodId, user.id]) : await defaultMethod(c, user.id);
       if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet.');

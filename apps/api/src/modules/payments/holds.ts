@@ -17,15 +17,17 @@
 import type { Ctx, AuthUser } from '../../context.js';
 import { ch } from '../../context.js';
 import { one, many, tx, Q } from '../../db/pool.js';
-import { badRequest, conflict, forbidden, notFound, tooMany } from '../../lib/errors.js';
+import { AppError, badRequest, conflict, forbidden, notFound, tooMany } from '../../lib/errors.js';
 import { allocate, rands } from '../../lib/money.js';
 import { getSetting } from '../../lib/settings.js';
 import { notify } from '../../lib/notify.js';
 import { audit } from '../../lib/audit.js';
-import { post, owed, tripPaymentLines } from './ledger.js';
+import { post, owed, tripPaymentLines, lockWallet } from './ledger.js';
 import { receivable } from './splits.js';
 import { onTripPaid } from './promos.js';
 import { issueReceipt } from './receipts.js';
+import { claimIntent, sendIntent } from './service.js';
+import type { CaptureResult, HoldResult } from '../../providers/payments.js';
 
 /** The rider-facing wording, exactly as FUO specified it. */
 export const MSG = {
@@ -185,29 +187,49 @@ export async function readyForDispatch(ctx: Ctx, tripId: string): Promise<boolea
   return false;
 }
 
-/** Release every open hold of a trip (cancelled with no fee, no driver, booking not completed). */
-export async function releaseTrip(ctx: Ctx, tripId: string, why: string, opts: { quiet?: boolean } = {}) {
-  const holds = await many(ctx.db, `SELECT * FROM payment_holds WHERE trip_id = $1 AND status IN ('awaiting_authorisation','requires_action','authorised')`, [tripId]);
+/** Release a card hold at the gateway. A failure or no answer is logged for the finance team (the bank drops a hold when it expires). */
+async function gatewayRelease(ctx: Ctx, h: any): Promise<boolean> {
+  let reason: string | undefined;
+  try {
+    const r = await ctx.gateway.release(h.gateway_ref, `release:${h.id}`);
+    if (r.status === 'released') return true;
+    reason = r.failureReason;
+  } catch (e) { reason = (e as Error).message; }
+  await audit(ctx.db, 'system', 'payment.release_failed', 'payment_hold', h.id, { reason });
+  return false;
+}
+
+/**
+ * Release every open hold of a trip (cancelled with no fee, no driver, booking not completed).
+ * splitsOnly: only the holds of friends who agreed to split (the booker paid a cancellation fee from their own hold).
+ */
+export async function releaseTrip(ctx: Ctx, tripId: string, why: string, opts: { quiet?: boolean; splitsOnly?: boolean } = {}) {
+  const holds = await many(ctx.db, `SELECT * FROM payment_holds WHERE trip_id = $1 AND status IN ('awaiting_authorisation','requires_action','authorised')
+    ${opts.splitsOnly ? 'AND split_id IS NOT NULL' : ''}`, [tripId]);
   let released = 0;
   for (const h of holds) {
-    if (h.source === 'card' && h.gateway_ref) {
-      const r = await ctx.gateway.release(h.gateway_ref, `release:${h.id}`);
-      if (r.status !== 'released') { await audit(ctx.db, 'system', 'payment.release_failed', 'payment_hold', h.id, { reason: r.failureReason }); continue; }
-    }
-    await tx(ctx.db, async (c) => {
+    if (h.source === 'card' && h.gateway_ref && !(await gatewayRelease(ctx, h))) continue;
+    const ok = await tx(ctx.db, async (c) => {
       const cur = await one(c, 'SELECT * FROM payment_holds WHERE id = $1 FOR UPDATE', [h.id]);
-      if (!OPEN.includes(cur.status) || cur.status === 'capture_pending') return;
+      if (!OPEN.includes(cur.status) || cur.status === 'capture_pending') return false;
       if (cur.source === 'wallet' && cur.status === 'authorised') await post(c, { kind: 'wallet_release', refType: 'payment_hold', refId: h.id, idempotencyKey: `release:${h.id}`, lines: [
         { account: `wallet_hold:${cur.user_id}`, cents: Number(cur.amount_cents) }, { account: `rider_wallet:${cur.user_id}`, cents: -Number(cur.amount_cents) }] });
       await c.query(`UPDATE payment_holds SET status = 'authorisation_released', released_cents = amount_cents WHERE id = $1`, [h.id]);
       released += Number(cur.amount_cents);
       if (cur.split_id) await c.query(`UPDATE fare_splits SET status = 'pending' WHERE id = $1 AND status = 'accepted'`, [cur.split_id]);
+      if (opts.splitsOnly) await ev(c, tripId, 'authorisation_released', 'system', { why, split: cur.split_id }, h.id, Number(cur.amount_cents));
+      return true;
     });
+    if (ok && opts.splitsOnly && !opts.quiet) await notify(ctx.db, h.user_id, { template: 'hold_released', title: 'Hold released', body: `The trip was cancelled, so you pay nothing for your share. ${MSG.released}`, sms: 'never' });
   }
-  if (holds.length) {
-    await setStatus(ctx.db, tripId, 'authorisation_released', 'system', { why }, null, released);
+  if (holds.length && !opts.splitsOnly) {
+    // A fee still being captured from the booker's hold keeps the trip's status (and the booker is not told their hold is
+    // released); the released holds are still recorded.
+    const feePending = !!(await one(ctx.db, `SELECT 1 FROM payment_holds WHERE trip_id = $1 AND status = 'capture_pending'`, [tripId]));
+    if (feePending) await ev(ctx.db, tripId, 'authorisation_released', 'system', { why }, null, released);
+    else await setStatus(ctx.db, tripId, 'authorisation_released', 'system', { why }, null, released);
     const t = await one(ctx.db, 'SELECT rider_id FROM trips WHERE id = $1', [tripId]);
-    if (!opts.quiet && released) await notify(ctx.db, t.rider_id, { template: 'hold_released', title: 'Hold released', body: MSG.released, sms: 'never' });
+    if (!opts.quiet && released && !feePending) await notify(ctx.db, t.rider_id, { template: 'hold_released', title: 'Hold released', body: MSG.released, sms: 'never' });
   }
   return released;
 }
@@ -240,7 +262,7 @@ export async function fareChanged(ctx: Ctx, tripId: string) {
     body: `Your fare is now about ${rands(f.totalCents)} (the hold was ${rands(hold)}). We will ask your bank to cover the difference; you only pay the final fare.`, sms: 'never' });
   const h = await one(ctx.db, `SELECT * FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL AND status = 'authorised' AND source = 'card' ORDER BY created_at DESC LIMIT 1`, [tripId]);
   if (h && ctx.gateway.caps.incremental) {
-    const r = await ctx.gateway.increment(h.gateway_ref, f.totalCents, `inc:${h.id}:${f.totalCents}`);
+    const r = await ctx.gateway.increment(h.gateway_ref, f.totalCents, `inc:${h.id}:${f.totalCents}`).catch((e): HoldResult => ({ status: 'failed', gatewayRef: h.gateway_ref, failureReason: (e as Error).message }));
     if (r.status === 'authorised') {
       await ctx.db.query('UPDATE payment_holds SET amount_cents = $2, expires_at = coalesce($3, expires_at) WHERE id = $1', [h.id, f.totalCents, r.expiresAt ?? null]);
       await ctx.db.query('UPDATE trips SET hold_cents = $2 WHERE id = $1', [tripId, f.totalCents]);
@@ -256,14 +278,22 @@ async function unlock(ctx: Ctx, key: string) { await ctx.redis.del(`lock:${key}`
 /** Capture one hold for `cents` (0 = release it all). Leaves it capture_pending on a network failure or an async gateway. */
 async function captureHold(ctx: Ctx, h: any, cents: number, tripId: string): Promise<'captured' | 'pending' | 'failed' | 'expired'> {
   if (h.status === 'captured') return 'captured';
+  if (h.status === 'expired') return 'expired';
   if (h.source === 'wallet') return 'captured';    // wallet holds are settled in the ledger by finalise()
-  if (cents === 0) { await ctx.gateway.release(h.gateway_ref, `release:${h.id}`); await ctx.db.query(`UPDATE payment_holds SET status = 'authorisation_released', released_cents = amount_cents WHERE id = $1`, [h.id]); return 'captured'; }
+  if (cents === 0) { await gatewayRelease(ctx, h); await ctx.db.query(`UPDATE payment_holds SET status = 'authorisation_released', released_cents = amount_cents WHERE id = $1`, [h.id]); return 'captured'; }
   if (h.status === 'authorised' && h.expires_at && new Date(h.expires_at) < ctx.now()) {
     await ctx.db.query(`UPDATE payment_holds SET status = 'expired' WHERE id = $1`, [h.id]);
     await ev(ctx.db, tripId, 'capture_pending', 'system', { holdExpired: true }, h.id, cents);
     return 'expired';
   }
-  const r = await ctx.gateway.capture(h.gateway_ref, cents, `capture:${h.id}`);
+  let r: CaptureResult;
+  try {
+    r = await ctx.gateway.capture(h.gateway_ref, cents, `capture:${h.id}`);
+  } catch (e) {
+    // No answer (timeout, network): the outcome is unknown, so the retry job asks again with the same key.
+    ctx.log.error({ err: (e as Error).message, hold: h.id }, 'gateway capture call failed');
+    r = { status: 'failed', feeCents: 0, failureReason: 'gateway_error' };
+  }
   if (r.status === 'captured') {
     await ctx.db.query(`UPDATE payment_holds SET status = 'captured', captured_cents = $2, released_cents = amount_cents - $2, next_attempt_at = NULL WHERE id = $1`, [h.id, cents]);
     await ctx.db.query(`UPDATE payment_holds SET failure_reason = NULL WHERE id = $1`, [h.id]);
@@ -330,7 +360,7 @@ export async function settleTrip(ctx: Ctx, tripId: string): Promise<{ status: st
     } else {
       let cap = Math.min(due, Number(h.amount_cents));
       if (due > Number(h.amount_cents) && h.status === 'authorised' && ctx.gateway.caps.incremental) {
-        const inc = await ctx.gateway.increment(h.gateway_ref, due, `inc:${h.id}:${due}`);
+        const inc = await ctx.gateway.increment(h.gateway_ref, due, `inc:${h.id}:${due}`).catch((e): HoldResult => ({ status: 'failed', gatewayRef: h.gateway_ref, failureReason: (e as Error).message }));
         if (inc.status === 'authorised') { await ctx.db.query('UPDATE payment_holds SET amount_cents = $2 WHERE id = $1', [h.id, due]); h.amount_cents = due; cap = due; await ev(ctx.db, tripId, 'authorised', 'gateway', { incrementalTo: due }, h.id, due); }
       }
       const r = await captureHold(ctx, h, cap, tripId);
@@ -343,14 +373,19 @@ export async function settleTrip(ctx: Ctx, tripId: string): Promise<{ status: st
       const rest = due - paid;
       if (rest > 0) {
         const pm = await one(ctx.db, 'SELECT * FROM payment_methods WHERE id = $1', [h.payment_method_id]);
-        const key = `extra:${tripId}`;
-        const prior = await one(ctx.db, `SELECT * FROM payment_intents WHERE idempotency_key = $1`, [key]);
-        const x = prior ? { status: prior.status === 'succeeded' ? 'succeeded' : 'failed', gatewayRef: prior.gateway_ref, feeCents: Number(prior.gateway_fee_cents) }
-          : pm && !pm.deleted_at ? await ctx.gateway.charge({ amountCents: rest, token: pm.token, reference: `${t.ref}-extra`, idempotencyKey: key }) : { status: 'failed', gatewayRef: '', feeCents: 0, failureReason: 'payment_method_removed' };
-        if (!prior) await ctx.db.query(`INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, gateway_ref, amount_cents, gateway_fee_cents, status, idempotency_key, failure_reason, hold_id)
-          VALUES ($1,$2,$3,'trip',$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (idempotency_key) DO NOTHING`,
-          [tripId, t.rider_id, h.payment_method_id, ctx.gateway.name, x.gatewayRef, rest, x.feeCents, x.status === 'succeeded' ? 'succeeded' : 'failed', key, (x as any).failureReason ?? null, h.id]);
-        if (x.status === 'succeeded') { extraPaid = rest; feeCents += Number(x.feeCents); } else extraFailed = true;
+        // Written 'pending' before the card is charged, so settling again (job, webhook) never charges it a second time.
+        const { intent, mine } = await claimIntent(ctx.db, { key: `extra:${tripId}`, userId: t.rider_id, tripId, pmId: h.payment_method_id, purpose: 'trip', gateway: ctx.gateway.name, cents: rest, holdId: h.id });
+        let x = intent;
+        if (mine) {
+          const r = pm && !pm.deleted_at ? await sendIntent(ctx, intent, pm.token, `${t.ref}-extra`) : { status: 'failed' as const, gatewayRef: '', feeCents: 0, failureReason: 'payment_method_removed' };
+          if (r) x = await one(ctx.db, `UPDATE payment_intents SET status = $2, gateway_ref = $3, gateway_fee_cents = $4, failure_reason = $5 WHERE id = $1 RETURNING *`,
+            [intent.id, r.status === 'succeeded' ? 'succeeded' : 'failed', r.gatewayRef || null, r.feeCents, r.status === 'succeeded' ? null : r.failureReason ?? 'declined']);
+        }
+        if (x.status === 'pending') {   // no answer from the bank yet: the retry job asks again with the same key
+          await setStatus(ctx.db, tripId, 'capture_pending', 'system', { extraPayment: Number(x.amount_cents) }, h.id, Number(x.amount_cents));
+          return { status: 'capture_pending', finalCents: final };
+        }
+        if (x.status === 'succeeded') { extraPaid = Number(x.amount_cents); feeCents += Number(x.gateway_fee_cents); } else extraFailed = true;
       }
     }
     return await finalise(ctx, t, { holdId: h.id, source: h.source, paid: paid + extraPaid, extraPaid, othersPaid, final, feeCents, extraFailed, parts: f });
@@ -359,19 +394,25 @@ export async function settleTrip(ctx: Ctx, tripId: string): Promise<{ status: st
 
 /** Book the money in the ledger once, issue receipts, set the final status and tell the rider. */
 async function finalise(ctx: Ctx, t: any, s: { holdId: string; source: string; paid: number; extraPaid: number; othersPaid: number; final: number; feeCents: number; extraFailed: boolean; parts: any }) {
-  const owe = Math.max(0, s.final - s.othersPaid - s.paid);
-  const status = owe === 0 ? 'payment_successful' : s.paid + s.othersPaid > 0 ? 'partially_paid' : 'payment_failed';
+  let owe = Math.max(0, s.final - s.othersPaid - s.paid);
+  let status = owe === 0 ? 'payment_successful' : s.paid + s.othersPaid > 0 ? 'partially_paid' : 'payment_failed';
   const res = await tx(ctx.db, async (c) => {
     const cur = await one(c, 'SELECT payment_status FROM trips WHERE id = $1 FOR UPDATE', [t.id]);
     if (['payment_successful', 'partially_paid', 'payment_failed'].includes(cur.payment_status)) return { duplicate: true, intentId: null as string | null };
     if (s.source === 'wallet') {
+      // What the wallet pays is worked out again under the wallet lock, so a payment elsewhere at the same moment cannot overdraw it.
+      await lockWallet(c, t.rider_id);
       const hold = await one(c, 'SELECT amount_cents FROM payment_holds WHERE id = $1', [s.holdId]);
+      s.paid = Math.min(s.final - s.othersPaid, Number(hold.amount_cents) + await owed(c, `rider_wallet:${t.rider_id}`));
+      owe = Math.max(0, s.final - s.othersPaid - s.paid);
+      status = owe === 0 ? 'payment_successful' : s.paid + s.othersPaid > 0 ? 'partially_paid' : 'payment_failed';
       await post(c, { kind: 'wallet_release', refType: 'payment_hold', refId: s.holdId, idempotencyKey: `settle-release:${s.holdId}`, lines: [
         { account: `wallet_hold:${t.rider_id}`, cents: Number(hold.amount_cents) }, { account: `rider_wallet:${t.rider_id}`, cents: -Number(hold.amount_cents) }] });
       await c.query(`UPDATE payment_holds SET status = 'captured', captured_cents = $2, released_cents = greatest(amount_cents - $2, 0) WHERE id = $1`, [s.holdId, s.paid]);
     }
     const key = `trip:${t.id}`;
-    const pi = s.paid > 0 ? await one(c, `INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, gateway_ref, amount_cents, gateway_fee_cents, status, idempotency_key, hold_id)
+    // The trip payment from the hold; when the hold had lapsed and the whole fare was a separate charge, that charge is the only payment.
+    const pi = s.paid - s.extraPaid > 0 ? await one(c, `INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, gateway_ref, amount_cents, gateway_fee_cents, status, idempotency_key, hold_id)
       SELECT $1,$2,h.payment_method_id,'trip',$3,h.gateway_ref,$4,$5,'succeeded',$6,h.id FROM payment_holds h WHERE h.id = $7
       ON CONFLICT (idempotency_key) DO UPDATE SET updated_at = now() RETURNING id`,
       [t.id, t.rider_id, s.source === 'wallet' ? 'wallet' : ctx.gateway.name, s.paid - s.extraPaid, s.feeCents, key, s.holdId]) : null;
@@ -390,9 +431,9 @@ async function finalise(ctx: Ctx, t: any, s: { holdId: string; source: string; p
     await onTripPaid(c, t);
     if (pi) await issueReceipt(c, t.id, 'trip', pi.id);
     const extra = s.extraPaid ? await one(c, `SELECT id FROM payment_intents WHERE idempotency_key = $1`, [`extra:${t.id}`]) : null;
-    if (extra) await issueReceipt(c, t.id, 'additional_payment', extra.id);
+    if (extra) await issueReceipt(c, t.id, pi ? 'additional_payment' : 'trip', extra.id);
     await audit(c, 'system', `payment.${status}`, 'trip', t.id, { final: s.final, paid: s.paid, owe });
-    return { duplicate: false, intentId: pi?.id ?? null };
+    return { duplicate: false, intentId: pi?.id ?? extra?.id ?? null };
   });
   if (!res.duplicate) {
     if (status === 'payment_successful') await notify(ctx.db, t.rider_id, { template: 'trip_paid', title: 'Payment successful', body: MSG.paid(s.paid), sms: 'never' });
@@ -402,63 +443,108 @@ async function finalise(ctx: Ctx, t: any, s: { holdId: string; source: string; p
   return { status, paidCents: s.paid, owedCents: owe, finalCents: s.final };
 }
 
-/** Cancellation fee: capture just the fee from the hold and release the rest. Never charged twice (one key per trip). */
+/** Attempts at capturing a cancellation fee (the first one and the job's retries) before the hold is released without it. */
+const FEE_TRIES = 5;
+
+/**
+ * Cancellation fee: capture just the fee from the hold and release the rest. Never charged twice (one key per trip).
+ * The fee is written down 'pending' first: a capture that does not go through now is retried by paymentJobs with the same
+ * capture key, and after FEE_TRIES failures, or once the hold has expired, the hold is released without the fee.
+ */
 export async function captureCancellationFee(ctx: Ctx, tripId: string, feeCents: number, kind: string) {
   const t = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [tripId]);
   const h = await one(ctx.db, `SELECT * FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL AND status = 'authorised' ORDER BY created_at DESC LIMIT 1`, [tripId]);
   if (!h) return null;                                      // legacy trip without a hold: caller charges the old way
-  if (await one(ctx.db, `SELECT 1 FROM ledger_journals WHERE idempotency_key = $1`, [`${kind}:${tripId}`])) return { status: 'succeeded', duplicate: true };
-  const fee = Math.min(feeCents, Number(h.amount_cents));
+  const key = `${kind}:${tripId}`;
+  if (await one(ctx.db, `SELECT 1 FROM ledger_journals WHERE idempotency_key = $1`, [key])) return { status: 'succeeded', duplicate: true };
+  const pi = await one(ctx.db, `INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, amount_cents, idempotency_key, hold_id)
+    VALUES ($1,$2,$3,'cancellation_fee',$4,$5,$6,$7) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *`,
+    [tripId, t.rider_id, h.payment_method_id, h.source === 'card' ? ctx.gateway.name : 'wallet', Math.min(feeCents, Number(h.amount_cents)), key, h.id]);
+  if (!pi) return { status: 'pending', duplicate: true };
+  return collectFee(ctx, t, h, pi);
+}
+
+/** Capture a pending cancellation fee from its hold and book it (at cancel time, by the retry job, or after the gateway's webhook). */
+async function collectFee(ctx: Ctx, t: any, h: any, pi: any) {
+  const fee = Number(pi.amount_cents), kind = String(pi.idempotency_key).split(':')[0];
   let gatewayFee = 0;
   if (h.source === 'card') {
-    const r = await captureHold(ctx, h, fee, tripId);
-    if (r !== 'captured') { await releaseTrip(ctx, tripId, 'fee_capture_failed', { quiet: true }); return { status: 'failed' }; }
+    const r = await captureHold(ctx, h, fee, t.id);
+    if (r !== 'captured') {
+      const tries = Number((await one(ctx.db, 'SELECT capture_attempts FROM payment_holds WHERE id = $1', [h.id]))!.capture_attempts);
+      if (r === 'expired' || tries >= FEE_TRIES) return dropFee(ctx, t, h, pi, r === 'expired' ? 'hold_expired' : 'capture_failed');
+      await setStatus(ctx.db, t.id, 'capture_pending', 'system', { cancellationFee: fee }, h.id, fee);
+      return { status: 'pending' };
+    }
     gatewayFee = Number((await ctx.redis.get(`capfee:${h.id}`)) ?? 0);
   }
   const platform = Math.round((fee * t.platform_fee_bps) / 10000);
-  await tx(ctx.db, async (c) => {
+  const booked = await tx(ctx.db, async (c) => {
+    const cur = await one(c, 'SELECT status FROM payment_intents WHERE id = $1 FOR UPDATE', [pi.id]);
+    if (cur.status !== 'pending') return false;
     if (h.source === 'wallet') {
+      await lockWallet(c, t.rider_id);   // before the release, as every wallet payment takes this lock first
       await post(c, { kind: 'wallet_release', refType: 'payment_hold', refId: h.id, idempotencyKey: `settle-release:${h.id}`, lines: [
         { account: `wallet_hold:${t.rider_id}`, cents: Number(h.amount_cents) }, { account: `rider_wallet:${t.rider_id}`, cents: -Number(h.amount_cents) }] });
       await c.query(`UPDATE payment_holds SET status = 'captured', captured_cents = $2, released_cents = amount_cents - $2 WHERE id = $1`, [h.id, fee]);
     }
-    await post(c, { kind, refType: 'trip', refId: tripId, idempotencyKey: `${kind}:${tripId}`, lines: [
+    await post(c, { kind, refType: 'trip', refId: t.id, idempotencyKey: pi.idempotency_key, lines: [
       { account: h.source === 'card' ? 'gateway_clearing' : `rider_wallet:${t.rider_id}`, cents: fee },
       { account: `driver_payable:${t.driver_id}`, cents: -(fee - platform) },
       ...(platform ? [{ account: 'platform_revenue', cents: -platform }] : []),
       ...(gatewayFee ? [{ account: 'gateway_fees', cents: gatewayFee }, { account: 'gateway_clearing', cents: -gatewayFee }] : []),
     ] });
-    const pi = await one(c, `INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, gateway_ref, amount_cents, gateway_fee_cents, status, idempotency_key, hold_id)
-      VALUES ($1,$2,$3,'cancellation_fee',$4,$5,$6,$7,'succeeded',$8,$9) ON CONFLICT (idempotency_key) DO UPDATE SET updated_at = now() RETURNING id`,
-      [tripId, t.rider_id, h.payment_method_id, h.source === 'card' ? ctx.gateway.name : 'wallet', h.gateway_ref, fee, gatewayFee, `${kind}:${tripId}`, h.id]);
-    await setStatus(c, tripId, 'payment_successful', 'system', { cancellationFee: fee, releasedRest: Number(h.amount_cents) - fee }, h.id, fee);
-    await issueReceipt(c, tripId, 'cancellation_fee', pi!.id);
+    await c.query(`UPDATE payment_intents SET status = 'succeeded', gateway_ref = $2, gateway_fee_cents = $3, failure_reason = NULL WHERE id = $1`, [pi.id, h.gateway_ref, gatewayFee]);
+    await c.query('UPDATE trips SET cancel_fee_cents = $2 WHERE id = $1', [t.id, fee]);
+    await setStatus(c, t.id, 'payment_successful', 'system', { cancellationFee: fee, releasedRest: Number(h.amount_cents) - fee }, h.id, fee);
+    await issueReceipt(c, t.id, 'cancellation_fee', pi.id);
+    return true;
   });
+  if (!booked) return { status: 'succeeded', duplicate: true };
+  // The booker paid the fee from their own hold: friends who agreed to split the fare pay nothing, so their holds are released.
+  await releaseTrip(ctx, t.id, 'cancelled_fee_paid_by_booker', { splitsOnly: true });
   if (Number(h.amount_cents) > fee) await notify(ctx.db, t.rider_id, { template: 'hold_released', title: 'Hold released', body: `A ${rands(fee)} cancellation fee was charged. ${MSG.released}`, sms: 'never' });
   return { status: 'succeeded', source: h.source };
+}
+
+/** The fee could not be collected (hold expired, or the capture kept failing): release the hold and record why. */
+async function dropFee(ctx: Ctx, t: any, h: any, pi: any, reason: string) {
+  const released = reason !== 'hold_expired' && h.gateway_ref ? await gatewayRelease(ctx, h) : false;
+  await tx(ctx.db, async (c) => {
+    await c.query(`UPDATE payment_intents SET status = 'failed', failure_reason = $2 WHERE id = $1 AND status = 'pending'`, [pi.id, reason]);
+    // Not released at the gateway: the bank drops the hold when it expires.
+    await c.query(`UPDATE payment_holds SET status = $2, next_attempt_at = NULL, released_cents = amount_cents WHERE id = $1`, [h.id, released ? 'authorisation_released' : 'expired']);
+    await setStatus(c, t.id, 'authorisation_released', 'system', { cancellationFeeNotCollected: reason }, h.id, Number(h.amount_cents));
+    await audit(c, 'system', 'cancel_fee.not_collected', 'trip', t.id, { reason, cents: Number(pi.amount_cents) });
+  });
+  await releaseTrip(ctx, t.id, 'cancelled_fee_not_collected', { splitsOnly: true });
+  return { status: 'failed', reason };
+}
+
+/** Retry a cancellation fee whose capture did not go through (job), or book one the gateway confirmed later (webhook). */
+export async function retryFee(ctx: Ctx, intentId: string) {
+  const p = await one(ctx.db, `SELECT trip_id FROM payment_intents WHERE id = $1`, [intentId]);
+  if (!p || !(await lock(ctx, `settle:${p.trip_id}`))) return null;
+  try {
+    const pi = await one(ctx.db, `SELECT * FROM payment_intents WHERE id = $1 AND purpose = 'cancellation_fee' AND status = 'pending'`, [intentId]);
+    const h = pi ? await one(ctx.db, 'SELECT * FROM payment_holds WHERE id = $1', [pi.hold_id]) : null;
+    if (!pi || !h || !['capture_pending', 'captured'].includes(h.status)) return null;
+    const t = await one(ctx.db, 'SELECT * FROM trips WHERE id = $1', [pi.trip_id]);
+    if (h.status === 'capture_pending' && h.expires_at && new Date(h.expires_at) < ctx.now()) return await dropFee(ctx, t, h, pi, 'hold_expired');
+    return await collectFee(ctx, t, h, pi);
+  } finally { await unlock(ctx, `settle:${p.trip_id}`); }
 }
 
 /** Rider: settle money still owed on a trip (capture or extra amount failed) with another card or the wallet. */
 export async function payBalance(ctx: Ctx, user: AuthUser, tripId: string, b: { paymentMethodId?: string | null; useWallet?: boolean }) {
   const bal = await one(ctx.db, `SELECT * FROM payment_balances WHERE trip_id = $1 AND user_id = $2 AND status = 'open'`, [tripId, user.id]);
   if (!bal) return { status: 'payment_successful', alreadyPaid: true };
-  const cents = Number(bal.cents);
-  const n = Number((await one(ctx.db, `SELECT count(*) n FROM payment_intents WHERE trip_id = $1 AND purpose = 'balance'`, [tripId]))!.n);
-  const key = `balance:${tripId}:${n + 1}`;
-  let source = 'wallet', gatewayRef: string | null = null, fee = 0, pmId: string | null = null;
-  if (!b.useWallet) {
-    const pm = await one(ctx.db, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [b.paymentMethodId, user.id]);
-    if (!pm || !CARD_KINDS.includes(pm.kind)) throw badRequest('choose_method', 'Choose a card or your FUO Wallet');
-    const r = await ctx.gateway.charge({ amountCents: cents, token: pm.token, reference: `bal-${tripId.slice(0, 8)}`, idempotencyKey: key });
-    await ctx.db.query(`INSERT INTO payment_intents (trip_id, user_id, payment_method_id, purpose, gateway, gateway_ref, amount_cents, gateway_fee_cents, status, idempotency_key, failure_reason)
-      VALUES ($1,$2,$3,'balance',$4,$5,$6,$7,$8,$9,$10)`, [tripId, user.id, pm.id, ctx.gateway.name, r.gatewayRef, cents, r.feeCents, r.status, key, r.failureReason ?? null]);
-    if (r.status !== 'succeeded') throw badRequest('payment_failed', MSG.unsuccessful);
-    source = 'card'; gatewayRef = r.gatewayRef; fee = r.feeCents; pmId = pm.id;
-  } else if ((await owed(ctx.db, `rider_wallet:${user.id}`)) < cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or choose a card');
-  return tx(ctx.db, async (c) => {
-    const cur = await one(c, 'SELECT status FROM payment_balances WHERE id = $1 FOR UPDATE', [bal.id]);
-    if (cur.status !== 'open') return { status: 'payment_successful', alreadyPaid: true };
-    if (source === 'wallet') await c.query(`INSERT INTO payment_intents (trip_id, user_id, purpose, gateway, amount_cents, status, idempotency_key) VALUES ($1,$2,'balance','wallet',$3,'succeeded',$4)`, [tripId, user.id, cents, key]);
+  const paidAlready = { status: 'payment_successful', alreadyPaid: true };
+  const pm = b.useWallet ? null : await one(ctx.db, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [b.paymentMethodId, user.id]);
+  if (!b.useWallet && (!pm || !CARD_KINDS.includes(pm.kind))) throw badRequest('choose_method', 'Choose a card or your FUO Wallet');
+  // The money still owed and the rider's payment for it are settled in one transaction.
+  const settle = async (c: Q, key: string, source: 'card' | 'wallet', fee: number, gatewayRef: string | null) => {
+    const cents = Number(bal.cents);
     await post(c, { kind: 'balance_payment', refType: 'trip', refId: tripId, idempotencyKey: key, lines: [
       { account: source === 'card' ? 'gateway_clearing' : `rider_wallet:${user.id}`, cents }, { account: `rider_receivable:${user.id}`, cents: -cents },
       ...(fee ? [{ account: 'gateway_fees', cents: fee }, { account: 'gateway_clearing', cents: -fee }] : [])] });
@@ -466,9 +552,52 @@ export async function payBalance(ctx: Ctx, user: AuthUser, tripId: string, b: { 
     await setStatus(c, tripId, 'payment_successful', 'system', { balancePaid: cents, gatewayRef }, null, cents);
     const pi = await one(c, `SELECT id FROM payment_intents WHERE idempotency_key = $1`, [key]);
     await issueReceipt(c, tripId, 'additional_payment', pi!.id);
-    void pmId;
     return { status: 'payment_successful', paidCents: cents };
+  };
+  // One payment per owed balance: a second tap waits for the balance row, then finds it settled or its card payment in flight.
+  const claim = await tx(ctx.db, async (c) => {
+    const cur = await one(c, 'SELECT status FROM payment_balances WHERE id = $1 FOR UPDATE', [bal.id]);
+    if (cur.status !== 'open') return { done: paidAlready };
+    const cents = Number(bal.cents);
+    if (!pm) {   // FUO Wallet: no network call, so it is paid right here
+      if (await one(c, `SELECT 1 FROM payment_intents WHERE trip_id = $1 AND purpose = 'balance' AND status = 'pending'`, [tripId])) throw conflict('payment_in_progress', 'This payment is already being processed. Check again in a moment.');
+      await lockWallet(c, user.id);
+      if ((await owed(c, `rider_wallet:${user.id}`)) < cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or choose a card');
+      const n = Number((await one(c, `SELECT count(*) n FROM payment_intents WHERE trip_id = $1 AND purpose = 'balance'`, [tripId]))!.n);
+      const key = `balance:${tripId}:${n + 1}`;
+      await c.query(`INSERT INTO payment_intents (trip_id, user_id, purpose, gateway, amount_cents, status, idempotency_key) VALUES ($1,$2,'balance','wallet',$3,'succeeded',$4)`, [tripId, user.id, cents, key]);
+      return { done: await settle(c, key, 'wallet', 0, null) };
+    }
+    const prior = await many(c, `SELECT * FROM payment_intents WHERE trip_id = $1 AND purpose = 'balance' ORDER BY created_at`, [tripId]);
+    const open = prior.find((p) => p.status === 'pending');
+    const r = await claimIntent(c, { key: open ? open.idempotency_key : `balance:${tripId}:${prior.length + 1}`, userId: user.id, tripId, pmId: pm.id, purpose: 'balance', gateway: ctx.gateway.name, cents });
+    if (!r.mine) throw conflict('payment_in_progress', 'This payment is already being processed. Check again in a moment.');
+    return { intent: r.intent };
   });
+  if (claim.done) return claim.done;
+  const pi = claim.intent;
+  const card = pi.payment_method_id === pm.id ? pm : (await one(ctx.db, 'SELECT * FROM payment_methods WHERE id = $1', [pi.payment_method_id])) ?? pm;
+  const r = await sendIntent(ctx, pi, card.token, `bal-${tripId.slice(0, 8)}`);
+  if (!r) throw new AppError(502, 'payment_unconfirmed', 'We could not get an answer from the bank. Try again in a minute: the same payment is never taken twice.');
+  const out = await tx(ctx.db, async (c) => {
+    const cur = await one(c, 'SELECT status FROM payment_balances WHERE id = $1 FOR UPDATE', [bal.id]);
+    const p = await one(c, 'SELECT status FROM payment_intents WHERE id = $1 FOR UPDATE', [pi.id]);
+    if (p.status !== 'pending') return p.status === 'succeeded' ? paidAlready : null;
+    if (r.status !== 'succeeded') {
+      await c.query(`UPDATE payment_intents SET status = 'failed', gateway_ref = $2, failure_reason = $3 WHERE id = $1`, [pi.id, r.gatewayRef, r.failureReason ?? 'declined']);
+      return null;
+    }
+    await c.query(`UPDATE payment_intents SET status = 'succeeded', gateway_ref = $2, gateway_fee_cents = $3 WHERE id = $1`, [pi.id, r.gatewayRef, r.feeCents]);
+    if (cur.status === 'open') return settle(c, pi.idempotency_key, 'card', r.feeCents, r.gatewayRef);
+    // Cannot normally happen (one payment per balance at a time); if it does, the money is kept for the rider in the wallet.
+    await post(c, { kind: 'balance_overpaid', refType: 'trip', refId: tripId, idempotencyKey: pi.idempotency_key, lines: [
+      { account: 'gateway_clearing', cents: Number(pi.amount_cents) }, { account: `rider_wallet:${user.id}`, cents: -Number(pi.amount_cents) },
+      ...(r.feeCents ? [{ account: 'gateway_fees', cents: r.feeCents }, { account: 'gateway_clearing', cents: -r.feeCents }] : [])] });
+    await audit(c, 'system', 'payment.balance_overpaid', 'trip', tripId, { intentId: pi.id, cents: Number(pi.amount_cents) });
+    return paidAlready;
+  });
+  if (!out) throw badRequest('payment_failed', MSG.unsuccessful);
+  return out;
 }
 
 /** Split fare: a passenger accepts the invitation and authorises their own share (consent, then a hold on their card). */
@@ -505,6 +634,15 @@ export async function paymentJobs(ctx: Ctx) {
   const due = await many(ctx.db, `SELECT DISTINCT h.trip_id FROM payment_holds h JOIN trips t ON t.id = h.trip_id
     WHERE h.status = 'capture_pending' AND h.next_attempt_at <= $1 AND t.status = 'completed' LIMIT 50`, [ctx.now()]);
   for (const d of due) { await settleTrip(ctx, d.trip_id).catch((e) => ctx.log.error({ err: e, trip: d.trip_id }, 'capture retry failed')); retried++; }
+  // An extra payment with no answer from the bank (network error, or a crash before it was recorded): settle again, same key.
+  const extra = await many(ctx.db, `SELECT p.trip_id FROM payment_intents p JOIN trips t ON t.id = p.trip_id
+    WHERE p.idempotency_key LIKE 'extra:%' AND p.status = 'pending' AND t.status = 'completed'
+      AND ((p.failure_reason = 'gateway_error' AND p.updated_at < now() - interval '1 minute') OR p.updated_at < now() - interval '10 minutes') LIMIT 50`);
+  for (const d of extra) { await settleTrip(ctx, d.trip_id).catch((e) => ctx.log.error({ err: e, trip: d.trip_id }, 'extra payment retry failed')); retried++; }
+  // Cancellation fees whose capture did not go through: retried with the same key, or given up and the hold released.
+  const fees = await many(ctx.db, `SELECT p.id FROM payment_intents p JOIN payment_holds h ON h.id = p.hold_id
+    WHERE p.purpose = 'cancellation_fee' AND p.status = 'pending' AND h.status = 'capture_pending' AND h.next_attempt_at <= $1 LIMIT 50`, [ctx.now()]);
+  for (const f of fees) { await retryFee(ctx, f.id).catch((e) => ctx.log.error({ err: e, intent: f.id }, 'cancellation fee retry failed')); retried++; }
   const stuck = await many(ctx.db, `SELECT h.* FROM payment_holds h WHERE h.status IN ('requires_action','awaiting_authorisation') AND h.created_at < $1::timestamptz - interval '10 minutes' LIMIT 50`, [ctx.now()]);
   for (const h of stuck) {
     await ctx.db.query(`UPDATE payment_holds SET status = 'authorisation_failed', failure_reason = coalesce(failure_reason, 'timed_out') WHERE id = $1 AND status IN ('requires_action','awaiting_authorisation')`, [h.id]);
