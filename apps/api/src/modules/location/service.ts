@@ -120,8 +120,8 @@ export async function seen(ctx: Ctx, driverId: string) {
     1, stateKey(driverId), ctx.now().getTime());
 }
 
-/** Last sign of life in ms: the newer of the last GPS fix and the last time the app was seen. */
-const lastSign = (r: unknown) => { const [at, s] = (r as (string | null)[] | null) ?? []; return Math.max(Number(at ?? 0) || 0, Number(s ?? 0) || 0); };
+/** Last sign of life in ms: the newer of the last GPS fix and the last time the app was seen (from hmget 'at', 'seen'). */
+export const lastSign = (r: unknown) => { const [at, s] = (r as (string | null)[] | null) ?? []; return Math.max(Number(at ?? 0) || 0, Number(s ?? 0) || 0); };
 
 export interface Nearby { driverId: string; distanceM: number; ageS: number }
 
