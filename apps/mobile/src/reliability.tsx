@@ -77,7 +77,7 @@ export function PayAgainCard({ t, onDone }: { t: Trip; onDone: () => void }) {
   const [pm, setPm] = useState<Methods | null>(null);
   const [pick, setPick] = useState<string | null>(null);   // card id, or 'wallet'
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; pending?: boolean } | null>(null);
   const failed = t.status === 'completed' && t.payment?.status === 'failed';
   useEffect(() => { if (failed) api<Methods>('GET', '/v1/me/payment-methods').then(setPm).catch(() => {}); }, [failed]);
   if (!failed && !msg?.ok) return null;
@@ -87,7 +87,10 @@ export function PayAgainCard({ t, onDone }: { t: Trip; onDone: () => void }) {
     setBusy(true); setMsg(null);
     try {
       const r = await api<{ status: string; reason: string | null }>('POST', `/v1/trips/${t.id}/pay`, pick === 'wallet' ? { useWallet: true } : { paymentMethodId: pick });
-      if (r.status === 'succeeded') { setMsg({ ok: true, text: '' }); onDone(); } else setMsg({ ok: false, text: r.reason ?? 'That did not go through either. Try another card.' });
+      if (r.status === 'succeeded') { setMsg({ ok: true, text: '' }); onDone(); }
+      // The bank has not answered yet: FUO finishes it (the same payment is never taken twice), so do not pay again.
+      else if (r.status === 'pending') setMsg({ ok: false, pending: true, text: 'Your bank is still confirming this payment. You don’t need to pay again: FUO lets you know when it is done.' });
+      else setMsg({ ok: false, text: r.reason ?? 'That did not go through either. Try another card.' });
     } catch (e) { setMsg({ ok: false, text: errMsg(e) }); } finally { setBusy(false); }
   };
   const opt = (key: string, label: string, sub?: string) => (
@@ -107,7 +110,7 @@ export function PayAgainCard({ t, onDone }: { t: Trip; onDone: () => void }) {
       {pm?.methods.map((m) => opt(m.id, `${m.brand ?? 'Card'} •••• ${m.last4 ?? ''}`, m.id === t.payment?.failedMethodId ? 'Declined' : undefined))}
       {pm ? opt('wallet', 'FUO Wallet', R(pm.walletCents)) : <T v="xs">Loading your cards…</T>}
       <Button title="Pay now" onPress={pay} busy={busy} disabled={!pick} />
-      {msg && !msg.ok ? <Alert tone="sos" title={msg.text} /> : null}
+      {msg && !msg.ok ? <Alert tone={msg.pending ? 'info' : 'sos'} title={msg.text} /> : null}
       <T v="xs">You can book your next ride once this trip is paid.</T>
     </Card>
   );
