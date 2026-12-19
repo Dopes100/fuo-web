@@ -56,12 +56,15 @@ export class StraightLineRouter implements Router {
   }
 }
 
+/** How long a road-distance service may take before FUO uses its own estimate instead (see FallbackRouter). */
+export const ROUTE_TIMEOUT_MS = 5000;
+
 export class OsrmRouter implements Router {
   name = 'osrm';
   constructor(private base: string) {}
   async route(points: LatLng[]): Promise<RouteResult> {
     const coords = points.map((p) => `${p.lng},${p.lat}`).join(';');
-    const res = await fetch(`${this.base}/route/v1/driving/${coords}?overview=simplified&geometries=polyline`);
+    const res = await fetch(`${this.base}/route/v1/driving/${coords}?overview=simplified&geometries=polyline`, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
     const j = (await res.json()) as any;
     if (j.code !== 'Ok') throw new Error(`OSRM: ${j.code}`);
     const r = j.routes[0];
@@ -69,7 +72,7 @@ export class OsrmRouter implements Router {
   }
   async alternatives(points: LatLng[]): Promise<RouteResult[]> {
     const coords = points.map((p) => `${p.lng},${p.lat}`).join(';');
-    const res = await fetch(`${this.base}/route/v1/driving/${coords}?alternatives=3&overview=full&geometries=polyline`);
+    const res = await fetch(`${this.base}/route/v1/driving/${coords}?alternatives=3&overview=full&geometries=polyline`, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) });
     const j = (await res.json()) as any;
     if (j.code !== 'Ok') throw new Error(`OSRM: ${j.code}`);
     return j.routes.map((r: any) => ({ distanceM: Math.round(r.distance), durationS: Math.round(r.duration), provider: this.name, line: decodePolyline(r.geometry) }));
@@ -82,7 +85,7 @@ export class GoogleRouter implements Router {
   async route(points: LatLng[]): Promise<RouteResult> {
     const wp = (p: LatLng) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
     const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS),
       headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': this.key, 'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline' },
       body: JSON.stringify({
         origin: wp(points[0]), destination: wp(points[points.length - 1]),
@@ -97,7 +100,7 @@ export class GoogleRouter implements Router {
   async alternatives(points: LatLng[]): Promise<RouteResult[]> {
     const wp = (p: LatLng) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
     const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS),
       headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': this.key, 'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline' },
       body: JSON.stringify({ origin: wp(points[0]), destination: wp(points[points.length - 1]), intermediates: points.slice(1, -1).map(wp),
         travelMode: 'DRIVE', routingPreference: 'TRAFFIC_AWARE', computeAlternativeRoutes: points.length === 2 }),
@@ -108,11 +111,39 @@ export class GoogleRouter implements Router {
   }
 }
 
+/**
+ * A road-distance service that is down, slow or refuses a request must never stop people booking: after
+ * ROUTE_TIMEOUT_MS, or on any error, FUO's own estimate answers instead. Its results say provider 'straight', so
+ * prices and logs show the distance was estimated. Wraps OSRM and Google.
+ */
+export class FallbackRouter implements Router {
+  readonly name: string;
+  constructor(private primary: Router, private backup: Router = new StraightLineRouter(), private timeoutMs = ROUTE_TIMEOUT_MS,
+    private warn: (msg: string) => void = (m) => console.warn(m)) {
+    this.name = primary.name;
+  }
+  private async withBackup<T>(what: string, ask: () => Promise<T>, instead: () => Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([ask(), new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`no answer in ${this.timeoutMs} ms`)), this.timeoutMs);
+      })]);
+    } catch (e) {
+      this.warn(`${this.primary.name} ${what} failed (${e instanceof Error ? e.message : String(e)}); using FUO's own distance estimate`);
+      return instead();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  route(points: LatLng[]) { return this.withBackup('route', () => this.primary.route(points), () => this.backup.route(points)); }
+  alternatives(points: LatLng[]) { return this.withBackup('alternatives', () => this.primary.alternatives(points), () => this.backup.alternatives(points)); }
+}
+
 export function createRouter(cfg: Config): Router {
-  if (cfg.ROUTING_PROVIDER === 'osrm') return new OsrmRouter(cfg.OSRM_URL);
+  if (cfg.ROUTING_PROVIDER === 'osrm') return new FallbackRouter(new OsrmRouter(cfg.OSRM_URL));
   if (cfg.ROUTING_PROVIDER === 'google') {
     if (!cfg.GOOGLE_MAPS_API_KEY) throw new Error('GOOGLE_MAPS_API_KEY is required');
-    return new GoogleRouter(cfg.GOOGLE_MAPS_API_KEY);
+    return new FallbackRouter(new GoogleRouter(cfg.GOOGLE_MAPS_API_KEY));
   }
   return new StraightLineRouter();
 }
