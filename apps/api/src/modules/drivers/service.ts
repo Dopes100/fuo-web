@@ -129,7 +129,7 @@ export async function earnings(ctx: Ctx, user: AuthUser) {
 }
 
 export async function currentOffer(ctx: Ctx, user: AuthUser) {
-  const o = await one(ctx.db, `SELECT o.id, o.trip_id, o.expires_at, o.distance_m, o.eta_s, t.ride_class, t.pax, t.fare_cents, t.waiting_fee_cents, t.platform_fee_bps, t.options, t.pickup_address,
+  const o = await one(ctx.db, `SELECT o.id, o.trip_id, o.expires_at, o.distance_m, o.eta_s, o.favourite, t.ride_class, t.pax, t.fare_cents, t.waiting_fee_cents, t.platform_fee_bps, t.options, t.pickup_address,
       ru.access_needs AS rider_needs, t.rider_id, ru.full_name AS rider_name, ru.rating AS rider_rating, ru.photo_key AS rider_photo_key, ru.identity_status AS rider_identity
     FROM trip_offers o JOIN trips t ON t.id = o.trip_id JOIN users ru ON ru.id = t.rider_id WHERE o.driver_id = $1 AND o.status = 'pending' AND o.expires_at > $2::timestamptz AND t.status IN ('requested','offered')`, [user.id, ctx.now()]);
   if (!o) return o;

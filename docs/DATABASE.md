@@ -29,6 +29,7 @@ PostgreSQL 16 with PostGIS 3.4. 67 tables in 9 migrations. Every table has a pri
 | 036 email confirmed | `users.email_verified_at`: only a confirmed email can be used for email sign-in. Staff addresses and addresses Apple/Google verified count as confirmed; other existing addresses wait until their owner confirms them |
 | 037 vehicle checks | `vehicles.checked_at`, `vehicles.checked_by`: a vehicle is used for trips only after FUO checked it (vehicles already on file count as checked). `zone_versions.edited_by`: everyone who changed a danger-zone draft, so none of them can publish it (four-eyes rule) |
 | 038 lost-item payments | `payment_intents.purpose` may be `lost_item`: the lost-item delivery fee is written down as its own payment before the card is charged, so a double tap or a retry charges it once |
+| 039 favourite drivers | `favourite_drivers` (rider, driver, the trip it was saved from, when): up to 20 per rider, only drivers of the rider's own trips that started. `rider_profiles.favourites_first` (default on): the rider's switch. `trip_offers.favourite`: this offer went to a favourite first. Deleting either account removes the row |
 
 Some tables exist so the data model is complete but are not used by any endpoint yet: `family_members`, `camera_installs`, `dress_code_acks`, `recordings`, `vouchers` and `voucher_redemptions`, and `fare_splits` charging. See [STATUS.md](STATUS.md).
 
@@ -59,6 +60,7 @@ A R20 tip then adds another journal: gateway_clearing +20.00 and driver_payable 
 
 - Phone numbers, names, GPS trails and incident notes are personal information. Restrict direct database access to named people, and log it.
 - No card numbers are stored, only gateway tokens, brand and last 4 digits.
+- Favourite drivers: a rider sees a favourite's name, rating, car and trips together, never their location or whether they are online. *Download my data* lists the rider's favourites; deleting the account removes them.
 - SMS codes are stored as HMAC hashes, passwords as argon2id hashes, and refresh tokens as SHA-256 hashes.
 - A retention policy (how long to keep GPS trails, recordings and chat) is **not yet implemented**. It needs a legal decision first.
 

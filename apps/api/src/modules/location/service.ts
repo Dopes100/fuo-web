@@ -139,6 +139,24 @@ export async function nearby(ctx: Ctx, p: LatLng, radiusM: number, count = 50): 
   });
 }
 
+/** These drivers, if they are online (in the search set): distance to p and seconds since their last sign of life. */
+export async function positionsOf(ctx: Ctx, ids: string[], p: LatLng): Promise<Nearby[]> {
+  if (!ids.length) return [];
+  const pos = (await ctx.redis.geopos(GEO_KEY, ...ids)) as ([string, string] | null)[];
+  const pipe = ctx.redis.pipeline();
+  for (const id of ids) pipe.hmget(stateKey(id), 'at', 'seen');
+  const ats = (await pipe.exec()) ?? [];
+  const now = ctx.now().getTime();
+  const out: Nearby[] = [];
+  ids.forEach((id, i) => {
+    const xy = pos[i];
+    if (!xy) return;
+    const at = lastSign(ats[i]?.[1]);
+    out.push({ driverId: id, distanceM: Math.round(haversine(p, { lat: Number(xy[1]), lng: Number(xy[0]) })), ageS: at ? Math.round((now - at) / 1000) : 99999 });
+  });
+  return out;
+}
+
 /**
  * Stale-driver cleanup (background job): drivers with no fix and no sign of life for silentS (app closed, battery,
  * no signal) leave the search set, so they cannot crowd out live drivers. Their state stays, so the next fix

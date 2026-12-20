@@ -54,7 +54,7 @@ export default function Account() {
           ['/about-you', 'Personal details'], ['/change-phone', 'Change mobile number'],
           ...(me?.email && me.email_verified === false ? [['/confirm-email', 'Confirm your email']] : []),
           ...(me?.women && !me.women.eligible && me.women.reason !== 'market' ? [['/women-review', 'FUO Women: confidential review']] : []),
-          ['/places', 'Saved places'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
+          ['/places', 'Saved places'], ['/favourites', 'Favourite drivers'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
           ...(me?.roles.includes('driver') ? [['/driver-setup', 'Vehicle, documents and payouts'], ['/network', 'FUO Network']] : []),
           ['/security-company', 'Security company (VIP Escort)'],
           ['/access', 'Translator and accessibility'],

@@ -310,7 +310,8 @@ function actorFor(user: AuthUser, trip: any): Actor {
 export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
   const t = await one(ctx.db, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, ST_Y(t.dropoff::geometry) AS dlat, ST_X(t.dropoff::geometry) AS dlng,
       du.full_name AS driver_name, du.rating AS driver_rating, du.photo_key AS driver_photo_key, du.phone AS driver_phone, v.make_model, v.colour, v.plate,
-      ru.full_name AS rider_name, ru.rating AS rider_rating, ru.photo_key AS rider_photo_key, ru.identity_status AS rider_identity, ru.access_needs AS rider_needs, coalesce(ru.chat_lang, ru.locale) AS rider_lang, coalesce(du.chat_lang, du.locale) AS driver_lang, p.pin, p.verified_at AS pin_verified_at, dp.support_partner
+      ru.full_name AS rider_name, ru.rating AS rider_rating, ru.photo_key AS rider_photo_key, ru.identity_status AS rider_identity, ru.access_needs AS rider_needs, coalesce(ru.chat_lang, ru.locale) AS rider_lang, coalesce(du.chat_lang, du.locale) AS driver_lang, p.pin, p.verified_at AS pin_verified_at, dp.support_partner,
+      EXISTS (SELECT 1 FROM favourite_drivers f WHERE f.rider_id = t.rider_id AND f.driver_id = t.driver_id) AS driver_favourite
     FROM trips t LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_id LEFT JOIN users du ON du.id = t.driver_id LEFT JOIN vehicles v ON v.id = t.vehicle_id
     JOIN users ru ON ru.id = t.rider_id LEFT JOIN pins p ON p.trip_id = t.id WHERE t.id = $1`, [id]);
   if (!t) throw notFound('Trip');
@@ -339,6 +340,8 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     driver: t.driver_id ? await (async () => { const ph = await photoFor(ctx, t.make_model, t.colour);
       return { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate,
         photoUrl: ph?.url ?? null, photoPainted: !!ph?.painted,
+        // The rider saved this driver as a favourite (rider's view only).
+        ...(who === 'rider' ? { favourite: !!t.driver_favourite } : {}),
         // The driver's own face photo: a short-lived link, only in the trip view of the people on the trip.
         avatarUrl: t.driver_photo_key ? (await ctx.storage.signDownload(t.driver_photo_key, 3600)).url : null }; })() : null,
     // Confidential VIP bookings: the driver and provider never see the client's name.

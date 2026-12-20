@@ -173,6 +173,7 @@ export default function Driver() {
             {offer.launchOffer ? <T v="sm" color={c.ok}>{`Launch ride ${offer.launchOffer.rideNumber} of ${offer.launchOffer.rides} · you keep ${100 - offer.launchOffer.feeBps / 100}%`}</T> : null}
             <T v="sm">{`Fare ${R(offer.fare_cents)} · FUO fee ${offer.platform_fee_bps / 100}%${offer.waiting_fee_cents ? ` · +${R(offer.waiting_fee_cents)} waiting fee (all yours)` : ''}`}</T>
             {offer.rider ? <RiderLine r={offer.rider} /> : null}
+            {offer.favourite ? <T v="sm" color={c.acc}>♥ This rider saved you as a favourite driver</T> : null}
             <T v="h3">{offer.pickup_address}</T>
             <T v="sm">{`${km(offer.distance_m)} away · ${offer.pax} ${offer.pax > 1 ? 'people' : 'person'}`}</T>
             <RiderNeedsCard needs={offer.riderNeeds} />

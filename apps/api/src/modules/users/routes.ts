@@ -24,7 +24,7 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Me'];
   route(app, ctx, { method: 'GET', url: '/v1/me', tags, summary: 'My account, roles and rider preferences' }, async ({ user }) => {
     const u = await one(ctx.db, `SELECT u.id, u.phone, u.email, u.email_verified_at IS NOT NULL AS email_verified, u.full_name, u.gender, u.status, u.locale, u.chat_lang, u.access_needs, u.id_verified, u.gender_verified, u.rating,
-        rp.women_only_pref, rp.wait_until_inside, rp.record_audio, rp.chat_pref, rp.pass_active_until, rp.loyalty_points
+        rp.women_only_pref, rp.wait_until_inside, rp.record_audio, rp.chat_pref, rp.pass_active_until, rp.loyalty_points, rp.favourites_first
       FROM users u LEFT JOIN rider_profiles rp ON rp.user_id = u.id WHERE u.id = $1`, [user.id]);
     if (!u) throw notFound('User');
     const pk = (await one(ctx.db, 'SELECT photo_key FROM users WHERE id = $1', [user.id]))?.photo_key;
@@ -55,6 +55,8 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
       fullName: z.string().trim().min(2).max(80).optional(), locale: z.enum(['en', 'zu', 'af', 'st', 'xh']).optional(),
       gender: z.enum(['female', 'male', 'non_binary', 'self_describe', 'other', 'undisclosed']).optional(), email: z.string().email().optional(),
       womenOnlyPref: z.boolean().optional(), waitUntilInside: z.boolean().optional(), recordAudio: z.boolean().optional(),
+      // Offer my trips to my favourite drivers first (when one is free and not much further away).
+      favouritesFirst: z.boolean().optional(),
       chatPref: z.enum(['any', 'quiet', 'chatty']).optional(),
       // Messages from the driver are translated into this language (null = same as the app language).
       chatLang: z.string().refine((v) => v in LANGUAGES, 'Unknown language').nullable().optional(),
@@ -86,8 +88,8 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
       await ctx.db.query('UPDATE users SET access_needs = $2 WHERE id = $1', [user.id, on]);
     }
     await ctx.db.query(`UPDATE rider_profiles SET women_only_pref = coalesce($2, women_only_pref), wait_until_inside = coalesce($3, wait_until_inside),
-      record_audio = coalesce($4, record_audio), chat_pref = coalesce($5, chat_pref) WHERE user_id = $1`,
-      [user.id, b.womenOnlyPref ?? null, b.waitUntilInside ?? null, b.recordAudio ?? null, b.chatPref ?? null]);
+      record_audio = coalesce($4, record_audio), chat_pref = coalesce($5, chat_pref), favourites_first = coalesce($6, favourites_first) WHERE user_id = $1`,
+      [user.id, b.womenOnlyPref ?? null, b.waitUntilInside ?? null, b.recordAudio ?? null, b.chatPref ?? null, b.favouritesFirst ?? null]);
     return { ok: true };
   });
 

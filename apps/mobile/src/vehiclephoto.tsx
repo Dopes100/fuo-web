@@ -56,7 +56,7 @@ export const CarThumb = ({ width = 112, ...p }: { url: string; label: string; pa
 
 const CLASS: Record<string, string> = { saver: 'Saver', economy: 'Economy', premium: 'Premium', business: 'Business', exec: 'Executive Shuttle', shuttle: 'Shuttle', electric: 'Electric', dmc: 'Drive My Car', escort: 'VIP Escort' };
 
-type CardDriver = { name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean; avatarUrl?: string | null };
+type CardDriver = { name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean; avatarUrl?: string | null; favourite?: boolean };
 
 /**
  * FUO's "who is coming" card, shown once a driver accepts. One bordered card: the driver on the far left
@@ -71,6 +71,7 @@ export function DriverCard({ d, rideClass }: { d: CardDriver; rideClass?: string
       <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 2 }}>
         <View style={{ marginBottom: 6 }}><DriverFace url={d.avatarUrl} name={d.name} size={52} approved /></View>
         <T v="h3" numberOfLines={1}>{d.name}</T>
+        {d.favourite ? <T v="xs" color={c.acc}>♥ Favourite driver</T> : null}
         <T v="sm" color={c.ink}>{d.rating ? `★ ${Number(d.rating).toFixed(2)}` : 'New driver'}</T>
         <T v="sm">{car}</T>
         {rideClass && CLASS[rideClass] ? <T v="xs">{CLASS[rideClass]}</T> : null}

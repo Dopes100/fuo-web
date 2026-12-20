@@ -28,6 +28,8 @@ export async function seed(db: Db, opts: { staffPassword?: string; log?: (s: str
     await set('cancel_fee_cents', 3000, 'Late cancellation / no-show fee in cents (R30). The driver gets it less the platform fee.');
     await set('cancel_free_s', 120, 'Seconds after a driver accepts during which the rider can cancel for free.');
     await set('no_show_wait_s', 300, 'Seconds a driver waits at pickup before they can cancel as a no-show.');
+    await set('favourite_extra_s', 300, 'Favourite drivers: a favourite is asked first if they would reach the pickup at most this many seconds after the driver who would be asked anyway.');
+    await set('favourite_max_asks', 2, 'Favourite drivers: how many of the rider\'s favourites may be asked first for one trip, before the normal order.');
     await set('promo_min_charge_cents', 1000, 'With a promo code the rider still pays at least this (R10).');
     await set('referral_friend_cents', 5000, 'Refer-a-friend: off the friend\'s first trip (R50), paid by FUO.');
     await set('referral_reward_cents', 5000, 'Refer-a-friend: wallet credit for the rider who shared the code, after the friend\'s first paid trip (R50).');

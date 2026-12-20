@@ -209,6 +209,7 @@ export async function exportMyData(ctx: Ctx, user: AuthUser) {
     generatedAt: ctx.now().toISOString(), profile,
     riderProfile: (await q('SELECT * FROM rider_profiles WHERE user_id = $1'))[0] ?? null,
     savedPlaces: await q('SELECT label, address, created_at FROM saved_places WHERE user_id = $1'),
+    favouriteDrivers: await q(`SELECT split_part(u.full_name, ' ', 1) AS driver, f.created_at FROM favourite_drivers f JOIN users u ON u.id = f.driver_id WHERE f.rider_id = $1 ORDER BY f.created_at`),
     trustedContacts: await q('SELECT name, phone, notify_on_sos, share_trips FROM trusted_contacts WHERE user_id = $1'),
     // A driver's drop-off address only once the PIN was verified, as on the trip screen.
     trips: await q(`SELECT ref, status, ride_class, pickup_address,
@@ -245,6 +246,8 @@ export async function deleteMyAccount(ctx: Ctx, user: AuthUser) {
     if (Number(d?.owed ?? 0) > 0) throw conflict('earnings_owed', 'FUO still owes you earnings. We will pay them out first, then you can delete your account.');
     await c.query(`UPDATE users SET full_name = 'Deleted user', first_name = NULL, middle_name = NULL, last_name = NULL, date_of_birth = NULL, gender_description = NULL, phone = NULL, email = $2, email_verified_at = NULL, status = 'banned', deleted_at = now(), photo_key = NULL WHERE id = $1`, [user.id, `deleted+${user.id}@invalid.fuo`]);
     for (const sql of ['DELETE FROM saved_places WHERE user_id = $1', 'DELETE FROM trusted_contacts WHERE user_id = $1', 'DELETE FROM devices WHERE user_id = $1',
+      // Favourite drivers: the person's own list, and their place on other riders' lists (a deleted driver drives no more).
+      'DELETE FROM favourite_drivers WHERE rider_id = $1 OR driver_id = $1',
       'DELETE FROM family_members WHERE owner_id = $1', 'UPDATE payment_methods SET deleted_at = now(), token = NULL WHERE user_id = $1',
       'UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', 'DELETE FROM credentials WHERE user_id = $1',
       `UPDATE identity_documents SET number_enc = 'erased', date_of_birth = NULL, document_key = NULL, selfie_key = NULL WHERE user_id = $1`,

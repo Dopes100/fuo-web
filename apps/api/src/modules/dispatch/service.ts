@@ -3,6 +3,8 @@
  * The search widens in circles (DISPATCH_RINGS_M, e.g. 1.5 → 3 → 5 → 8 → 12 km): a further driver is only asked
  * when no suitable driver in a closer circle is free or every one of them has declined or ignored the trip.
  * Declined or expired -> next driver. 'no_driver' after SEARCH_TIMEOUT_S, or once MAX_DISPATCH_ATTEMPTS drivers declined / ignored it.
+ * Favourite drivers: a free, suitable favourite of the rider who would reach the pickup at most favourite_extra_s after
+ * the driver who would be asked anyway is asked first (at most favourite_max_asks of them per trip).
  * Safe with several API instances: trip rows are locked (FOR UPDATE / SKIP LOCKED) and the
  * database allows only one pending offer per trip and per driver.
  */
@@ -18,7 +20,9 @@ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { ESCORT_OK_SQL } from '../escort/service.js';
 import { rankCandidates, isNight, etaSeconds, Candidate } from './eligibility.js';
 import { assertTransition, newPin } from '../trips/stateMachine.js';
-import { nearby } from '../location/service.js';
+import { nearby, positionsOf } from '../location/service.js';
+import { favouritesFor } from '../favourites/service.js';
+import { getSetting } from '../../lib/settings.js';
 import { zoneAt, recordDemand } from '../hotspots/service.js';
 import { randomInt } from 'node:crypto';
 import { shareTrip } from '../trips/share.js';
@@ -34,11 +38,10 @@ export function rings(ctx: Ctx) {
 }
 const maxRadius = (ctx: Ctx) => rings(ctx)[rings(ctx).length - 1];
 
-async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> {
+async function loadCandidates(ctx: Ctx, c: Tx, trip: any, favourites: string[] = []): Promise<Candidate[]> {
   // Look past busy drivers: in a busy area the nearest 100 may all be on a trip or holding an offer, while free
   // drivers wait a little further out. Take up to 400 from Redis, drop the busy ones, then check the nearest 100 fully.
   let near = await nearby(ctx, { lat: trip.plat, lng: trip.plng }, maxRadius(ctx), 400);
-  if (!near.length) return [];
   if (near.length > 100) {
     const busy = new Set((await many(c, `SELECT driver_id FROM trips WHERE driver_id = ANY($1::uuid[]) AND status IN ('accepted','arrived','in_progress')
       UNION SELECT driver_id FROM trip_offers WHERE driver_id = ANY($1::uuid[]) AND status = 'pending'`, [near.map((n) => n.driverId)])).map((r) => r.driver_id));
@@ -46,8 +49,12 @@ async function loadCandidates(ctx: Ctx, c: Tx, trip: any): Promise<Candidate[]> 
     // and hide a live driver a little further out.
     const quiet = (n: { ageS: number }) => Number(n.ageS > ctx.cfg.LOCATION_STALE_S);
     near = near.filter((n) => !busy.has(n.driverId)).sort((a, b) => quiet(a) - quiet(b)).slice(0, 100);
-    if (!near.length) return [];
   }
+  // The rider's favourite drivers are looked up directly, so one a little further out than that list can still be asked first.
+  const have = new Set(near.map((n) => n.driverId));
+  const fav = await positionsOf(ctx, favourites.filter((id) => !have.has(id)), { lat: trip.plat, lng: trip.plng });
+  near = near.concat(fav.filter((n) => n.distanceM <= maxRadius(ctx)));
+  if (!near.length) return [];
   // Busy drivers and approved documents are read once for the whole list (not once per driver), so the search stays
   // fast even when the tables have just grown and Postgres has no fresh statistics yet.
   const rows = await many(c, `
@@ -106,7 +113,8 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
     if (!trip || trip.status !== 'requested') return null;
     const declined = (await many(c, `SELECT driver_id FROM trip_offers WHERE trip_id = $1 AND status IN ('declined','expired')`, [tripId])).map((r) => r.driver_id);
     const zone = await zoneAt(c, { lat: trip.plat, lng: trip.plng });
-    const cands = await loadCandidates(ctx, c, trip);
+    const favs = new Set(await favouritesFor(c, trip.rider_id));   // empty when the rider turned "favourites first" off
+    const cands = await loadCandidates(ctx, c, trip, [...favs]);
     const needs = {
       rideClass: trip.ride_class, pax: trip.pax, riderGender: trip.rider_gender, womenOnly: !!trip.options.womenOnly,
       declined, pickupZone: zone.zone, isNight: isNight(ctx.now(), ctx.cfg.TIMEZONE), options: trip.options,
@@ -120,8 +128,22 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
       ringM = r;
       if (eligible.length) break;
     }
+    // Favourites first: free, suitable favourites who would reach the pickup at most favourite_extra_s after the driver
+    // who would be asked anyway (anywhere in the search area when nobody else is free), nearest first. Only
+    // favourite_max_asks of them per trip go ahead of the others, so a rider with many favourites never waits long.
+    let first: Candidate[] = [];
+    if (favs.size) {
+      const asked = (await one(c, 'SELECT count(*)::int AS n FROM trip_offers WHERE trip_id = $1 AND favourite', [tripId])).n as number;
+      const maxAsks = Number(await getSetting(c, 'favourite_max_asks', 2));
+      if (asked < maxAsks) {
+        const limitS = eligible.length ? etaSeconds(eligible[0].distanceM) + Number(await getSetting(c, 'favourite_extra_s', 300)) : Infinity;
+        first = rankCandidates(cands.filter((x) => favs.has(x.driverId)), needs, { maxLocationAgeS: ctx.cfg.LOCATION_STALE_S, radiusM: maxRadius(ctx) }).eligible
+          .filter((x) => etaSeconds(x.distanceM) <= limitS).sort((a, b) => a.distanceM - b.distanceM).slice(0, maxAsks - asked);
+      }
+    }
+    const order = [...first, ...eligible.filter((e) => !first.some((f) => f.driverId === e.driverId))];
 
-    if (!eligible.length) {
+    if (!order.length) {
       // Keep searching until SEARCH_TIMEOUT_S has passed or MAX_DISPATCH_ATTEMPTS drivers declined / ignored the trip.
       const attempts = trip.dispatch_attempts + 1;
       const searchingS = (ctx.now().getTime() - new Date(trip.requested_at).getTime()) / 1000;
@@ -136,20 +158,22 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
       await c.query('UPDATE trips SET dispatch_attempts = $2 WHERE id = $1', [tripId, attempts]);
       return null;
     }
-    for (const d of eligible) {
+    for (const d of order) {
       const key = `dispatch:claim:${d.driverId}`;
       if (!(await ctx.redis.set(key, tripId, 'PX', 5000, 'NX'))) continue;   // another booking is offering this driver
       claims.push(key);
       try {
         await c.query('SAVEPOINT offer');
         // Timed by the same clock that expires it (sweep, respond, the driver's offer screen).
-        const offer = await one(c, `INSERT INTO trip_offers (trip_id, driver_id, distance_m, eta_s, expires_at)
-          VALUES ($1,$2,$3,$4, $6::timestamptz + $5 * interval '1 second') RETURNING *`,
-          [tripId, d.driverId, d.distanceM, etaSeconds(d.distanceM), ctx.cfg.OFFER_TIMEOUT_S, ctx.now()]);
+        const favourite = favs.has(d.driverId);
+        const offer = await one(c, `INSERT INTO trip_offers (trip_id, driver_id, distance_m, eta_s, expires_at, favourite)
+          VALUES ($1,$2,$3,$4, $6::timestamptz + $5 * interval '1 second', $7) RETURNING *`,
+          [tripId, d.driverId, d.distanceM, etaSeconds(d.distanceM), ctx.cfg.OFFER_TIMEOUT_S, ctx.now(), favourite]);
         await c.query('RELEASE SAVEPOINT offer');
         assertTransition('requested', 'offered', 'system');
         await c.query(`UPDATE trips SET status = 'offered' WHERE id = $1`, [tripId]);
-        await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'offered',$2)`, [tripId, { driverId: d.driverId, distanceM: d.distanceM, searchRadiusM: ringM }]);
+        await c.query(`INSERT INTO trip_events (trip_id, type, data) VALUES ($1,'offered',$2)`,
+          [tripId, { driverId: d.driverId, distanceM: d.distanceM, searchRadiusM: ringM, ...(favourite ? { favourite: true } : {}) }]);
         return { kind: 'offer' as const, trip, offer };
       } catch (e: any) {
         await c.query('ROLLBACK TO SAVEPOINT offer');
@@ -162,6 +186,7 @@ async function offerOnce(ctx: Ctx, tripId: string, claims: string[]) {
     const t = res.trip;
     await ctx.publish(ch.user(res.offer.driver_id), {
       type: 'offer', offerId: res.offer.id, tripId, expiresAt: res.offer.expires_at, distanceM: res.offer.distance_m, etaS: res.offer.eta_s,
+      favourite: !!res.offer.favourite,   // this rider saved the driver as a favourite
       pickup: { lat: t.plat, lng: t.plng, address: t.pickup_address }, rideClass: t.ride_class, pax: t.pax,
       fareCents: t.fare_cents, waitingFeeCents: t.waiting_fee_cents, platformFeeBps: t.platform_fee_bps, options: t.options,
       earnings: await offerEarnings(ctx.db, res.offer.driver_id, t),

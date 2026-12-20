@@ -172,7 +172,8 @@ export interface Trip {
   riderNeeds?: RiderNeeds | null; languages?: { rider: string; driver: string | null };
   id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;
   pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;
-  driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean; avatarUrl?: string | null } | null;
+  /** favourite: the rider saved this driver as a favourite (rider's view only). */
+  driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean; avatarUrl?: string | null; favourite?: boolean } | null;
   rider?: { name: string };
   /** FUO VIP Escort & Protection: the choices, the provider's decision and the approving company. */
   vip?: any;
@@ -193,7 +194,7 @@ export interface Trip {
     dueAt: string | null; late: boolean; stillOkAsked: boolean; security: 'control_room' | 'recovery' | null;
   } | null;
 }
-export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null; launchOffer?: { feeBps: number; rideNumber: number; rides: number } | null;
+export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; /** The rider saved this driver as a favourite. */ favourite?: boolean; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null; launchOffer?: { feeBps: number; rideNumber: number; rides: number } | null;
   /** Worked out by the server before the driver accepts: fare minus commission, plus the waiting fee (tips and tolls come on top). */
   earnings?: { estimatedCents: number; commissionBps: number; commissionCents: number };
   /** All a driver sees about the rider. Never date of birth, ID, gender or verification details. */

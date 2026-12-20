@@ -96,6 +96,7 @@ export default function TripScreen() {
   const [receipt, setReceipt] = useState<any>(null);
   const [rated, setRated] = useState(false);
   const [tipped, setTipped] = useState(0);
+  const [favBusy, setFavBusy] = useState(false);
   const [err, setErr] = useState('');
   const [details, setDetails] = useState(false);
   const [cxKey, setCxKey] = useState(0);   // > 0: "Cancel ride" in Ride details opened the cancel step
@@ -153,6 +154,17 @@ export default function TripScreen() {
   const live = ['accepted', 'arrived', 'in_progress'].includes(t.status);
   const searching = ['requested', 'offered'].includes(t.status);
 
+  // Favourite driver: saved from this trip, removed by driver. The trip view says whether they already are one.
+  const favName = t.driver?.name.split(' ')[0] ?? 'your driver';
+  const toggleFav = async () => {
+    const d = t.driver;
+    if (!d || favBusy) return;
+    setFavBusy(true);
+    try {
+      if (d.favourite) await api('DELETE', `/v1/me/favourite-drivers/${d.id}`); else await api('POST', '/v1/me/favourite-drivers', { tripId: t.id });
+      setT((x) => (x?.driver ? { ...x, driver: { ...x.driver, favourite: !d.favourite } } : x));
+    } catch (e) { setErr(errMsg(e)); } finally { setFavBusy(false); }
+  };
   const header = (
     <>
       <ConnectionBanner />
@@ -272,6 +284,21 @@ export default function TripScreen() {
               </Pressable>
             ))}</Row>
             <T v="xs">Tap a star: 1 is poor, 5 is excellent.</T>
+          </Card>
+        ) : null}
+        {t.status === 'completed' && t.driver ? (
+          <Card>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T v="h3">{t.driver.favourite ? `${favName} is a favourite driver` : `Ride with ${favName} again?`}</T>
+                <T v="xs">{t.driver.favourite ? 'Your trips go to them first when they’re free and close by.' : 'Tap the heart to save them as a favourite. Your trips go to them first when they’re free and close by.'}</T>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: !!t.driver.favourite, busy: favBusy }}
+                accessibilityLabel={t.driver.favourite ? `Remove ${favName} from your favourite drivers` : `Save ${favName} as a favourite driver`} onPress={toggleFav}
+                style={{ width: 52, height: 52, borderRadius: radius.pill, borderWidth: 1, borderColor: t.driver.favourite ? c.acc : c.line, alignItems: 'center', justifyContent: 'center', backgroundColor: c.pan, opacity: favBusy ? 0.6 : 1 }}>
+                <T v="h2" color={t.driver.favourite ? c.acc : c.mut}>{t.driver.favourite ? '♥' : '♡'}</T>
+              </Pressable>
+            </Row>
           </Card>
         ) : null}
         {t.status === 'completed' ? <Button title="Left something behind? Get help" kind="ghost" onPress={() => router.push(`/help/new?category=lost&tripId=${t.id}`)} /> : null}

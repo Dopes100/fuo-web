@@ -35,7 +35,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `GET` | `/v1/me` | My account, roles and rider preferences; `email_verified` says whether my email is confirmed |
 | `POST` | `/v1/me/email/code` | Send a 6-digit code to my email to confirm it (also sent when the email changes). Only a confirmed email can be used for email sign-in. `{ alreadyConfirmed: true }` if it is confirmed already |
 | `POST` | `/v1/me/email/verify` | Confirm my email with `{ code }` |
-| `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences. Also `chatLang` (the language chat is translated into for me: any code from `/v1/languages`, e.g. `sn` Shona, `zh` Chinese; `null` = same as the app language) and `access` (`{ blind, guideDog, hearing }`: what my driver is told before pickup) |
+| `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences. Also `chatLang` (the language chat is translated into for me: any code from `/v1/languages`, e.g. `sn` Shona, `zh` Chinese; `null` = same as the app language) and `access` (`{ blind, guideDog, hearing }`: what my driver is told before pickup), and `favouritesFirst` (`true`/`false`: offer my trips to my favourite drivers first; on by default) |
 | `GET` | `/v1/languages` | The 40 chat languages, and `translation: true/false` (whether a translation service is connected) |
 | `GET` | `/v1/me/contacts` | Trusted contacts (get an SMS when I press SOS) |
 | `POST` | `/v1/me/contacts` | Add a trusted contact |
@@ -43,6 +43,9 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `GET` | `/v1/me/places` | Saved places (Home, Work, ...) |
 | `POST` | `/v1/me/places` | Save a place |
 | `DELETE` | `/v1/me/places/{id}` | Delete a saved place |
+| `GET` | `/v1/me/favourite-drivers` | My favourite drivers: `{ first, max, drivers: [{ driverId, name, rating, vehicle, colour, avatarUrl, tripsTogether, savedAt, available }] }`. Never a location or online status |
+| `POST` | `/v1/me/favourite-drivers` | Save the driver of one of my trips as a favourite: `{ tripId }`. The trip must have started. Saving twice changes nothing |
+| `DELETE` | `/v1/me/favourite-drivers/{driverId}` | Remove a favourite driver |
 | `POST` | `/v1/me/devices` | Register this phone for push notifications |
 
 ## Verification & privacy
@@ -452,3 +455,22 @@ The reviewers' check-up found 90 problems; all are fixed and each has an automat
 - **Network** endpoints answer `403` for driver applicants until they are approved.
 - **Live connection** (`/v1/ws`): messages are at most 16 KB (bigger ones close the connection with code 1009). Drivers' connections are pinged every 20 s; the phone's answer keeps a parked, online driver matchable. Signing out, a ban, or a removed role closes the connection with code 4401 and reason `signed out`; an expired or refused token closes it with 4401 and `bad token`. Send nothing but the sign-in message until the server answers `ready`.
 
+## Favourite drivers (added 20 December 2026)
+
+A rider saves the driver of a trip they took (`POST /v1/me/favourite-drivers` with `{ tripId }`). FUO then offers their next trips to a favourite first when that driver is:
+
+- online, free and allowed to take the trip (the same checks as every offer: approval, documents, ride class, seats, FUO Women, child seat, pets and the rest), and
+- able to reach the pickup at most `favourite_extra_s` (default 300 s, 5 minutes) after the driver who would be asked anyway. When nobody else is free, a favourite anywhere in the search area (12 km) is asked.
+
+At most `favourite_max_asks` (default 2) favourites go ahead of the usual order on one trip. A favourite who declines or does not answer is not asked again; the search goes on as usual. The rider turns this off with `PATCH /v1/me` `{ favouritesFirst: false }`.
+
+Response changes:
+
+- `GET /v1/driver/offer` and the realtime `offer` event: `favourite: true` when the offer went to this driver because the rider saved them.
+- `GET /v1/trips/{id}` for the rider: `driver.favourite` (`true`/`false`). Drivers do not get this field.
+- `GET /v1/me` returns `favourites_first`; *Download my data* lists `favouriteDrivers`.
+
+| Error code | HTTP | When |
+|---|---|---|
+| `not_ridden_yet` | 409 | Saving a driver from a trip that has no driver yet or has not started |
+| `favourites_full` | 409 | Saving a 21st favourite driver |
