@@ -15,8 +15,9 @@ import network from './sections/network.js';
 import company from './sections/company.js';
 import audit from './sections/audit.js';
 import vehicles from './sections/vehicles.js';
+import rewards from './sections/rewards.js';
 
-const SECTIONS = [control, drivers, verifications, helpdesk, payments, getaway, prelaunch, users, risk, network, vehicles, company, audit];
+const SECTIONS = [control, drivers, verifications, helpdesk, payments, rewards, getaway, prelaunch, users, risk, network, vehicles, company, audit];
 const STAFF_ROLES = ['admin', 'security', 'support', 'analyst', 'corporate_admin'];
 
 const $app = document.getElementById('app');
@@ -27,7 +28,7 @@ let badgeTimer = null;
 const badges = {};
 
 // ---------- Approval code (step-up) for sensitive actions ----------
-const STEP_UP_WHAT = { role: 'staff role change', refund: 'refund', payout: 'payout', commission: 'commission change', bank_account: 'payout account check', dispute: 'dispute decision', phone: 'phone number change' };
+const STEP_UP_WHAT = { role: 'staff role change', refund: 'refund', payout: 'payout', commission: 'commission change', bank_account: 'payout account check', dispute: 'dispute decision', phone: 'phone number change', campaign: 'reward campaign change or credit return' };
 api.onStepUp(async (action) => {
   const what = STEP_UP_WHAT[action] || 'sensitive action';
   let ch = await api.post('/v1/admin/step-up', { action });
@@ -165,6 +166,7 @@ async function refreshBadges() {
   if (has('admin', 'support')) jobs.push(api.get('/v1/support/queue?status=open').then((l) => { badges.helpdesk = l.length; }).catch(() => {}));
   if (has('admin')) jobs.push(api.get('/v1/admin/drivers?status=pending').then((l) => { badges.drivers = l.length; }).catch(() => {}));
   if (has('admin', 'analyst')) jobs.push(api.get('/v1/admin/risk-reports').then((l) => { badges.risk = l.length; }).catch(() => {}));
+  if (has('admin', 'analyst')) jobs.push(api.get('/v1/admin/rewards/flags?status=open&limit=1').then((l) => { badges.rewards = l.total; }).catch(() => {}));
   await Promise.all(jobs);
   const nav = document.getElementById('sec-nav');
   if (nav && api.getSession()) {

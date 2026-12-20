@@ -10,6 +10,7 @@ import { audit } from '../../lib/audit.js';
 import { requireStepUp } from '../../lib/stepup.js';
 import { post } from './ledger.js';
 import { setStatus } from './holds.js';
+import { onDisputeWon } from '../rewards/service.js';
 
 const n = (v: unknown) => Number(v ?? 0);
 const range = (from?: string, to?: string) => [from ?? '1970-01-01', to ?? '2999-01-01'];
@@ -171,6 +172,8 @@ export async function closeDispute(ctx: Ctx, admin: AuthUser, id: string, outcom
     await c.query(`UPDATE payment_disputes SET status = $2, reason = $3, closed_at = now() WHERE id = $1`, [id, outcome, note]);
     await c.query(`UPDATE payment_intents SET status = $2 WHERE id = $1`, [d.payment_intent_id, outcome === 'won' ? 'succeeded' : 'chargeback']);
     if (d.trip_id) await setStatus(c, d.trip_id, outcome === 'won' ? 'payment_successful' : 'chargeback', 'admin', { disputeId: id, outcome }, null, cents);
+    // Founding Riders: FUO won, so the trip counts again (and may unlock the reward).
+    if (d.trip_id && outcome === 'won') await onDisputeWon(c, d.trip_id, ctx.now());
     await audit(c, admin, `payment.dispute_${outcome}`, 'payment_dispute', id, { cents, note });
     return { id, status: outcome };
   });

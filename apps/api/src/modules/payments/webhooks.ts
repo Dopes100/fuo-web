@@ -18,6 +18,7 @@ import { rands } from '../../lib/money.js';
 import { post } from './ledger.js';
 import { MSG, applyAuthResult, failTripForPayment, setStatus, settleTrip, retryFee } from './holds.js';
 import { finishRefund, releaseRefundReserve } from './service.js';
+import { onTripDisputed } from '../rewards/service.js';
 
 export function webhookRoutes(app: FastifyInstance, ctx: Ctx) {
   app.register(async (inst) => {
@@ -128,6 +129,8 @@ async function apply(ctx: Ctx, e: GatewayEvent): Promise<string> {
         if (!d) return;
         await c.query('UPDATE payment_intents SET status = $2 WHERE id = $1', [pi.id, e.kind === 'chargeback' ? 'chargeback' : 'disputed']);
         if (pi.trip_id) await setStatus(c, pi.trip_id, e.kind === 'chargeback' ? 'chargeback' : 'disputed', 'gateway', { disputeId: d.id, cents }, pi.hold_id, cents);
+        // Founding Riders: a disputed trip stops counting towards the reward (after unlock, the reward is paused for review).
+        if (pi.trip_id) await onTripDisputed(c, pi.trip_id);
         // The bank took the money back: book it so the ledger matches the gateway statement.
         if (e.kind === 'chargeback') await post(c, { kind: 'chargeback', refType: 'payment_intent', refId: pi.id, idempotencyKey: `chargeback:${pi.id}`, memo: 'Chargeback by the cardholder’s bank',
           lines: [{ account: 'chargebacks', cents }, { account: 'gateway_clearing', cents: -cents }] });

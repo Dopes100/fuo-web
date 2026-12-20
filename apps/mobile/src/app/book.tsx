@@ -7,6 +7,7 @@
  * Quick options in step 1 and 2: Plan my trips, Courier my package, Trip for someone.
  */
 import { PromoField } from '../promo';
+import { useRewards, RewardCreditRow } from '../rewards';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, View, Pressable, Text, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -99,6 +100,10 @@ export default function Book() {
   const [q, setQ] = useState('');
   const [promo, setPromo] = useState<string | null>(null);
   const [promoOff, setPromoOff] = useState(0);
+  // Founding Rider reward credit, once unlocked: used for this ride unless the rider turns it off. The server decides
+  // how much is set aside when the ride is booked; the card or FUO Wallet covers the rest.
+  const rewards = useRewards();
+  const [useCredit, setUseCredit] = useState(true);
   const nearRef = useRef<{ lat: number; lng: number } | null>(null);
   const [results, setResults] = useState<Found[]>([]);
   const [searching, setSearching] = useState(false);
@@ -282,6 +287,11 @@ export default function Book() {
   const vipNeed = vipQuote?.vip ? (vipQuote.vip.needsQuote.length ? 'quote' : vipQuote.vip.needsApproval.length ? 'approve' : '') : '';
   const vipCarOk = !ownCar(vip) || (escort.car.length >= 2 && escort.registration.length >= 4);
   const cta = chosen ? `${when ? 'Schedule' : PARCEL.includes(sel) ? 'Choose' : "Let's go with"} ${chosen.name}` : '';
+  // Reward credit is for rides the rider pays for themselves: not VIP Escort, day hire, company or split rides.
+  const credit = rewards.data?.reward?.spendableCents ?? 0;
+  const creditOk = credit > 0 && !!chosen && sel !== 'escort' && !(chosen as any)?.hire && !orgId && !split?.length;
+  const payCents = chosen ? Math.max(0, chosen.totalCents - (promo ? promoOff : 0)) : 0;
+  const creditUse = creditOk && useCredit ? Math.min(credit, payCents) : 0;
   const serviceName = { women: 'FUO Women · woman driver', assist: 'FUO Assist · help in and out', pets: 'FUO Pets · +R25' }[service as 'women'];
 
   const book = async (vipMode?: 'now' | 'scheduled' | 'quote') => {
@@ -316,6 +326,7 @@ export default function Book() {
         parcel: isParcel ? pc : null,
         routeChoice,
         ...(promo ? { promoCode: promo } : {}),
+        ...(creditOk && useCredit ? { useReward: true } : {}),
       });
       router.replace(`/trip/${t.id}`);
     }
@@ -471,6 +482,7 @@ export default function Book() {
         <Chip label={showOpts ? 'Fewer options' : 'Options'} on={showOpts} onPress={() => setShowOpts(!showOpts)} />
       </Row>
       {chosen && sel !== 'escort' && !orgId && !split?.length ? <PromoField quoteId={chosen.quoteId} fareTotal={chosen.fareCents} onChange={(code, off) => { setPromo(code); setPromoOff(off); }} /> : null}
+      {creditOk ? <RewardCreditRow creditCents={credit} priceCents={payCents} on={useCredit} onChange={setUseCredit} rest={pm?.methods?.length ? 'on your card' : 'from your FUO Wallet'} /> : null}
       {stops.map((s, i) => (
         <Row key={i} style={{ justifyContent: 'space-between' }}>
           <T v="sm" numberOfLines={1} style={{ flex: 1 }}>{`Stop ${i + 1}: ${s.address}`}</T>
@@ -568,7 +580,7 @@ export default function Book() {
                 <Button title="Request Custom Quotation" kind={vipNeed === 'quote' ? 'pri' : 'ghost'} onPress={() => book('quote')} busy={busy} disabled={!vipCarOk} />
               </>
             ) : (
-            <Button title={cta} right={R(chosen.totalCents - (promo ? promoOff : 0))} onPress={() => book()} busy={busy}
+            <Button title={cta} right={R(payCents - creditUse)} onPress={() => book()} busy={busy}
               disabled={sel === 'dmc' && (dmc.car.length < 2 || dmc.registration.length < 4)} />
             )}
             </View>

@@ -12,6 +12,7 @@
  *   platform_revenue        revenue    FUO's commission (the 20%)
  *   gateway_fees            expense    card fees, paid by FUO, never by the driver
  *   promotions              expense    vouchers / wallet credits given by FUO
+ *   reward_credit           expense    Founding Riders reward credit used on trips (FUO pays the driver's full share)
  *   getaway_held:B          liability  FUO Getaway payments for booking B, held until the holiday is delivered
  */
 import type { Q } from '../../db/pool.js';
@@ -35,6 +36,7 @@ const SYSTEM: Record<string, [AccountKind, string]> = {
   platform_revenue: ['revenue', 'FUO platform fee (commission)'],
   gateway_fees: ['expense', 'Card gateway fees'],
   promotions: ['expense', 'Promotions and vouchers'],
+  reward_credit: ['expense', 'Reward credit used on trips (Founding Riders): FUO pays the driver’s normal share'],
   chargebacks: ['expense', 'Chargebacks lost'],
   driver_adjustments: ['expense', 'Manual driver adjustments (bonuses, corrections)'],
 };
@@ -116,15 +118,18 @@ export function tripPaymentLines(p: { fareCents: number; waitingFeeCents: number
   /** Promo code: FUO pays this part of the fare (Dr promotions); the driver's share is still on the full fare. */
   discountCents?: number;
   /** Part of the fare the rider could not pay yet (booked to rider_receivable:<rider>, settled by "Pay now"). */
-  owed?: { riderId: string; cents: number } }): Posting[] {
+  owed?: { riderId: string; cents: number };
+  /** Reward credit (Founding Riders): FUO pays this part (Dr reward_credit); the driver's share is still on the full fare. */
+  rewardCents?: number }): Posting[] {
   const s = splitFare(p.fareCents, p.platformFeeBps, p.waitingFeeCents);
   const total = p.fareCents + p.waitingFeeCents;
   const src = p.source.kind === 'card' ? 'gateway_clearing' : p.source.kind === 'wallet' ? `rider_wallet:${p.source.riderId}` : `corporate_receivable:${p.source.orgId}`;
-  const others = p.split?.othersCents ?? 0, disc = p.discountCents ?? 0, owe = p.owed?.cents ?? 0;
+  const others = p.split?.othersCents ?? 0, disc = p.discountCents ?? 0, owe = p.owed?.cents ?? 0, rw = p.rewardCents ?? 0;
   const lines: Posting[] = [
-    { account: src, cents: total - others - disc - owe },
+    { account: src, cents: total - others - disc - owe - rw },
     ...(owe ? [{ account: `rider_receivable:${p.owed!.riderId}`, cents: owe }] : []),
     ...(disc ? [{ account: 'promotions', cents: disc }] : []),
+    ...(rw ? [{ account: 'reward_credit', cents: rw }] : []),
     ...(others ? [{ account: `split_receivable:${p.split!.tripId}`, cents: others }] : []),
     { account: `driver_payable:${p.driverId}`, cents: -s.driverTotal },
     { account: 'platform_revenue', cents: -s.platformFee },

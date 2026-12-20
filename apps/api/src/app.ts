@@ -37,6 +37,7 @@ import { prelaunchRoutes } from './modules/prelaunch/routes.js';
 import { websiteRoutes } from './modules/website/routes.js';
 import { getawayRoutes } from './modules/getaway/routes.js';
 import { favouriteRoutes } from './modules/favourites/routes.js';
+import { rewardRoutes } from './modules/rewards/routes.js';
 import { metricsText } from './lib/metrics.js';
 import { LOGO_PNG } from './lib/brand.js';
 
@@ -89,6 +90,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
   webhookRoutes(app, ctx);
   getawayRoutes(app, ctx);
   favouriteRoutes(app, ctx);
+  rewardRoutes(app, ctx);
   vehicleLibraryRoutes(app, ctx);
   prelaunchRoutes(app, ctx);
   websiteRoutes(app, ctx);

@@ -20,7 +20,9 @@ const STATUS_TEXT: Record<string, string> = {
   authorisation_released: 'Hold released', refund_pending: 'Refund on its way', partially_refunded: 'Partly refunded', fully_refunded: 'Refunded',
   disputed: 'Under review with your bank', chargeback: 'Reversed by your bank',
 };
-export const paymentStatusText = (s?: string | null) => (s ? STATUS_TEXT[s] ?? s : '');
+/** Paid with reward credit alone: no card hold, so the hold wording becomes the credit's. */
+const CREDIT_TEXT: Record<string, string> = { authorised: 'Reward credit set aside', authorisation_released: 'Reward credit returned', trip_in_progress: 'Trip in progress' };
+export const paymentStatusText = (s?: string | null, creditOnly = false) => (s ? (creditOnly ? CREDIT_TEXT[s] : undefined) ?? STATUS_TEXT[s] ?? s : '');
 
 /** "Learn more" under the card on the booking screen: what a card reservation (pre-authorisation) is. */
 export function HoldInfoSheet({ onClose }: { onClose: () => void }) {
@@ -75,7 +77,7 @@ export function BankCheckCard({ action, onDone }: { action: { holdId: string; ur
 type Receipt = { number: string; kind: string; data: any; created_at: string; emailed_at: string | null };
 const KIND: Record<string, string> = { trip: 'Trip receipt', additional_payment: 'Additional payment', refund: 'Refund', cancellation_fee: 'Cancellation fee' };
 
-export function TripMoneyCard({ tripId, status }: { tripId: string; status?: string | null }) {
+export function TripMoneyCard({ tripId, status, creditOnly }: { tripId: string; status?: string | null; creditOnly?: boolean }) {
   const { c } = useTheme();
   const [list, setList] = useState<Receipt[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -87,7 +89,7 @@ export function TripMoneyCard({ tripId, status }: { tripId: string; status?: str
   if (!status && !list?.length) return null;
   return (
     <Card>
-      <Row style={{ justifyContent: 'space-between' }}><T v="h3">Payment</T><T v="sm" color={c.mut}>{paymentStatusText(status)}</T></Row>
+      <Row style={{ justifyContent: 'space-between' }}><T v="h3">Payment</T><T v="sm" color={c.mut}>{paymentStatusText(status, creditOnly)}</T></Row>
       {list?.map((r) => (
         <View key={r.number} style={{ gap: 4, paddingTop: 6 }}>
           <Row style={{ justifyContent: 'space-between' }}>

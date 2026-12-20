@@ -79,6 +79,8 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       vipMode: z.enum(['now', 'scheduled', 'quote']).optional(),
       /** Promo or refer-a-friend code; FUO pays the discount. */
       promoCode: z.string().trim().min(4).max(24).optional(),
+      /** Founding Riders: pay with unlocked reward credit first (FUO pays it); the card or FUO Wallet pays any rest. */
+      useReward: z.boolean().optional(),
       parcel: z.object({ role: z.enum(['sending', 'receiving']), name: z.string().trim().min(1).max(80), phone: Phone,
         share: z.array(z.enum(['sms', 'whatsapp'])).min(1).max(2).default(['sms', 'whatsapp']) }).nullish(),
       /** Route lock: the road the rider chose (POST /v1/routes/options). Leaving it raises the alarm. Fare is unchanged. */

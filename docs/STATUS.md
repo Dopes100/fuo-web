@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 19 December 2026. Read this before planning work.
+Last updated: 20 December 2026. Read this before planning work.
 
 **In one line:** all the features of the prototype now have server code, database tables, app screens and automated tests. What is left needs FUO itself: contracts and keys for the outside providers (card payments, SMS, road maps, ID checks, calls, WhatsApp, flights, bank payouts), app store accounts, legal documents and an outside security test. Until the keys are added, those providers run in **test mode**.
 
@@ -15,11 +15,11 @@ Labels used here:
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | **504 / 504 pass** (20 Dec 2026) against PostgreSQL 16 + PostGIS and Redis 7 (66 test files, including the 11 favourite-driver tests, the 11 double-charge tests for the rarer payments, the 7 Claude-language tests, the 4 road-distance fallback tests, the reviewers' 36 check-up files, all passing (see *Check-up fixes*), the 19 rider-verification tests, the 18 dynamic-pricing tests, the 17 payment tests (hold, capture lower / equal / higher, 3-D Secure, declines, refunds, receipts, webhooks, disputes, cash, admin finance, reconciliation, fraud flags), the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
+| Automated tests (`npm test`) | **535 / 535 pass** (20 Dec 2026) against PostgreSQL 16 + PostGIS and Redis 7 (67 test files, including the 31 Founding Riders Rewards tests, the 11 favourite-driver tests, the 11 double-charge tests for the rarer payments, the 7 Claude-language tests, the 4 road-distance fallback tests, the reviewers' 36 check-up files, all passing (see *Check-up fixes*), the 19 rider-verification tests, the 18 dynamic-pricing tests, the 17 payment tests (hold, capture lower / equal / higher, 3-D Secure, declines, refunds, receipts, webhooks, disputes, cash, admin finance, reconciliation, fraud flags), the 8 operational-reliability situations (driver cancels, internet lost and back, late driver swapped by the rider or automatically with a free cancel, GPS filtering, SOS sent twice, payment failed and paid again),  the vehicle library (photo per make, model and colour; exact-match rule; admin upload, replace, turn off; missing-photo list; blueprints: the white Corolla painted in 12 colours, the silver one on a real Economy trip with Naledi, white-only, same model only, a painted photo never replaces a real one), route lock (choose the road, change it on the way, the 20-second check, SOS when there is no answer, 1 km off or the phones go silent), chat in any language, saying the destination in other languages, rider access needs (blind, guide dog, deaf), cancellation fees and reasons, promo codes and referrals, change destination, heading home, and messaging the driver after a trip) |
 | Test server and full trip check (19 Dec) | Installed with `deploy/test-server/install.sh` in Docker here: the full trip check passed **21/21** inside the server and through HTTPS. Not yet run on a cloud server or on phones (see *Test server, full trip check and live test*) |
 | Every API endpoint has a test | Yes. The endpoints in [API.md](API.md), including the 6 added on 15 December (promos, referral, change destination, heading home), are each called at least once by the tests. |
 | Price rules vs the prototype | 4,980 of 5,000 random trips give the same price. The other 20 differ by **50 cents**: the prototype's decimal rounding drops exact halves; the server rounds them correctly. |
-| Database | All 39 migrations apply to an empty database. Demo data loads, and loads again safely. |
+| Database | All 40 migrations apply to an empty database. Demo data loads, and loads again safely. |
 | API type-check and build | Clean |
 | Docker | **Verified.** The API image builds; in the container the migrations and demo data ran, `/health` was green, and a smoke test passed (sign-in, file upload, place search, voice match, 12 prices, `/docs`). This found and fixed one real bug (the container crashed looking for a development-only log formatter). Note: where this was made, the build needed the sandbox's proxy certificate added; on a normal machine `docker compose up --build` needs nothing extra. |
 | Booking load test (15 Dec) | `apps/api/scripts/booking-load-test.ts`: 6,000 bookings at 100 a second with 1,000 drivers online, p95 86 ms; 3,000 at the same instant, all booked; **0 errors, no double offers or double trips**. Found and fixed 4 real problems. See *Operational reliability* below. |
@@ -320,6 +320,7 @@ Notes:
 | Verifications | admin, support | ID photo and selfie side by side; ID number masked; warning when the same ID is on another account; approve / reject |
 | Help desk | support, admin | Ticket queue, conversation, reply, resolve/close/reopen, mark lost item returned |
 | Payments | admin | Ledger check, FUO fee change (with reason), refunds, payout batches, bank CSV, mark batch paid |
+| Promotions and Rewards | admin, analyst (read only) | Founding Riders Rewards: campaign settings, make live or pause (SMS code), riders and their progress, credit history, pause or cancel a reward, give back credit, suspicious activity, figures and a check against the ledger |
 | Getaway | admin, support | Holiday bookings by status, what is paid, replace the driver in an emergency |
 | Pre-registrations | admin, analyst | Website sign-ups: counts by role and place, last 7 days; search and filters, CSV for launch invitations, status, delete (analyst sees the counts only) |
 | Users and trips | admin | Search, suspend/ban/reactivate, staff roles (granting one asks for the SMS approval code; removing one applies at once), recent trips with a Refund button |
@@ -456,6 +457,33 @@ A rider saves a driver they trust. When that driver is free and close by, the ri
 | **Settings** (admin): `favourite_extra_s` (300 seconds) and `favourite_max_asks` (2). Migration 039 | ✅ |
 | **Not done** | ⚪ not yet tried on real phones. Riders get no message when a favourite is nearby (riders are never told where drivers are) |
 
+## FUO Founding Riders Rewards (20 December 2026)
+
+The first 1,000 verified riders get **R150 promotional credit** in their FUO Wallet. It stays locked until they complete **25 qualifying paid rides** within 60 days, unlocks automatically straight after the 25th, and can then be used on rides for 60 days. No deposit or fee. Promotional credit cannot be withdrawn, transferred or exchanged for cash.
+
+Giving or unlocking a reward is an **entry in FUO's own books** (migration 040): no bank transfer, card or payment-gateway transaction. Real money only moves when credit pays for a ride: the driver gets their normal earnings and FUO pays for the credit from company funds. Every balance and every rule is worked out on the server; the apps can only read them.
+
+**The campaign starts as a draft.** Nobody gets a reward until an administrator checks the settings and makes it live in the staff console (*Promotions and Rewards*), which asks for an SMS code.
+
+| What | State |
+|---|---|
+| **Launch settings** (changeable in the console): 1,000 riders, R150 each, 25 rides, R150,000 maximum, R50 minimum fare, 60 days to do the rides, 60 days to use the credit. Fair-use limits: at most 4 rides a day and 5 with the same driver count; rides under 1 km or 3 minutes don't. Once riders have joined, the amount, the number of rides and the 60 days can't change (a new campaign is needed) | ✅ server tests |
+| **Joining**: a rider who verifies their identity while the campaign is live gets R150 **locked** in the same database transaction. A rider verified before the launch joins the next time they open the app. The test checks that the payment gateway gets no call | ✅ server tests |
+| **One reward per person**: the reward is tied to the verified ID number (stored as a keyed hash). A second account with the same ID number gets nothing, even after staff approve it. FUO staff accounts can't take part | ✅ server tests |
+| **The 1,000-rider limit is enforced by the database**: places are taken with one atomic update, and database rules refuse more riders than the limit or more money than the budget. In the test, 8 riders join at the same moment for 3 places: exactly 3 get the reward. The database also refuses a balance that doesn't add up, a changed or deleted credit movement, and a second reward for the same rider | ✅ server test |
+| **Which rides count** (decided on the server only): completed and paid, with at least R50 paid by the rider by card or FUO Wallet (tips, promo discounts and reward credit don't count), not company-paid, within the 60 days. Each ride is checked once, and the reason is kept when it doesn't count (the rider sees it in Wallet) | ✅ server tests |
+| **Refunds, failed payments and disputes**: a small refund keeps the ride counting; once the rider has paid less than R50 it stops counting. A disputed payment stops the ride counting, and it counts again if FUO wins. A ride whose card payment failed counts only once the rider pays | ✅ server tests |
+| **Fraud and rider-driver collusion**: the daily and same-driver limits; very short rides and the same pair again and again are flagged; a ride where the driver is the rider (same verified ID) doesn't count and pauses the reward. Staff review flags in *Suspicious activity*: clear them or cancel the reward | ✅ server tests |
+| **Unlocking**: the 25th qualifying ride unlocks the R150 in the same transaction. The Wallet updates at once, a push says *Congratulations! Your R150 reward is unlocked.*, and the popup shows once | ✅ server tests |
+| **Paying with the credit**: a whole ride (no card hold at all) or credit plus card or FUO Wallet (the credit pays first; the hold is only for the rest). The credit is set aside when the ride is booked, and what isn't needed goes back after the ride or if it is cancelled. Not for company rides, split fares, FUO VIP Escort or day hire | ✅ server tests |
+| **Driver settlement**: the driver's share is worked out on the **full fare** as usual (80%, or 90% during their launch offer), so the promotion never reduces it. FUO pays the credit part (ledger expense `reward_credit`); it goes into the driver's normal earnings balance, which the usual payouts pay. Receipts show *Paid with FUO reward credit* | ✅ server tests; the ledger stays balanced |
+| **Giving credit back** (e.g. after a complaint): staff return the credit used on a ride; FUO and the driver each give back their part, like a refund. Above the daily refund limit an SMS code is needed | ✅ server test; console browser run |
+| **Expiry and account deletion**: locked credit expires at the qualification deadline; unlocked credit gets a reminder a week before it expires. Deleting an account cancels unused credit; *Download my data* lists the reward | ✅ server tests |
+| **Staff console: Promotions and Rewards**: campaigns and their settings, make live or pause (SMS code), riders with search and filters, each rider's credit history and rides checked, pause or cancel a reward, give back credit, suspicious activity, and the figures (riders joined; locked, unlocked, used and expired rewards; promotional spend; driver earnings FUO pays; a check against the ledger). Admin can change, analyst can only read; every change is in the audit log | ✅ server tests; browser run against the live API: 52 checks pass and 5 on a re-check, 0 page errors |
+| **App** (Android, iOS, web from one code base): the welcome popup with FUO's exact words after verification, a compact progress line on the home screen, the reward section in Wallet (balances, Founding Rider status, rides done with a bar, rides left, deadline or expiry date, rides checked, history, terms and conditions), the *Use reward credit* switch when booking, the receipt line and the unlock popup | ✅ browser version of the app against the live API: 34 + 15 checks. ⚪ not yet on real phones |
+| **Demo**: the same journey in the clickable demo, with two shortcuts labelled *demo* (+1 and +12 rides) | ✅ 80 checks, 0 page errors |
+| **Not done** | ⚪ not yet on real phones, with a real payment gateway or with the real ID-check provider (all in test mode). The pushes need FUO's Expo project (see *Mobile app*). 🔴 The campaign is not live: see the checklist below |
+
 ## Before launch: checklist
 
 - [ ] Production `.env` (the server refuses development values, see SETUP.md)
@@ -475,3 +503,4 @@ A rider saves a driver they trust. When that driver is free and close by, the ri
 - [ ] Pen test, load test on production hardware, backup restore test
 - [ ] POPIA documents and legal review
 - [ ] Native-speaker review of translations
+- [ ] Founding Riders Rewards: after the two-phone live test, an administrator checks the settings and makes the campaign live in the staff console (needs the SMS code)

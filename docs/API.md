@@ -474,3 +474,64 @@ Response changes:
 |---|---|---|
 | `not_ridden_yet` | 409 | Saving a driver from a trip that has no driver yet or has not started |
 | `favourites_full` | 409 | Saving a 21st favourite driver |
+
+## Founding Riders Rewards (added 20 December 2026)
+
+Promotional reward credit for the first verified riders (R150, locked until 25 qualifying paid rides; see STATUS.md). Riders can only **read** their reward and dismiss its popups: every balance is changed by the server alone. Giving and unlocking a reward are internal ledger entries; no bank, card or gateway call is made.
+
+**Rider**
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/v1/me/rewards` | The rider's reward, the popup to show (if any), the terms and the wallet balance. A verified rider who has no reward yet joins here if a campaign is live and has room |
+| POST | `/v1/me/rewards/seen` | `{ popup: 'welcome' \| 'unlocked' }`: the popup was shown; it is not shown again |
+
+`GET /v1/me/rewards` returns `{ reward, popup, terms, walletCents }`. `reward` is `null` before the rider joins, otherwise:
+
+- `status` (`locked`, `available`, `used`, `expired`, `forfeited`) and `statusLabel` (*Locked Reward*, *Available Reward*, ...), `foundingRider`, `onHold`
+- `amountCents` (the amount to show), `allocationCents`, `lockedCents`, `availableCents`, `reservedCents` (set aside for a ride under way), `redeemedCents`, `expiredCents`, `spendableCents` (what can pay for a ride now)
+- `qualifyingTrips`, `requiredTrips`, `remainingTrips`, `progressText` (*12/25 rides completed.*), `nextText` (*Complete 13 more rides to unlock your R150 reward.*)
+- `enrolledAt`, `qualifyBy` (deadline), `unlockedAt`, `expiresAt`
+- `history`: `[{ kind, label, cents, tripRef, at }]` (added, unlocked, used on a ride, returned, given back, expired, cancelled)
+- `trips`: `[{ tripRef, counted, status, reason, paidCents, at }]`: every ride checked and, when it didn't count, why
+
+`popup` uses FUO's exact words: `{ kind: 'welcome', title, lines, buttons }` or `{ kind: 'unlocked', title, body }`, or `null`.
+
+**Booking and paying with credit**
+
+- `POST /v1/trips` takes `useReward: true` to pay with unlocked credit. The credit is set aside when the payment hold is placed (fare plus 25% for fare changes); the card or FUO Wallet hold is only for the rest, and there is no card hold when the credit covers it all. What isn't needed goes back after the ride or when it is cancelled.
+- `GET /v1/trips/{id}` and `GET /v1/trips/{id}/payment` for the rider: `reward: { reservedCents, usedCents }`; `paidWith` reads *FUO reward credit* or *FUO reward credit + Visa •••• 4242*. Drivers never get this field.
+- Receipts: `rewardCreditCents` and the line *Paid with FUO reward credit*.
+- The driver's share is worked out on the full fare as usual. Ledger: Dr `reward_credit` (FUO's promotional expense), Cr `driver_payable` and `platform_revenue`.
+- Realtime, on the rider's channel: `{ type: 'reward', what: 'updated' | 'unlocked' | 'released' | 'restored' }`. Pushes: `reward.welcome`, `reward.unlocked`, `reward.expiring` (a week before), `reward.expired`, `reward.restored`.
+
+**Staff** (read: admin, analyst; change: admin; every change is audited)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/v1/admin/rewards/campaigns` | Campaigns with riders joined, rewards by state, promotional spend, driver settlement and open flags |
+| POST | `/v1/admin/rewards/campaigns` | Create a campaign, always as a draft |
+| GET | `/v1/admin/rewards/campaigns/{id}` | One campaign, plus what riders see (popup and terms) and `ledgerRewardCreditCents` for the ledger check |
+| PATCH | `/v1/admin/rewards/campaigns/{id}` | Change settings. A live campaign needs a step-up code (`campaign`). Reward, rides and period are fixed once riders join |
+| POST | `/v1/admin/rewards/campaigns/{id}/status` | `{ status: 'active' \| 'paused' }`. Making live needs a step-up code; one campaign at a time. Pausing stops new riders joining; riders who joined keep their reward and progress |
+| GET | `/v1/admin/rewards/campaigns/{id}/participants` | Riders and their progress: `status`, `onHold`, `q` (name or last digits of the phone), `limit`, `offset` |
+| GET | `/v1/admin/rewards/{id}` | One reward: every credit movement with the balances after it, every ride checked, its flags |
+| POST | `/v1/admin/rewards/{id}/hold` | `{ hold, note }`: pause for review (can't unlock or be spent) or lift the pause |
+| POST | `/v1/admin/rewards/{id}/forfeit` | `{ note }`: cancel a reward; unused credit is forfeited |
+| GET | `/v1/admin/rewards/flags` | Suspicious activity: `status` (`open`, `cleared`, `forfeited`, `all`), `campaignId` |
+| POST | `/v1/admin/rewards/flags/{id}/resolve` | `{ action: 'clear' \| 'forfeit', note }` |
+| POST | `/v1/admin/rewards/trips/{id}/restore` | `{ reason }`: give back the credit used on a ride; FUO and the driver each return their part. Above the daily refund limit a step-up code is needed |
+
+| Error code | HTTP | When |
+|---|---|---|
+| `reward_not_here` | 400 | `useReward` on a company, split, FUO VIP Escort or day-hire trip |
+| `other_campaign_active` | 409 | Making a campaign live while another one is live |
+| `campaign_full` | 400 | Making live a campaign with no places or budget left |
+| `campaign_started` | 400 | Changing the reward, rides or period after riders joined |
+| `below_allocated`, `budget_too_small` | 400 | A budget below what was already given, or below one reward |
+| `campaign_exists`, `bad_key` | 409, 400 | Creating a campaign with a name already used, or with no letters or numbers |
+| `reward_closed` | 400 | Pausing a reward that has ended |
+| `open_flags` | 409 | Lifting a pause while high-risk flags are still open |
+| `flag_closed` | 409 | Resolving a flag twice |
+| `no_reward_credit`, `already_restored`, `reward_not_valid` | 400, 409, 400 | Giving back credit on a ride paid without it, twice, or on an expired or cancelled reward |
+| `step_up_required` | 403 | A change that needs the SMS code (`campaign`) |

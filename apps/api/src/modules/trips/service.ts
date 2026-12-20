@@ -24,8 +24,9 @@ import { dispatchTrip } from '../dispatch/service.js';
 import { applyToTrip } from '../payments/promos.js';
 import { createTicket } from '../support/service.js';
 import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance, checkCompanyCredit } from '../payments/service.js';
-import { placeHold, failTripForPayment, releaseTrip, settleTrip, captureCancellationFee, MSG, holdAmount } from '../payments/holds.js';
+import { placeHold, failTripForPayment, releaseTrip, releaseReward, settleTrip, captureCancellationFee, MSG, holdAmount } from '../payments/holds.js';
 import { inviteSplits } from '../payments/splits.js';
+import { spendableCredit } from '../rewards/service.js';
 import { notify } from '../../lib/notify.js';
 import { getSetting } from '../../lib/settings.js';
 import { recordIncident, afterIncident, type Recorded } from '../safety/service.js';
@@ -149,6 +150,8 @@ export interface TripRequest {
   parcel?: ParcelContact | null;
   /** Promo or refer-a-friend code. */
   promoCode?: string;
+  /** Founding Riders: pay with unlocked reward credit first; the card or FUO Wallet pays any rest. */
+  useReward?: boolean;
 }
 
 export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
@@ -211,6 +214,10 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     // FUO is cashless: cash is never accepted (no setting can turn it on).
     if (r.payCash) throw badRequest('cashless', 'FUO is cashless. Pay by card or FUO Wallet.');
     if (r.splitWith?.length && r.orgId) throw badRequest('split_company', 'Company trips cannot be split');
+    // Founding Riders reward credit: for the rider's own standard rides. FUO pays it; the driver is paid as normal.
+    if (r.useReward && (r.orgId || r.splitWith?.length)) throw badRequest('reward_not_here', 'Reward credit is for rides you pay for yourself (not company or split rides)');
+    if (r.useReward && (q.ride_class === 'escort' || q.hire)) throw badRequest('reward_not_here', 'Reward credit can’t be used for FUO VIP Escort or day hire');
+    const credit = r.useReward ? await spendableCredit(c, user.id, ctx.now()) : null;
     const b = q.breakdown;
     let pmId: string | null = null;
     if (r.orgId) {
@@ -218,10 +225,11 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       await checkCompanyCredit(c, r.orgId, q.total_cents);
     } else if (!r.useWallet) {
       const pm = r.paymentMethodId ? await one(c, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [r.paymentMethodId, user.id]) : await defaultMethod(c, user.id);
-      if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet.');
-      pmId = ['card', 'apple_pay', 'google_pay'].includes(pm.kind) ? pm.id : null;
+      // A ride the reward credit pays in full needs no card: anything above it (a toll, waiting time) comes from the FUO Wallet.
+      if (!pm && !(credit && credit.cents >= q.total_cents)) throw badRequest('no_payment_method', 'Add a card or top up your wallet.');
+      pmId = pm && ['card', 'apple_pay', 'google_pay'].includes(pm.kind) ? pm.id : null;
     }
-    if (!pmId && !r.orgId && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
+    if (!pmId && !r.orgId && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents - (credit?.cents ?? 0)) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
 
     const stops = q.stops as Stop[];
     const pickup = stops[0], drop = stops[stops.length - 1];
@@ -245,6 +253,8 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     // The pricing that was locked at booking (for reports and for a new destination on the way).
     await c.query('UPDATE trips SET city_key = $2, rule_version_id = $3, h3_cell = $4, demand_tier = $5, demand_multiplier = $6 WHERE id = $1',
       [t.id, q.city_key, q.rule_version_id, q.h3_cell, q.demand_tier, q.demand_multiplier]);
+    // The credit itself is set aside with the payment hold (placeHold), so it is checked again at that moment.
+    if (credit) await c.query('UPDATE trips SET use_reward = true WHERE id = $1', [t.id]);
     if (r.promoCode) {
       if (r.orgId || r.splitWith?.length) throw badRequest('promo_not_here', 'Promo codes are for trips you pay for yourself (not company or split trips)');
       await applyToTrip(c, user.id, t.id, r.promoCode, b.fareCents, ctx.now());
@@ -279,7 +289,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       await failTripForPayment(ctx, trip.id, h.reason);
       throw badRequest('payment_not_authorised', MSG.authFailed, { reason: h.reason ?? 'declined', quoteId: r.quoteId });
     }
-    if (h.state === 'authorised') await notify(ctx.db, user.id, { template: 'payment_authorised', title: 'Payment verified', body: MSG.authorised, sms: 'never' });
+    if (h.state === 'authorised') await notify(ctx.db, user.id, { template: 'payment_authorised', title: 'Payment verified', body: h.cents === 0 ? MSG.rewardCovers : MSG.authorised, sms: 'never' });
     if (demandAt) await recordDemand(ctx, demandAt, ctx.now());
     if (h.state === 'authorised' || h.state === 'none') await dispatchTrip(ctx, trip.id);
     const out = await getTrip(ctx, user, trip.id);
@@ -305,6 +315,13 @@ function actorFor(user: AuthUser, trip: any): Actor {
   if (user.roles.includes('admin')) return 'admin';
   if (user.roles.includes('security')) return 'security';
   throw forbidden();
+}
+
+/** Founding Riders credit on the payment label: "FUO reward credit" when it pays the whole fare, else "FUO reward credit + Visa •••• 4242". */
+function rewardLabel(t: any, method: string) {
+  if (!t.use_reward || !(Number(t.reward_reserved_cents) > 0 || Number(t.reward_cents) > 0)) return method;
+  const rest = t.status === 'completed' ? Number(t.final_cents ?? 0) - Number(t.reward_cents ?? 0) : Number(t.hold_cents ?? 0);
+  return rest > 0 ? `FUO reward credit + ${method}` : 'FUO reward credit';
 }
 
 export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
@@ -361,12 +378,14 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     late: who === 'rider' || who === 'admin' ? await lateness(ctx, t) : null,
     payment: t.status === 'completed' && who !== 'driver' ? await paymentView(ctx, t.id) : null,
     // FUO payment status (hold -> capture -> paid / refunded) and, while the bank wants 3-D Secure, where to confirm it.
-    // How the rider pays this trip, as a label for the trip details ("Visa •••• 4242", "FUO Wallet"). Rider only.
-    paidWith: who === 'rider' ? (t.org_id ? 'Company account' : t.payment_method_id
+    // How the rider pays this trip, as a label for the trip details ("Visa •••• 4242", "FUO Wallet", "FUO reward credit"). Rider only.
+    paidWith: who === 'rider' ? (t.org_id ? 'Company account' : rewardLabel(t, t.payment_method_id
       ? await one(ctx.db, `SELECT coalesce(brand, 'Card') || ' •••• ' || coalesce(last4, '') AS l FROM payment_methods WHERE id = $1`, [t.payment_method_id]).then((r: any) => r?.l ?? 'Card')
-      : 'FUO Wallet') : undefined,
+      : 'FUO Wallet')) : undefined,
     paymentStatus: who !== 'driver' ? t.payment_status ?? null : undefined,
     holdCents: who !== 'driver' ? (t.hold_cents == null ? null : Number(t.hold_cents)) : undefined,
+    // Founding Riders reward credit: set aside for this ride, and what it paid once the ride was settled (rider and staff only).
+    reward: who !== 'driver' && t.use_reward ? { reservedCents: Number(t.reward_reserved_cents), usedCents: Number(t.reward_cents) } : undefined,
     paymentAction: who === 'rider' && t.payment_status === 'awaiting_authorisation'
       ? await one(ctx.db, `SELECT id AS "holdId", action_url AS url FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL AND status = 'requires_action' ORDER BY created_at DESC LIMIT 1`, [t.id]) : null,
     gpsPoor: t.driver_id && ['accepted', 'arrived', 'in_progress'].includes(t.status) ? !!(await ctx.redis.hget(`driver:${t.driver_id}:gpsbad`, 'told')) : false,
@@ -605,6 +624,8 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
     await ctx.db.query('UPDATE trips SET cancel_fee_cents = $2 WHERE id = $1', [id, fee.status === 'succeeded' ? feeCents : 0]);
   }
   if (!fee || fee.status !== 'succeeded') await releaseTrip(ctx, id, fee ? 'fee_not_collected' : 'cancelled_no_fee');
+  // Reward credit set aside for the ride goes back (a cancellation fee is never paid with promotional credit).
+  await releaseReward(ctx, id, 'Ride cancelled');
   if (actor === 'rider' && t0.driver_id && (reasonCode === 'driver_asked' || reasonCode === 'safety')) {
     const label = CANCEL_LABEL[reasonCode];
     await createTicket(ctx, user, { asRole: 'rider', category: reasonCode === 'safety' ? 'safety' : 'driver', tripId: id,

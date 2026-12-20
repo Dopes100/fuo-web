@@ -3,6 +3,7 @@
  * API instance runs them at a time. Each job is safe to run again if it is interrupted.
  */
 import { paymentJobs } from './modules/payments/holds.js';
+import { rewardJobs } from './modules/rewards/service.js';
 import { sendEmails } from './modules/payments/receipts.js';
 import type { Ctx } from './context.js';
 import { many } from './db/pool.js';
@@ -27,7 +28,7 @@ export async function backgroundTick(ctx: Ctx) {
     try {
       // Demand levels first: they are recalculated every 60 s and must not wait behind slower jobs.
       const pricing = await demandTick(ctx).catch((e) => { ctx.log.error(e, 'demand job failed'); return { error: true }; });
-      return { pricing, flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), silentDrivers: await dropSilent(ctx, SILENT_DRIVER_S), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), emails: await sendEmails(ctx) };
+      return { pricing, flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), silentDrivers: await dropSilent(ctx, SILENT_DRIVER_S), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), rewards: await rewardJobs(ctx), emails: await sendEmails(ctx) };
     } finally {
       await c.query('SELECT pg_advisory_unlock($1)', [LOCK]);
     }

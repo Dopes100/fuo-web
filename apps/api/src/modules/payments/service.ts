@@ -21,6 +21,7 @@ import { requireStepUp, stepUpForTotal } from '../../lib/stepup.js';
 import { MSG, setStatus, finalFare, settleTrip } from './holds.js';
 import { issueReceipt } from './receipts.js';
 import { availableCents, payoutBlock } from './earnings.js';
+import { onTripRefunded } from '../rewards/service.js';
 import type { ChargeResult } from '../../providers/payments.js';
 
 export interface Claim { key: string; userId: string | null; tripId?: string | null; pmId?: string | null; purpose: string; gateway: string; cents: number; holdId?: string | null; bookingId?: string | null }
@@ -141,7 +142,7 @@ export function receipt(trip: any, extra: { method: string }) {
       driverFareShareCents: s.driverFromFare,
       driverExtrasCents: s.extrasToDriver,
       driverTotalCents: s.driverTotal,
-      note: `FUO keeps ${trip.platform_fee_bps / 100}% of the fare (${rands(s.platformFee)}). The driver gets ${rands(s.driverTotal)}, including 100% of tips, tolls and waiting fees. Card fees are paid by FUO. There are no other deductions.${trip.discount_cents ? ` Your ${rands(trip.discount_cents)} promo discount is paid by FUO, not the driver.` : ''}`,
+      note: `FUO keeps ${trip.platform_fee_bps / 100}% of the fare (${rands(s.platformFee)}). The driver gets ${rands(s.driverTotal)}, including 100% of tips, tolls and waiting fees. Card fees are paid by FUO. There are no other deductions.${trip.discount_cents ? ` Your ${rands(trip.discount_cents)} promo discount is paid by FUO, not the driver.` : ''}${Number(trip.reward_cents ?? 0) ? ` Your ${rands(Number(trip.reward_cents))} reward credit is paid by FUO, not the driver.` : ''}`,
     },
   };
 }
@@ -156,7 +157,9 @@ export async function chargeTrip(ctx: Ctx, tripId: string, keyOverride?: string)
   if (!trip) throw notFound('Trip');
   if (trip.status !== 'completed') throw badRequest('not_completed', 'Only completed trips are charged');
   // A trip with a hold is paid from that hold (settleTrip and its retry job): charging the card here too would take the fare twice.
-  if (await one(ctx.db, `SELECT 1 FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL AND status IN ('authorised','capture_pending','captured','expired')`, [tripId])) {
+  // So is a trip with Founding Riders reward credit set aside (settleTrip uses the credit first).
+  if (Number(trip.reward_reserved_cents) > 0
+    || await one(ctx.db, `SELECT 1 FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL AND status IN ('authorised','capture_pending','captured','expired')`, [tripId])) {
     const s = await settleTrip(ctx, tripId);
     if (PAID.includes(s.status)) return { status: 'succeeded', duplicate: true };
     return s.status === 'capture_pending' ? { status: 'pending', reason: 'capture_pending' } : { status: 'failed', reason: s.status };
@@ -431,6 +434,8 @@ export async function finishRefund(ctx: Ctx, refundId: string, gatewayRef: strin
     await c.query('UPDATE payment_intents SET status = $2 WHERE id = $1', [pi.id, pending ? 'refund_pending' : full ? 'refunded' : 'partially_refunded']);
     if (pi.trip_id) {
       await setStatus(c, pi.trip_id, pending ? 'refund_pending' : full ? 'fully_refunded' : 'partially_refunded', 'system', { refundId, cents }, pi.hold_id, cents);
+      // Founding Riders: a trip the rider no longer paid the minimum for themselves stops counting towards the reward.
+      if (['trip', 'balance'].includes(pi.purpose)) await onTripRefunded(c, pi.trip_id);
       const rc = await issueReceipt(c, pi.trip_id, 'refund', refundId);
       const toCard = src === 'gateway_clearing';
       await notify(c, pi.user_id, { title: 'Refund processed', template: 'payment.refunded', data: { tripId: pi.trip_id, refundId, receipt: rc?.number },

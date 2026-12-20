@@ -20,6 +20,7 @@ import { useSession } from '../session';
 import { T, Input, Button, Alert, Chip, Row, errMsg } from '../ui';
 import { font, radius, space, useTheme } from '../theme';
 import { pickAndUpload } from '../upload';
+import { useRewards, RewardPopup } from '../rewards';
 
 type Stage = 'intro' | 'scan' | 'id' | 'passed' | 'review' | 'failed' | 'assisted';
 interface Session { sessionId: string; testMode: boolean; note: string | null }
@@ -104,6 +105,8 @@ export default function VerifyIdentity() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  // Verified: a Founding Rider place (if the campaign is running and has room) shows its welcome popup here, once.
+  const rewards = useRewards(stage === 'passed');
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/ride'));
   const later = async () => { await api('DELETE', '/v1/me/verification/session').catch(() => {}); await reload(); leave(); };
@@ -226,6 +229,7 @@ export default function VerifyIdentity() {
         {sess?.testMode ? <T v="xs" style={{ textAlign: 'center' }}>Test mode: the provider check was simulated.</T> : null}
       </View>
       <Button title={fromBook ? 'Continue to my ride' : 'Done'} onPress={leave} />
+      <RewardPopup data={rewards.data} kinds={['welcome']} onClosed={rewards.load} onContinue={leave} />
     </>,
   );
 

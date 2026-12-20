@@ -13,6 +13,7 @@ import { AppDownloadCard } from '../app-download';
 import { NavBar } from '../nav';
 import { R } from '../money';
 import { CardList, HoldInfoSheet } from '../payments';
+import { useRewards, RewardWalletPanel } from '../rewards';
 
 export default function Account() {
   const { c } = useTheme();
@@ -22,6 +23,7 @@ export default function Account() {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState(false);
   const [applying, setApplying] = useState(false);
+  const rewards = useRewards();   // Founding Rider reward: its own section inside the FUO Wallet
   const isDriver = !!me?.roles.includes('driver');
   // Same account, no second sign-up: add the driver role, get tokens that carry it, then open the application.
   const applyToDrive = async () => {
@@ -82,9 +84,13 @@ export default function Account() {
           </Row>
         </Card>
         <Card>
-          <Row style={{ justifyContent: 'space-between' }}><T v="h3">FUO Wallet</T><T v="h2">{pay ? R(pay.walletCents) : '…'}</T></Row>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View><T v="h3">FUO Wallet</T>{rewards.data?.reward ? <T v="xs">Available balance</T> : null}</View>
+            <T v="h2">{pay ? R(pay.walletCents) : '…'}</T>
+          </Row>
           <Button title="Top up R200" kind="ghost" onPress={topUp} disabled={!pay?.methods?.length} />
           {pay && !pay.methods?.length ? <T v="xs">Add a card below to top up.</T> : null}
+          <RewardWalletPanel data={rewards.data} />
         </Card>
         <ReferralCard />
         <T v="h3">Cards</T>

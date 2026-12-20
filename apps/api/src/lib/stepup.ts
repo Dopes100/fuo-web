@@ -15,8 +15,8 @@ import { audit } from './audit.js';
 const CODE_TTL_S = 300;
 const TOKEN_TTL_S = 600;
 export const STEP_UP_HEADER = 'x-fuo-step-up';
-export type StepUpAction = 'refund' | 'payout' | 'commission' | 'bank_account' | 'dispute' | 'role' | 'phone';
-const LABEL: Partial<Record<StepUpAction, string>> = { role: 'staff role', phone: 'phone number change' };
+export type StepUpAction = 'refund' | 'payout' | 'commission' | 'bank_account' | 'dispute' | 'role' | 'phone' | 'campaign';
+const LABEL: Partial<Record<StepUpAction, string>> = { role: 'staff role', phone: 'phone number change', campaign: 'reward campaign change' };
 
 async function bump(ctx: Ctx, k: string, max: number, windowS: number) {
   const n = await ctx.redis.incr(k);

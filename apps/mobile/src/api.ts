@@ -167,6 +167,8 @@ export interface Trip {
   /** The driver's GPS has been poor for a while: their dot on the map is approximate. */
   gpsPoor?: boolean;
   routeLock?: RouteLock | null;
+  /** Founding Riders reward credit set aside for this ride and what it paid once settled (rider only; never sent to the driver). */
+  reward?: { reservedCents: number; usedCents: number };
   /** Rider only: how this trip is paid, e.g. "Visa •••• 4242". All stops in order (pickup first, drop-off last). */
   paidWith?: string; stops?: { seq: number; address: string }[] | number;
   riderNeeds?: RiderNeeds | null; languages?: { rider: string; driver: string | null };

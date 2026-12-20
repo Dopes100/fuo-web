@@ -13,6 +13,7 @@ import { font, homeImages, radius, space, useTheme } from '../theme';
 import { Logo, T } from '../ui';
 import { NavBar } from '../nav';
 import { SosPill } from '../sos';
+import { useRewards, RewardPill, RewardPopup } from '../rewards';
 
 export const greet = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening');
 
@@ -20,6 +21,7 @@ export default function Home() {
   const { me } = useSession();
   const { c } = useTheme();
   const inset = useSafeAreaInsets();
+  const rewards = useRewards();   // Founding Rider: compact progress on the photo, and the welcome / unlock popup
 
   // Resume a live trip if there is one.
   useFocusEffect(useCallback(() => {
@@ -54,6 +56,7 @@ export default function Home() {
           <View style={{ alignSelf: 'flex-start', marginTop: 10, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: '#ffffff26' }}>
             <Text style={{ color: '#fff', fontFamily: font.regular, fontSize: 12.5 }}>⛨  Your safety is our #1 priority</Text>
           </View>
+          <RewardPill data={rewards.data} />
           <View style={{ flex: 1 }} />
           <View style={{ backgroundColor: c.bg, borderRadius: 24, padding: 12, gap: 10, marginBottom: space(3) }}>
             {me?.access_needs?.blind ? (
@@ -98,6 +101,7 @@ export default function Home() {
         </View>
       </ImageBackground>
       <NavBar />
+      <RewardPopup data={rewards.data} onClosed={rewards.load} />
     </View>
   );
 }

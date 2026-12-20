@@ -16,6 +16,7 @@ import { notify } from '../../lib/notify.js';
 import { accountChanged } from '../../lib/sessions.js';
 import { requireUpload, removeStored } from '../uploads/service.js';
 import { accountState, loadAccount, riderGate, womenEligibility } from './state.js';
+import { enrol, forfeitForDeletedAccount } from '../rewards/service.js';
 
 export interface VerifyRequest { idType: 'sa_id' | 'passport'; idNumber: string; documentKey: string; selfieKey: string; gender?: 'female' | 'male'; sessionId?: string }
 
@@ -68,7 +69,11 @@ export async function submitVerification(ctx: Ctx, user: AuthUser, r: VerifyRequ
         [user.id, res.reference, { simulated: true, note: 'Test mode: no real liveness check was run' }]);
     }
     if (dup) await c.query('UPDATE users SET promo_hold = true WHERE id = $1', [user.id]);
-    if (res.status === 'passed') { await markVerified(c, user.id, gender); gone.push(...await deleteMedia(c, d!.id)); }
+    if (res.status === 'passed') {
+      await markVerified(c, user.id, gender); gone.push(...await deleteMedia(c, d!.id));
+      // Founding Riders: a verified rider gets their reward in the same transaction, if a campaign is active and has room.
+      await enrol(c, ctx.now(), user.id);
+    }
     else if (res.status === 'review') await c.query(`UPDATE users SET identity_status = 'manual_review' WHERE id = $1`, [user.id]);
     else { await setUnverified(c, user.id); gone.push(...await deleteMedia(c, d!.id)); }
     await audit(c, user, 'identity.submitted', 'identity_document', d!.id, { status: res.status, reason: res.reason, duplicate: !!dup });
@@ -174,6 +179,8 @@ export async function decide(ctx: Ctx, staff: AuthUser, id: string, approve: boo
     if (approve) await markVerified(c, d.user_id, d.gender_from_id); else await setUnverified(c, d.user_id);
     // A rejected duplicate stays on promo hold; an approved one is released.
     if (approve) await c.query('UPDATE users SET promo_hold = false WHERE id = $1', [d.user_id]);
+    // Founding Riders: one reward per person, so an approved second account with the same ID number gets none.
+    if (approve) await enrol(c, ctx.now(), d.user_id);
     gone.push(...await deleteMedia(c, id));
     await notify(c, d.user_id, { template: 'identity_decided', title: approve ? 'You are verified' : 'Verification not approved',
       body: approve ? 'Your ID and selfie were approved. Thanks for keeping FUO safe.' : `We could not approve your documents${note ? `: ${note}` : ''}. You can try again in the app.` });
@@ -227,6 +234,10 @@ export async function exportMyData(ctx: Ctx, user: AuthUser) {
     helpConversations: await q('SELECT ref, category, subject, status, created_at FROM support_tickets WHERE user_id = $1'),
     consents: await q('SELECT kind, version, granted, created_at FROM consents WHERE user_id = $1 ORDER BY created_at'),
     devices: await q('SELECT platform, label, last_seen_at FROM devices WHERE user_id = $1'),
+    rewards: await q(`SELECT k.name AS campaign, r.status, r.allocation_cents, r.locked_cents, r.available_cents, r.redeemed_cents, r.expired_cents, r.forfeited_cents,
+        r.qualifying_trips, r.required_trips, r.enrolled_at, r.qualify_by, r.unlocked_at, r.expires_at
+      FROM promo_rewards r JOIN promo_campaigns k ON k.id = r.campaign_id WHERE r.rider_id = $1 ORDER BY r.enrolled_at`),
+    rewardHistory: await q(`SELECT x.kind, x.cents, x.created_at FROM promo_reward_transactions x WHERE x.rider_id = $1 ORDER BY x.seq`),
   };
 }
 
@@ -262,6 +273,9 @@ export async function deleteMyAccount(ctx: Ctx, user: AuthUser) {
       'UPDATE org_members SET work_email = NULL WHERE user_id = $1'])
       await c.query(sql, [user.id]);
     await c.query('DELETE FROM email_outbox WHERE user_id = $1 OR ($2::text IS NOT NULL AND lower(to_email) = lower($2))', [user.id, me.email]);
+    // Unused promotional credit can't be cashed out or moved to another account, so it is cancelled. The reward record (with the
+    // keyed hash of the ID number, not the number) stays, so the same person cannot join the campaign again with a new account.
+    await forfeitForDeletedAccount(c, user.id);
     files = (await c.query(`UPDATE uploads SET status = 'deleted' WHERE owner_id = $1 AND purpose IN ('id_document','selfie','profile_photo') RETURNING key`, [user.id])).rows.map((r) => r.key);
     await audit(c, user, 'privacy.account_deleted', 'user', user.id);
     return { deleted: true };

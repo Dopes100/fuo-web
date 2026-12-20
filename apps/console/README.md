@@ -1,6 +1,6 @@
 # FUO staff console
 
-A web console for FUO staff. It covers the control room, drivers, identity checks, the help desk, payments, FUO Getaway holidays, pre-registrations from the launch website, users and trips, risk and demand, the driver network and alerts, company accounts and the audit log. It is plain HTML, CSS and ES-module JavaScript. There is no build step and nothing to install.
+A web console for FUO staff. It covers the control room, drivers, identity checks, the help desk, payments, promotions and rewards (FUO Founding Riders Rewards), FUO Getaway holidays, pre-registrations from the launch website, users and trips, risk and demand, the driver network and alerts, company accounts and the audit log. It is plain HTML, CSS and ES-module JavaScript. There is no build step and nothing to install.
 
 ## Run it
 
@@ -43,7 +43,7 @@ Leave a link empty until the app is published there: that button then shows "Com
 | admin | everything |
 | security | Control room |
 | support | Help desk, Verifications, Getaway |
-| analyst | Risk and demand, Pre-registrations (counts only) |
+| analyst | Risk and demand, Pre-registrations (counts only), Promotions and Rewards (read only) |
 | corporate_admin | Company |
 
 ## Notes
