@@ -58,7 +58,7 @@ export default {
               : ['suspended', 'banned'].includes(u.status) ? html`<button class="btn xs ghost" data-a="status" data-v="${u.id}" data-s="active" data-n="${u.full_name || u.phone}">Reactivate</button>` : ''}
               <button class="btn xs ghost" data-a="roles" data-v="${u.id}">Staff roles</button></div></td></tr>`;
         }) : html`<tr><td colspan="7">${empty('No one matches that search.')}</td></tr>`}
-        </tbody></table></div><p class="note">Suspending signs the person out on every device straight away. Role changes take effect within 15 minutes.</p>`);
+        </tbody></table></div><p class="note">Suspending signs the person out on every device straight away. Role changes apply straight away; granting a role asks for a code sent to your phone.</p>`);
     }
 
     function renderTrips() {
@@ -117,7 +117,7 @@ export default {
         const changes = STAFF.filter((r) => v[r] !== cur.includes(r));
         if (!changes.length) return;
         if (u.id === myId && changes.includes('admin') && !v.admin) { toast('You can\'t remove your own administrator role.', true); return; }
-        const r = await act(b, async () => { for (const role of changes) await api.post(`/v1/admin/users/${u.id}/roles`, { role, grant: !!v[role] }); return true; }, 'Roles saved. They take effect within 15 minutes.');
+        const r = await act(b, async () => { for (const role of changes) await api.post(`/v1/admin/users/${u.id}/roles`, { role, grant: !!v[role] }); return true; }, 'Roles saved. They apply straight away.');
         if (r) loadUsers();
       }
     });

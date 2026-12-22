@@ -50,9 +50,16 @@ async function bookAndAccept(rider: string, driver: string, rideClass: string, s
   const pin = (await t.call('GET', `/v1/trips/${trip.body.id}`, tok[rider])).body.pin;
   return { trip: trip.body, quote: q.body, pin, offer: offer.body };
 }
+/** The driver's phone reports a fix at the trip's pickup or drop-off ("arrived" and "complete" check where the driver is). */
+async function driveTo(driver: string, tripId: string, end: 'pickup' | 'dropoff') {
+  const p = (await t.db.query(`SELECT ST_Y(${end}::geometry) AS lat, ST_X(${end}::geometry) AS lng FROM trips WHERE id = $1`, [tripId])).rows[0];
+  await t.call('POST', '/v1/driver/location', tok[driver], { lat: p.lat, lng: p.lng });
+}
 async function startAndFinish(driver: string, tripId: string, pin: string) {
+  await driveTo(driver, tripId, 'pickup');
   expect((await t.call('POST', `/v1/trips/${tripId}/arrived`, tok[driver])).body.status).toBe('arrived');
   expect((await t.call('POST', `/v1/trips/${tripId}/start`, tok[driver], { pin })).body.status).toBe('in_progress');
+  await driveTo(driver, tripId, 'dropoff');
   const done = await t.call('POST', `/v1/trips/${tripId}/complete`, tok[driver], {});
   expect(done.status).toBe(200);
   return done.body;
@@ -370,6 +377,7 @@ describe('Drive My Car', () => {
     expect((await t.call('POST', `/v1/trips/${trip.id}/complete`, tok.themba, {})).status).toBe(400);
     const after = await upload(tok.themba, 'dmc_photo');
     expect((await t.call('POST', `/v1/trips/${trip.id}/photos`, tok.themba, { stage: 'after', uploadKey: after })).status).toBe(200);
+    await driveTo('themba', trip.id, 'dropoff');
     expect((await t.call('POST', `/v1/trips/${trip.id}/complete`, tok.themba, {})).status).toBe(200);
     expect((await t.call('GET', `/v1/trips/${trip.id}`, tok.priya)).body.dmc.photos).toHaveLength(2);
   });

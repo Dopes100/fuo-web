@@ -205,7 +205,9 @@ export function useRiderPing(t: Trip | null, onState: (s: string) => void) {
         const perm = await Location.getForegroundPermissionsAsync();
         if (!perm.granted || stop) return;
         const p = (await Location.getLastKnownPositionAsync({ maxAge: 15000 })) ?? (await Location.getCurrentPositionAsync({}));
-        const r = await api<{ state?: string }>('POST', `/v1/trips/${id}/ping`, { lat: p.coords.latitude, lng: p.coords.longitude });
+        // With its accuracy: FUO counts a rough fix only as "the phone is still here", never as the car leaving the road.
+        const acc = p.coords.accuracy;
+        const r = await api<{ state?: string }>('POST', `/v1/trips/${id}/ping`, { lat: p.coords.latitude, lng: p.coords.longitude, ...(acc != null && acc >= 0 ? { accuracyM: acc } : {}) });
         if (r.state && r.state !== last.current) { last.current = r.state; onState(r.state); }
       } catch { /* the server notices the silence; nothing to show here */ }
     };

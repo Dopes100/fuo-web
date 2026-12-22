@@ -99,10 +99,24 @@ async function authed(path, opts = {}) {
   return res;
 }
 
-export async function api(path, opts = {}) { return parse(await authed(path, opts)); }
+/** Approval code by SMS (step-up): the console shell shows the code dialog and returns a one-time token, or null. */
+let approve = null;
+export const onStepUp = (fn) => { approve = fn; };
+
+export async function api(path, opts = {}) {
+  try { return await parse(await authed(path, opts)); } catch (e) {
+    // Sensitive actions (granting a staff role, large refunds and payouts, commission, payout accounts, disputes) need
+    // a code sent by SMS to the staff member's own phone. Ask for it, then send the same request once more.
+    if (e.code !== 'step_up_required' || !approve || opts.approved) throw e;
+    const t = await approve(e.details && e.details.action);
+    if (!t) throw new ApiError(403, 'step_up_cancelled', 'Cancelled. Nothing was changed.');
+    return parse(await authed(path, { ...opts, approved: true, headers: { ...(opts.headers || {}), 'x-fuo-step-up': t } }));
+  }
+}
 export const get = (path) => api(path);
 export const post = (path, body = {}) => api(path, { method: 'POST', body });
 export const put = (path, body = {}) => api(path, { method: 'PUT', body });
+export const del = (path) => api(path, { method: 'DELETE' });
 
 /** Fetch a file with the auth header and save it as a download. */
 export async function download(path, filename) {

@@ -61,6 +61,7 @@ describe('cancellation and no-show fees', () => {
 
   it('no-show: the driver must wait 5 minutes at pickup, then the rider pays the fee', async () => {
     const id = await book(); const k = await acceptBy();
+    await t.call('POST', '/v1/driver/location', tok[k], place('sandton'));   // the driver drives to the pickup ("arrived" checks the GPS)
     expect((await t.call('POST', `/v1/trips/${id}/arrived`, tok[k])).status).toBe(200);
     expect((await t.call('POST', `/v1/trips/${id}/cancel`, tok[k], { reason: 'no_show' })).body.error.code).toBe('no_show_too_early');
     const before = await owed(t.db, `driver_payable:${ids[k]}`);

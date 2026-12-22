@@ -23,6 +23,7 @@
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
+    "expo-task-manager": "~58.0.15",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "^19.3.0",
@@ -40,8 +41,8 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },

@@ -1,19 +1,23 @@
 // FUO staff console: sign-in, role-based navigation and section loading.
 import * as api from './api.js';
-import { html, set, ic, toast, errMsg, ROLE_LABEL } from './ui.js';
+import { html, set, ic, toast, errMsg, ask, ROLE_LABEL } from './ui.js';
+import { appDownloadPanel, appDownloadCompact } from './download.js';
 import control from './sections/control.js';
 import drivers from './sections/drivers.js';
 import verifications from './sections/verifications.js';
 import helpdesk from './sections/helpdesk.js';
 import payments from './sections/payments.js';
+import getaway from './sections/getaway.js';
+import prelaunch from './sections/prelaunch.js';
 import users from './sections/users.js';
 import risk from './sections/risk.js';
 import network from './sections/network.js';
 import company from './sections/company.js';
 import audit from './sections/audit.js';
 import vehicles from './sections/vehicles.js';
+import rewards from './sections/rewards.js';
 
-const SECTIONS = [control, drivers, verifications, helpdesk, payments, users, risk, network, vehicles, company, audit];
+const SECTIONS = [control, drivers, verifications, helpdesk, payments, rewards, getaway, prelaunch, users, risk, network, vehicles, company, audit];
 const STAFF_ROLES = ['admin', 'security', 'support', 'analyst', 'corporate_admin'];
 
 const $app = document.getElementById('app');
@@ -22,6 +26,26 @@ let me = null;
 let cleanup = null;
 let badgeTimer = null;
 const badges = {};
+
+// ---------- Approval code (step-up) for sensitive actions ----------
+const STEP_UP_WHAT = { role: 'staff role change', refund: 'refund', payout: 'payout', commission: 'commission change', bank_account: 'payout account check', dispute: 'dispute decision', phone: 'phone number change', campaign: 'reward campaign change or credit return' };
+api.onStepUp(async (action) => {
+  const what = STEP_UP_WHAT[action] || 'sensitive action';
+  let ch = await api.post('/v1/admin/step-up', { action });
+  let note = '';
+  for (let i = 0; i < 5; i++) {
+    const v = await ask({ title: 'Approve with your phone', confirm: 'Approve',
+      text: `${note}We sent a 6-digit code by SMS to your phone. It approves this one ${what} and expires in 5 minutes.`,
+      fields: [{ name: 'code', label: '6-digit code', required: true, minlength: 6, maxlength: 6, hint: ch.devCode ? `Test mode code: ${ch.devCode}` : '' }] });
+    if (!v) return null;
+    try { return (await api.post('/v1/admin/step-up/verify', { challengeId: ch.challengeId, code: v.code.replace(/\D/g, '') })).stepUpToken; } catch (e) {
+      if (e.code === 'wrong_code') { note = 'That code is not right. '; continue; }
+      if (e.code === 'code_expired') { ch = await api.post('/v1/admin/step-up', { action }); note = 'That code expired, so we sent a new one. '; continue; }
+      throw e;
+    }
+  }
+  return null;
+});
 
 const allowed = (roles) => SECTIONS.filter((s) => s.roles.some((r) => roles.includes(r)));
 const roles = () => api.getSession()?.roles || [];
@@ -53,8 +77,9 @@ function showSignIn(msg) {
   if (cleanup) { cleanup(); cleanup = null; }
   clearInterval(badgeTimer);
   set($who, '');
+  set(document.getElementById('getapp'), '');
   set($app, html`<div class="signin"><div class="card">
-    <svg class="logo" viewBox="0 -12 1322 384" role="img" aria-label="FUO"><g fill="currentColor"><path d="M0 0h356v52H58v46H0zM0 145h266v51H58v164H0z"/><path d="M405 0h58v200a137 112 0 0 0 274 0V0h58v200a195 160 0 0 1-390 0z"/><path fill-rule="evenodd" d="M1027 -8a189 188 0 1 0 0.01 0zM1027 49a131 131 0 1 1-0.01 0z"/><path d="M1262 304h58v56h-58z"/></g></svg>
+    <svg class="logo" viewBox="0 -7 1320 366" role="img" aria-label="FUO"><g fill="currentColor"><path d="M0 0H356.25V52.5H58.8V96.75H0ZM0 142H265.3V194.75H58.8V353.12H0Z"/><path d="M406.5 0V236.12C406.5 300.74 482.16 353.12 600.41 353.12C718.66 353.12 794.33 300.74 794.33 236.12V0H737.33V227.38C737.33 271.17 683.56 301.62 600.42 301.62C517.29 301.62 463.52 271.17 463.52 227.38V0Z"/><path fill-rule="evenodd" d="M1213.75 175.88C1213.75 278.81 1135.85 358.12 1026.12 358.12C916.4 358.12 838.5 278.81 838.5 175.88C838.5 72.94 916.4 -6.38 1026.12 -6.38C1135.85 -6.38 1213.75 72.94 1213.75 175.88ZM1156.62 176.12C1156.62 249.45 1105.05 305.38 1026.12 305.38C947.2 305.38 895.62 249.45 895.62 176.12C895.62 102.8 947.2 46.88 1026.12 46.88C1105.05 46.88 1156.62 102.8 1156.62 176.12Z"/><path d="M1260.75 299.8H1320V353.12H1260.75Z"/></g></svg>
     <h1>Staff sign-in</h1><p class="mut" style="margin-top:8px">For FUO staff: control room, help desk, approvals, payments and company accounts.</p>
     ${msg ? html`<div class="alert warn">${ic('alert')}<div class="sm">${msg}</div></div>` : ''}
     <form id="si" novalidate>
@@ -64,7 +89,7 @@ function showSignIn(msg) {
       <button class="btn brand full xl" type="submit">Sign in</button>
     </form>
     <p class="note">Five wrong passwords lock the account for a while. You stay signed in until you close this tab.</p>
-  </div></div>`);
+  </div>${appDownloadPanel()}</div>`);
   const form = document.getElementById('si');
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -100,6 +125,7 @@ async function start() {
   set($who, html`<span class="nm"><b>${me.full_name || me.email || 'Staff member'}</b><span>${r.filter((x) => STAFF_ROLES.includes(x)).map((x) => ROLE_LABEL[x]).join(', ')}</span></span>
     <button class="btn" type="button" id="signout">${ic('power')}Sign out</button>`);
   document.getElementById('signout').onclick = () => api.signOut();
+  set(document.getElementById('getapp'), appDownloadCompact());
   window.removeEventListener('hashchange', route);
   window.addEventListener('hashchange', route);
   route();
@@ -140,6 +166,7 @@ async function refreshBadges() {
   if (has('admin', 'support')) jobs.push(api.get('/v1/support/queue?status=open').then((l) => { badges.helpdesk = l.length; }).catch(() => {}));
   if (has('admin')) jobs.push(api.get('/v1/admin/drivers?status=pending').then((l) => { badges.drivers = l.length; }).catch(() => {}));
   if (has('admin', 'analyst')) jobs.push(api.get('/v1/admin/risk-reports').then((l) => { badges.risk = l.length; }).catch(() => {}));
+  if (has('admin', 'analyst')) jobs.push(api.get('/v1/admin/rewards/flags?status=open&limit=1').then((l) => { badges.rewards = l.total; }).catch(() => {}));
   await Promise.all(jobs);
   const nav = document.getElementById('sec-nav');
   if (nav && api.getSession()) {

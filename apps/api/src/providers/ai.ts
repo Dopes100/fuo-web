@@ -173,24 +173,32 @@ const TranslationSchema = z.object({
   translation: z.string().describe('The message in the target language; unchanged if it already is'),
 });
 
+/**
+ * People wait on these calls (a rider at the roadside, a chat message mid-trip), so a slow answer gives up after
+ * 20 seconds with one retry, and the caller falls back to the rules. The SDK default is 10 minutes and 2 retries.
+ */
+export const AI_TIMEOUT_MS = 20_000;
+
 export class ClaudeAi implements AiProvider {
   name = 'anthropic';
-  private client = new Anthropic();
-  constructor(private model: string, private rules = new RulesAi()) {}
+  constructor(private model: string, private rules = new RulesAi(),
+    private client: Anthropic = new Anthropic({ timeout: AI_TIMEOUT_MS, maxRetries: 1 })) {}
 
   async chat(system: string, messages: { role: 'user' | 'assistant'; text: string }[]): Promise<string | null> {
     try {
       const res = await this.client.beta.messages.create({
         model: this.model,
-        max_tokens: 600,
+        // Room for the model's brief thinking (always on for this model) as well as the short answer.
+        max_tokens: 2048,
         output_config: { effort: 'low' },
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
         system,
         messages: messages.map((m) => ({ role: m.role, content: m.text })),
-      } as any);
-      if ((res as any).stop_reason === 'refusal') return null;
-      const text = (res as any).content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('').trim();
+      });
+      // Declined by every model in the chain, or cut off: no answer rather than half of one.
+      if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return null;
+      const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
       return text || null;
     } catch {
       return null;
@@ -200,7 +208,8 @@ export class ClaudeAi implements AiProvider {
   private async ask<T extends z.ZodType>(schema: T, system: string, user: string): Promise<z.infer<T> | null> {
     const res = await this.client.beta.messages.parse({
       model: this.model,
-      max_tokens: 1024,
+      // Room for the model's brief thinking (always on for this model) as well as the small JSON answer.
+      max_tokens: 8192,
       // Short, simple tasks: low effort keeps replies fast for people waiting in the car.
       output_config: { effort: 'low', format: betaZodOutputFormat(schema) },
       // If the model declines, the API retries on a fallback model in the same call.
@@ -208,8 +217,9 @@ export class ClaudeAi implements AiProvider {
       fallbacks: 'default',
       system,
       messages: [{ role: 'user', content: user }],
-    } as any);
-    if (res.stop_reason === 'refusal') return null;
+    });
+    // Declined by every model in the chain, or cut off before the answer was complete: the caller uses the rules.
+    if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return null;
     return (res.parsed_output as z.infer<T>) ?? null;
   }
 

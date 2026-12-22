@@ -12,7 +12,7 @@ links are configured separately in `apps/mobile/src/downloads.ts`.
 
 | What | Why | Where it goes |
 |---|---|---|
-| **API address over HTTPS** (e.g. `https://api.yourdomain.com`) | A phone cannot reach `localhost`. Android also blocks plain `http://` in release builds | `EXPO_PUBLIC_API_URL` |
+| **API address over HTTPS** (e.g. `https://api.yourdomain.com`) | A phone cannot reach `localhost`. Android also blocks plain `http://` in release builds. For testing, `deploy/test-server/README.md` sets up a server with HTTPS in one command | `EXPO_PUBLIC_API_URL` |
 | **Google Maps SDK for Android key** | `react-native-maps` uses Google Maps on Android. Without a key the app closes when a map opens | `GOOGLE_MAPS_ANDROID_API_KEY` |
 | An Expo account (for EAS cloud builds) | EAS builds the APK on Expo's servers, no Android Studio needed | `npx eas-cli login` |
 

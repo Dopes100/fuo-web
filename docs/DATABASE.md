@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16 with PostGIS 3.4. 67 tables in 9 migrations. Every table has a primary key; most have `created_at`, and the tables that change have `updated_at`.
+PostgreSQL 16 with PostGIS 3.4. 114 tables in 40 migrations (counted on 20 December 2026). Every table has a primary key; most have `created_at`, and the tables that change have `updated_at`.
 
 ## How changes are made
 
@@ -26,6 +26,11 @@ PostgreSQL 16 with PostGIS 3.4. 67 tables in 9 migrations. Every table has a pri
 | 023 vehicle library | `vehicle_models`: one photo per make, model and colour, optional ride-class example; adds the `vehicle_photo` upload purpose |
 | 025 profile photo | `users.photo_key`: the driver's (or rider's) own photo; adds the `profile_photo` upload purpose |
 | 024 vehicle blueprints | `vehicle_models.painted_from`: the white photo a computer-painted colour was made from (null for a real photo) |
+| 036 email confirmed | `users.email_verified_at`: only a confirmed email can be used for email sign-in. Staff addresses and addresses Apple/Google verified count as confirmed; other existing addresses wait until their owner confirms them |
+| 037 vehicle checks | `vehicles.checked_at`, `vehicles.checked_by`: a vehicle is used for trips only after FUO checked it (vehicles already on file count as checked). `zone_versions.edited_by`: everyone who changed a danger-zone draft, so none of them can publish it (four-eyes rule) |
+| 038 lost-item payments | `payment_intents.purpose` may be `lost_item`: the lost-item delivery fee is written down as its own payment before the card is charged, so a double tap or a retry charges it once |
+| 039 favourite drivers | `favourite_drivers` (rider, driver, the trip it was saved from, when): up to 20 per rider, only drivers of the rider's own trips that started. `rider_profiles.favourites_first` (default on): the rider's switch. `trip_offers.favourite`: this offer went to a favourite first. Deleting either account removes the row |
+| 040 Founding Riders Rewards | `promo_campaigns` (settings, status draft / active / paused, and the counters `participants` and `allocated_cents`: database rules refuse more riders than `max_participants` or more money than `budget_cents`, and only one campaign can be active). `promo_rewards` (one per rider per campaign and one per verified person, by a keyed hash of the ID number; the credit sits in one of six amounts: locked, available, reserved for a ride, redeemed, expired, forfeited, and a database rule makes them always add up to the reward; qualifying and required rides, joining date, deadline, unlock and expiry dates, on hold). `promo_reward_transactions` (append-only: every movement of credit with the balances after it, each with a unique key so it happens once). `promo_trip_checks` (one row per reward and trip: counted, excluded with the reason, or reversed). `promo_flags` (suspicious activity for staff). `trips.use_reward`, `reward_id`, `reward_reserved_cents`, `reward_cents`. Seeds the launch campaign as a **draft** |
 
 Some tables exist so the data model is complete but are not used by any endpoint yet: `family_members`, `camera_installs`, `dress_code_acks`, `recordings`, `vouchers` and `voucher_redemptions`, and `fare_splits` charging. See [STATUS.md](STATUS.md).
 
@@ -40,7 +45,8 @@ The prototype used an invented grid. Its places were converted to real Johannesb
 - **Fare split:** driver share = `floor((fare × (10000 − fee_bps) + 5000) / 10000)`. FUO keeps the rest, so the two always add up to the fare exactly. The default `fee_bps` is 2000 (20%), stored in `platform_settings`. Each quote and trip records the fee that applied, so changing the fee never changes past trips.
 - Tips and waiting fees go **100% to the driver**. Card gateway fees are FUO's expense.
 - **Double-entry ledger:** every money event is one `ledger_journals` row plus entries that **must sum to zero**. A deferred constraint trigger (`ledger_balanced`) rejects the transaction if they don't. Entries cannot be updated or deleted; mistakes are fixed with a reversing journal.
-- Accounts: `gateway_clearing`, `bank`, `platform_revenue`, `gateway_fees`, `promotions`, `rider_wallet:<user>`, `driver_payable:<user>` and `corporate_receivable:<org>`.
+- Accounts: `gateway_clearing`, `bank`, `platform_revenue`, `gateway_fees`, `promotions`, `reward_credit`, `rider_wallet:<user>`, `driver_payable:<user>` and `corporate_receivable:<org>`.
+- **Founding Riders reward credit** is not money until it pays for a ride. Giving or unlocking a reward only changes `promo_rewards` and `promo_reward_transactions`; no ledger journal, bank, card or gateway transaction. When credit pays for a ride, the ride's journal debits `reward_credit` (FUO's promotional expense) for that part, and the driver's share is still worked out on the full fare. Example: a R118.00 Premium fare paid with R91.50 credit and R26.50 by card: `gateway_clearing` +26.50, `reward_credit` +91.50, `driver_payable` −94.40 (80% of R118.00), `platform_revenue` −23.60.
 
 Worked example (from the tested end-to-end run): a Saver fare of R60.50, plus R10 waiting, charged R70.50 to the card:
 
@@ -56,6 +62,7 @@ A R20 tip then adds another journal: gateway_clearing +20.00 and driver_payable 
 
 - Phone numbers, names, GPS trails and incident notes are personal information. Restrict direct database access to named people, and log it.
 - No card numbers are stored, only gateway tokens, brand and last 4 digits.
+- Favourite drivers: a rider sees a favourite's name, rating, car and trips together, never their location or whether they are online. *Download my data* lists the rider's favourites; deleting the account removes them.
 - SMS codes are stored as HMAC hashes, passwords as argon2id hashes, and refresh tokens as SHA-256 hashes.
 - A retention policy (how long to keep GPS trails, recordings and chat) is **not yet implemented**. It needs a legal decision first.
 

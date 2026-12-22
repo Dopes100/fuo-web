@@ -9,9 +9,11 @@ import { useSession } from '../session';
 import { font, useTheme } from '../theme';
 import { Screen, T, Button, Card, Row, Chip, Alert, errMsg } from '../ui';
 import { setAppearance, useAppearance } from '../appearance';
+import { AppDownloadCard } from '../app-download';
 import { NavBar } from '../nav';
 import { R } from '../money';
 import { CardList, HoldInfoSheet } from '../payments';
+import { useRewards, RewardWalletPanel } from '../rewards';
 
 export default function Account() {
   const { c } = useTheme();
@@ -21,6 +23,7 @@ export default function Account() {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState(false);
   const [applying, setApplying] = useState(false);
+  const rewards = useRewards();   // Founding Rider reward: its own section inside the FUO Wallet
   const isDriver = !!me?.roles.includes('driver');
   // Same account, no second sign-up: add the driver role, get tokens that carry it, then open the application.
   const applyToDrive = async () => {
@@ -51,8 +54,9 @@ export default function Account() {
         {[
           ...(!me?.identity?.badge && me?.accountState !== 'pending_manual_review' ? [['/verify-identity', 'Verify your identity']] : []),
           ['/about-you', 'Personal details'], ['/change-phone', 'Change mobile number'],
+          ...(me?.email && me.email_verified === false ? [['/confirm-email', 'Confirm your email']] : []),
           ...(me?.women && !me.women.eligible && me.women.reason !== 'market' ? [['/women-review', 'FUO Women: confidential review']] : []),
-          ['/places', 'Saved places'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
+          ['/places', 'Saved places'], ['/favourites', 'Favourite drivers'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
           ...(me?.roles.includes('driver') ? [['/driver-setup', 'Vehicle, documents and payouts'], ['/network', 'FUO Network']] : []),
           ['/security-company', 'Security company (VIP Escort)'],
           ['/access', 'Translator and accessibility'],
@@ -80,9 +84,13 @@ export default function Account() {
           </Row>
         </Card>
         <Card>
-          <Row style={{ justifyContent: 'space-between' }}><T v="h3">FUO Wallet</T><T v="h2">{pay ? R(pay.walletCents) : '…'}</T></Row>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View><T v="h3">FUO Wallet</T>{rewards.data?.reward ? <T v="xs">Available balance</T> : null}</View>
+            <T v="h2">{pay ? R(pay.walletCents) : '…'}</T>
+          </Row>
           <Button title="Top up R200" kind="ghost" onPress={topUp} disabled={!pay?.methods?.length} />
           {pay && !pay.methods?.length ? <T v="xs">Add a card below to top up.</T> : null}
+          <RewardWalletPanel data={rewards.data} />
         </Card>
         <ReferralCard />
         <T v="h3">Cards</T>
@@ -94,7 +102,8 @@ export default function Account() {
             <Text onPress={() => setInfo(true)} accessibilityRole="link" style={{ color: c.ink, textDecorationLine: 'underline' }}>Learn more.</Text>
           </Text>
         </View>
-        <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} />
+        {/* Only when the server says it is in test mode: real riders never see a test card. */}
+        {pay?.mode === 'sandbox' ? <Button title="Add a test card (test mode)" kind="ghost" onPress={addTestCard} /> : null}
         <T v="xs">FUO is cashless. Card numbers, CVV and PINs are entered only in the payment provider’s secure form and are never stored by FUO.</T>
         {info ? <HoldInfoSheet onClose={() => setInfo(false)} /> : null}
         {pay?.mode === 'sandbox' ? <T v="xs">Test mode: no real money is moved.</T> : null}
@@ -102,6 +111,7 @@ export default function Account() {
           <Button title={mode === 'driver' ? 'Switch to riding' : 'Switch to driving'} kind="acc" onPress={() => { const m = mode === 'driver' ? 'rider' : 'driver'; setMode(m); router.replace(m === 'driver' ? '/driver' : '/ride'); }} />
         ) : null}
         <Button title="Sign out" kind="ghost" onPress={() => signOut().then(() => router.replace('/sign-in'))} />
+        <AppDownloadCard />
         {err ? <Alert tone="sos" title={err} /> : null}
       </Screen>
       <NavBar />

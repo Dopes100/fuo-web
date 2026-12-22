@@ -19,7 +19,7 @@ import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, type Q } from '../../db/pool.js';
 import { pointWkt, haversine, type LatLng } from '../../lib/geo.js';
 import { getSetting } from '../../lib/settings.js';
-import { GEO_KEY } from '../location/service.js';
+import { GEO_KEY, lastSign } from '../location/service.js';
 import { resolveRules, stepZone, isPeak, TIERS, tierIndex, type CityRules, type Tier } from './dynamic.js';
 
 export interface City { key: string; name: string; country: string; currency: string; timezone: string }
@@ -152,14 +152,15 @@ async function freeDriversByCell(ctx: Ctx, res: number, maxAgeS: number) {
   if (!ids.length) return out;
   const pos = await ctx.redis.geopos(GEO_KEY, ...ids);
   const pipe = ctx.redis.pipeline();
-  for (const id of ids) { pipe.hget(`driver:${id}:state`, 'at'); pipe.exists(`driver:${id}:gpsbad`); }
+  // A parked driver whose app is running sends no fix but is free: count them as dispatch does (newer of fix and sign of life).
+  for (const id of ids) { pipe.hmget(`driver:${id}:state`, 'at', 'seen'); pipe.exists(`driver:${id}:gpsbad`); }
   const st = (await pipe.exec()) ?? [];
   const busy = new Set((await many(ctx.db, `SELECT driver_id FROM trips WHERE driver_id = ANY($1::uuid[]) AND status IN ('accepted','arrived','in_progress')
     UNION SELECT driver_id FROM trip_offers WHERE driver_id = ANY($1::uuid[]) AND status = 'pending'`, [ids])).map((r) => r.driver_id));
   const now = ctx.now().getTime();
   ids.forEach((id, i) => {
     const p = pos[i];
-    const at = Number(st[i * 2]?.[1] ?? 0), bad = Number(st[i * 2 + 1]?.[1] ?? 0);
+    const at = lastSign(st[i * 2]?.[1]), bad = Number(st[i * 2 + 1]?.[1] ?? 0);
     if (!p || busy.has(id) || bad || now - at > maxAgeS * 1000) return;
     const c = latLngToCell(Number(p[1]), Number(p[0]), res);
     out.set(c, (out.get(c) ?? 0) + 1);

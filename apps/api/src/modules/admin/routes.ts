@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import { STEP_UP_HEADER, startStepUp, finishStepUp, requireStepUp } from '../../lib/stepup.js';
 import { z } from 'zod';
 import type { Ctx } from '../../context.js';
+import { ch } from '../../context.js';
 import { route, IdParam, LatLng } from '../../http/route.js';
 import { one, many, tx } from '../../db/pool.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
+import { accountChanged } from '../../lib/sessions.js';
 import { platformFeeBps, launchOffer } from '../../lib/settings.js';
 import * as pay from '../payments/service.js';
 import * as hz from '../hotspots/service.js';
@@ -16,6 +18,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   route(app, ctx, { method: 'GET', url: '/v1/admin/drivers', tags, roles, summary: 'Drivers by approval status, with document status',
     query: z.object({ status: z.enum(['pending', 'approved', 'rejected', 'suspended']).optional() }) },
   ({ query }) => many(ctx.db, `SELECT u.id, u.full_name, u.phone, u.status, u.rating, dp.approval_status, dp.support_partner, dp.dmc_insurance_ref, dp.drives_manual, v.make_model, v.plate, v.ride_class,
+      v.id AS vehicle_id, v.checked_at AS vehicle_checked_at,
       (SELECT json_agg(json_build_object('id', d.id, 'kind', d.kind, 'status', d.status, 'expiresOn', d.expires_on, 'key', d.storage_key) ORDER BY d.kind) FROM driver_documents d WHERE d.driver_id = u.id) AS documents
     FROM users u JOIN driver_profiles dp ON dp.user_id = u.id LEFT JOIN vehicles v ON v.driver_id = u.id AND v.active
     WHERE $1::text IS NULL OR dp.approval_status = $1 ORDER BY dp.created_at DESC LIMIT 200`, [query.status ?? null]));
@@ -46,6 +49,8 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const r = await one(ctx.db, `UPDATE driver_profiles SET approval_status = $2, approved_by = CASE WHEN $2 = 'approved' THEN $3::uuid ELSE approved_by END,
       approved_at = CASE WHEN $2 = 'approved' THEN now() ELSE approved_at END WHERE user_id = $1 RETURNING user_id, approval_status`, [params.id, body.status, user.id]);
     if (!r) throw notFound('Driver');
+    // Approving (or approving again) is FUO's check of the driver's current vehicle, including a new or changed one.
+    if (body.status === 'approved') await ctx.db.query('UPDATE vehicles SET checked_at = now(), checked_by = $2 WHERE driver_id = $1 AND active AND checked_at IS NULL', [params.id, user.id]);
     if (body.status !== 'approved') await ctx.redis.multi().zrem('drivers:geo', params.id).del(`driver:${params.id}:state`).exec();
     await audit(ctx.db, user, `driver.${body.status}`, 'user', params.id, { reason: body.reason });
     return r;
@@ -65,16 +70,24 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!r) throw notFound('User');
     if (body.status !== 'active') await ctx.db.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [params.id]);
     await audit(ctx.db, user, `user.${body.status}`, 'user', params.id, { reason: body.reason });
+    await accountChanged(ctx, params.id);   // their access tokens and live connections stop now, not in 15 minutes
     return r;
   });
 
-  route(app, ctx, { method: 'POST', url: '/v1/admin/users/:id/roles', tags, roles, summary: 'Grant or remove a staff role',
+  route(app, ctx, { method: 'POST', url: '/v1/admin/users/:id/roles', tags, roles, summary: 'Grant (step-up code "role") or remove a staff role',
     params: IdParam, body: z.object({ role: z.enum(['admin', 'security', 'corporate_admin', 'support', 'analyst']), grant: z.boolean() }) },
-  async ({ user, params, body }) => {
-    if (body.grant) await ctx.db.query('INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [params.id, body.role, user.id]);
-    else await ctx.db.query('DELETE FROM user_roles WHERE user_id = $1 AND role = $2', [params.id, body.role]);
+  async ({ user, params, body, req }) => {
+    if (body.grant) {
+      // A signed-in admin session alone cannot hand out staff access.
+      await requireStepUp(ctx, user, 'role', req.headers[STEP_UP_HEADER]);
+      // Admins sign in with a staff password only (an SMS code alone is refused), so an admin needs one.
+      if (body.role === 'admin' && !(await one(ctx.db, 'SELECT 1 FROM credentials WHERE user_id = $1', [params.id])))
+        throw badRequest('password_required', 'Only a staff account with a password can be an admin.');
+      await ctx.db.query('INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [params.id, body.role, user.id]);
+    } else await ctx.db.query('DELETE FROM user_roles WHERE user_id = $1 AND role = $2', [params.id, body.role]);
     await audit(ctx.db, user, body.grant ? 'role.granted' : 'role.removed', 'user', params.id, { role: body.role });
-    return { ok: true, note: 'Takes effect at the user’s next token refresh (max 15 minutes)' };
+    await accountChanged(ctx, params.id);
+    return { ok: true, note: body.grant ? 'Takes effect at the user’s next token refresh (max 15 minutes)' : 'Removed now, including on open sessions' };
   });
 
   route(app, ctx, { method: 'GET', url: '/v1/admin/trips', tags, roles, summary: 'Recent trips', query: z.object({ status: z.string().optional(), limit: z.coerce.number().int().min(1).max(500).default(100) }) },
@@ -137,7 +150,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     body: z.object({ cents: z.number().int().min(1), reason: z.string().min(3).max(300) }) },
   ({ user, params, body, req }) => pay.refund(ctx, user, params.id, body.cents, body.reason, req.headers[STEP_UP_HEADER]));
   route(app, ctx, { method: 'POST', url: '/v1/admin/step-up', tags, roles, summary: 'Send a verification code to my phone before a sensitive action (large refund or payout, commission or payout-account change)',
-    body: z.object({ action: z.enum(['refund', 'payout', 'commission', 'bank_account', 'dispute']) }), rateLimit: { max: 5, timeWindow: '15 minutes' } },
+    body: z.object({ action: z.enum(['refund', 'payout', 'commission', 'bank_account', 'dispute', 'role', 'phone', 'campaign']) }), rateLimit: { max: 5, timeWindow: '15 minutes' } },
   ({ user, body }) => startStepUp(ctx, user, body.action));
   route(app, ctx, { method: 'POST', url: '/v1/admin/step-up/verify', tags, roles, summary: 'Swap the code for a one-time token (send it as the x-fuo-step-up header within 10 minutes)',
     body: z.object({ challengeId: z.string().min(8).max(40), code: z.string().regex(/^\d{6}$/) }), rateLimit: { max: 10, timeWindow: '15 minutes' } },
@@ -190,7 +203,8 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   async ({ user, body }) => {
     const a = await one(ctx.db, 'INSERT INTO alerts (audience, title, body, created_by) VALUES ($1,$2,$3,$4) RETURNING *', [body.audience, body.title, body.body, user.id]);
     await audit(ctx.db, user, 'alert.broadcast', 'alert', a!.id, { audience: body.audience, title: body.title });
-    await ctx.publish('broadcast', { type: 'alert', ...a });
+    // Every socket joins 'broadcast'; an alert for the security team goes only to the control room.
+    await ctx.publish(body.audience === 'security' ? ch.controlRoom : 'broadcast', { type: 'alert', ...a });
     return a;
   });
 }

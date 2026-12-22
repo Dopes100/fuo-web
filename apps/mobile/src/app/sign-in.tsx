@@ -13,10 +13,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { api, deviceInfo } from '../api';
 import { useSession } from '../session';
-import { T, Input, Button, Alert, Check, errMsg } from '../ui';
+import { T, Input, Button, Alert, Check, Logo, errMsg } from '../ui';
 import { ForceLight, carImages, font, space, useTheme } from '../theme';
 import { SocialButtons, type SocialResult } from '../social';
 import { COUNTRIES } from '../countries';
+import { AppDownloadCard } from '../app-download';
 
 type Role = 'rider' | 'driver';
 type Step = 'welcome' | 'home' | 'contact' | 'type' | 'code' | 'details';
@@ -52,16 +53,34 @@ function WelcomeScene() {
   const bob = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -3, 0] });
   const slideL = inA.interpolate({ inputRange: [0, 1], outputRange: [-120, 0] });
   const slideR = inA.interpolate({ inputRange: [0, 1], outputRange: [140, 0] });
-  const pulse = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.25, 1] });
-  const pins: [string, string, string][] = [['10%', '30%', c.brand2], ['46%', '18%', c.ink], ['80%', '8%', c.brand2]];
+  const pulse = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.18, 1] });
+  // Route pins: a small brown one at the left, a big dark one in the middle, a large brown-ringed one at the top right.
+  const pins = [
+    { l: '6%', tp: '31%', size: 30, ring: c.pan, dot: c.acc, pulse: false },
+    { l: '52%', tp: '19%', size: 64, ring: c.line, dot: c.ink, pulse: true },
+    { l: '83%', tp: '3%', size: 48, ring: c.brand2, dot: c.acc, pulse: true },
+  ];
+  // Dashed route: a few points along a curve (no SVG in the app).
+  const route = Array.from({ length: 18 }, (_, i) => {
+    const u = 1 - i / 17, v = i / 17;
+    return [u ** 3 * 0.15 + 3 * u * u * v * 0.48 + 3 * u * v * v * 0.6 + v ** 3 * 0.85,
+      u ** 3 * 0.27 + 3 * u * u * v * 0.33 + 3 * u * v * v * 0.15 + v ** 3 * 0.08] as const;
+  });
   return (
     <View accessible accessibilityLabel="FUO cars driving on a road" style={{ flex: 1, overflow: 'hidden', backgroundColor: c.bg }}>
-      <Text style={{ position: 'absolute', left: 20, top: 18, color: c.brand2, fontFamily: font.medium, fontSize: 22, letterSpacing: 1 }}>FUO.</Text>
-      {([['18%', '28%'], ['30%', '24%'], ['38%', '20%'], ['56%', '15%'], ['68%', '11%']] as const).map(([l, tp], i) => (
-        <View key={i} style={{ position: 'absolute', left: l, top: tp, width: 6, height: 6, borderRadius: 3, backgroundColor: c.mut, opacity: 0.45 }} />
+      {/* the road strip the cars sit on */}
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '44%', backgroundColor: c.pan2 }} />
+      <View style={{ position: 'absolute', left: '-10%', right: '-10%', bottom: '33%', height: 1.5, backgroundColor: c.line, transform: [{ rotate: '-3deg' }] }} />
+      <View style={{ position: 'absolute', left: '-10%', right: '-10%', bottom: '3%', height: 1.5, backgroundColor: c.line, transform: [{ rotate: '-3deg' }] }} />
+      {route.map(([x, y], i) => (
+        <View key={i} style={{ position: 'absolute', left: `${Math.round(x * 1000) / 10}%`, top: `${Math.round(y * 1000) / 10}%`, width: 7, height: 3, borderRadius: 2, backgroundColor: c.mut, opacity: 0.5 }} />
       ))}
-      {pins.map(([l, tp, col], i) => (
-        <Animated.View key={i} style={{ position: 'absolute', left: l as any, top: tp as any, width: 16, height: 16, borderRadius: 8, backgroundColor: c.pan, borderWidth: 4, borderColor: col, transform: [{ scale: pulse }] }} />
+      {pins.map((p, i) => (
+        <Animated.View key={i} style={{ position: 'absolute', left: p.l as any, top: p.tp as any, width: p.size, height: p.size, borderRadius: p.size / 2,
+          backgroundColor: c.pan, borderWidth: Math.max(2, Math.round(p.size * 0.11)), borderColor: p.ring, alignItems: 'center', justifyContent: 'center',
+          transform: [{ scale: p.pulse ? pulse : 1 }] }}>
+          <View style={{ width: Math.round(p.size * 0.34), height: Math.round(p.size * 0.34), borderRadius: p.size, backgroundColor: p.dot }} />
+        </Animated.View>
       ))}
       <Animated.Image source={WELCOME_CARS.premium} resizeMode="contain" style={{ position: 'absolute', right: '2%', top: '30%', width: '38%', height: 80, transform: [{ translateX: slideR }, { translateY: bob }] }} />
       <Animated.Image source={WELCOME_CARS.economy} resizeMode="contain" style={{ position: 'absolute', left: '13%', bottom: '6%', width: '74%', height: 160, transform: [{ translateX: slideL }, { translateY: bob }] }} />
@@ -185,9 +204,10 @@ function SignInScreen() {
   if (step === 'welcome') return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ height: '54%' }}><WelcomeScene /></View>
-      <View style={{ flex: 1, ...pad, paddingTop: space(6), paddingBottom: inset.bottom + space(6) }}>
-        <Text accessibilityRole="header" style={{ color: c.ink, fontFamily: font.bold, fontSize: 34, lineHeight: 36, letterSpacing: -1.3 }}>{'Your world.\nYour way.'}</Text>
-        <T v="sm" style={{ marginTop: space(3), fontSize: 14, lineHeight: 20 }}>Safe rides. Seamless journeys. Endless possibilities.</T>
+      <View style={{ flex: 1, ...pad, paddingTop: space(7), paddingBottom: inset.bottom + space(6) }}>
+        <Logo height={21} style={{ marginBottom: space(6) }} />
+        <Text accessibilityRole="header" style={{ color: c.ink, fontFamily: font.bold, fontSize: 38, lineHeight: 41, letterSpacing: -1.5 }}>{'Your world.\nYour way.'}</Text>
+        <T v="sm" style={{ marginTop: space(3), fontSize: 14.5, lineHeight: 20 }}>Safe rides. Seamless journeys. Endless possibilities.</T>
         <View style={{ flex: 1 }} />
         <Button title="Let’s start your journey with FUO" onPress={() => go('home')} />
       </View>
@@ -197,7 +217,7 @@ function SignInScreen() {
   let body: React.ReactNode = null;
   if (step === 'home') body = (
     <>
-      <Text style={{ color: c.brand2, fontFamily: font.medium, fontSize: 24, letterSpacing: 1 }}>FUO.</Text>
+      <Logo height={21} />
       <View style={{ marginTop: space(8) }}>{head('Welcome to FUO', 'Your next journey starts here.')}</View>
       <View style={{ marginTop: space(4), gap: space(3) }}>
         {show.apple || show.google ? <SocialButtons show={show} onToken={onSocial} onError={setErr} busy={busy} /> : null}
@@ -326,6 +346,7 @@ function SignInScreen() {
           <Text accessibilityRole="link" onPress={() => setLegal('privacy')} style={{ color: c.ink, textDecorationLine: 'underline' }}>Privacy Policy</Text>.
         </Text>
       ) : null}
+      {step === 'home' ? <AppDownloadCard /> : null}
     </ScrollView>
   );
 }

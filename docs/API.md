@@ -6,7 +6,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 
 ## Conventions
 
-- **Sign-in:** send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. Swap the refresh token at `POST /v1/auth/refresh` for a new pair; each refresh token works once.
+- **Sign-in:** send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. Swap the refresh token at `POST /v1/auth/refresh` for a new pair; each refresh token works once (sent again within 60 s, for example after a lost answer, it returns the same new pair). Signing out, a ban, or a removed role ends that device's access tokens and live connections at once, not after 15 minutes.
 - **Roles** (`rider`, `driver`, `admin`, `security`, `support`, `analyst`, `corporate_admin`) are checked on the server for every request. A wrong role gets `403`.
 - **Money** is always in integer cents (`6050` = R60.50).
 - **Locations** are `{ "lat": -26.1076, "lng": 28.0567 }`.
@@ -24,7 +24,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 |---|---|---|
 | `POST` | `/v1/auth/otp/request` | Send a 6-digit sign-in code by SMS *(no sign-in)* |
 | `POST` | `/v1/auth/otp/verify` | Check the code; creates the account on first sign-in *(no sign-in)* |
-| `POST` | `/v1/auth/password/login` | Staff sign-in (admin, security, corporate) *(no sign-in)* |
+| `POST` | `/v1/auth/password/login` | Staff sign-in (admin, security, corporate) *(no sign-in)*. An account with the admin role or a staff password cannot sign in with an SMS code or Apple/Google (`403 password_required`) |
 | `POST` | `/v1/auth/refresh` | Swap a refresh token for new tokens (rotation) *(no sign-in)* |
 | `POST` | `/v1/auth/logout` | Sign out this device |
 
@@ -32,8 +32,10 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/v1/me` | My account, roles and rider preferences |
-| `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences. Also `chatLang` (the language chat is translated into for me: any code from `/v1/languages`, e.g. `sn` Shona, `zh` Chinese; `null` = same as the app language) and `access` (`{ blind, guideDog, hearing }`: what my driver is told before pickup) |
+| `GET` | `/v1/me` | My account, roles and rider preferences; `email_verified` says whether my email is confirmed |
+| `POST` | `/v1/me/email/code` | Send a 6-digit code to my email to confirm it (also sent when the email changes). Only a confirmed email can be used for email sign-in. `{ alreadyConfirmed: true }` if it is confirmed already |
+| `POST` | `/v1/me/email/verify` | Confirm my email with `{ code }` |
+| `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences. Also `chatLang` (the language chat is translated into for me: any code from `/v1/languages`, e.g. `sn` Shona, `zh` Chinese; `null` = same as the app language) and `access` (`{ blind, guideDog, hearing }`: what my driver is told before pickup), and `favouritesFirst` (`true`/`false`: offer my trips to my favourite drivers first; on by default) |
 | `GET` | `/v1/languages` | The 40 chat languages, and `translation: true/false` (whether a translation service is connected) |
 | `GET` | `/v1/me/contacts` | Trusted contacts (get an SMS when I press SOS) |
 | `POST` | `/v1/me/contacts` | Add a trusted contact |
@@ -41,6 +43,9 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | `GET` | `/v1/me/places` | Saved places (Home, Work, ...) |
 | `POST` | `/v1/me/places` | Save a place |
 | `DELETE` | `/v1/me/places/{id}` | Delete a saved place |
+| `GET` | `/v1/me/favourite-drivers` | My favourite drivers: `{ first, max, drivers: [{ driverId, name, rating, vehicle, colour, avatarUrl, tripsTogether, savedAt, available }] }`. Never a location or online status |
+| `POST` | `/v1/me/favourite-drivers` | Save the driver of one of my trips as a favourite: `{ tripId }`. The trip must have started. Saving twice changes nothing |
+| `DELETE` | `/v1/me/favourite-drivers/{driverId}` | Remove a favourite driver |
 | `POST` | `/v1/me/devices` | Register this phone for push notifications |
 
 ## Verification & privacy
@@ -104,9 +109,9 @@ Booking errors from the rider gate: `profile_incomplete`, `identity_required`, `
 | `GET` | `/v1/trips/{id}` | Trip details (PIN shown to the rider only) |
 | `POST` | `/v1/trips/{id}/cancel` | Cancel. Rider: free for 2 min after a driver accepts, then R30 (also once the driver is waiting). Driver: reason `no_show` after 5 min at pickup charges the rider the same fee; any other reason hands the trip back and it is matched again. The driver gets the fee less the platform fee. Riders send `reasonCode`: `mistake`, `too_long`, `driver_asked`, `plans_changed`, `wrong_pickup`, `other_ride`, `safety` or `other`. No fee for `safety`, or for `driver_asked` up to 2 times in 30 days; both open a help-desk case. The response adds `cancelReason` and `feeNote`. |
 | `POST` | `/v1/trips/{id}/destination` | Rider: change the drop-off during the trip (fare priced again, driver told) |
-| `POST` | `/v1/trips/{id}/arrived` | Driver: I am at the pickup *(driver)* |
-| `POST` | `/v1/trips/{id}/start` | Driver: enter the rider's PIN to start *(driver)* |
-| `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)* |
+| `POST` | `/v1/trips/{id}/arrived` | Driver: I am at the pickup *(driver)*. The driver's last GPS fix must be within `arrive_max_m` (300 m) of the pickup, else `400 not_at_pickup` with `{ distanceM, maxM }` |
+| `POST` | `/v1/trips/{id}/start` | Driver: enter the rider's PIN to start *(driver)*. Allowed from `arrived` and from `accepted` (meeting the rider counts as arriving). 5 wrong PINs lock it: `400 pin_locked`, the rider is told and the trip gets a `pin_locked` event |
+| `POST` | `/v1/trips/{id}/complete` | Driver: trip finished (charges the rider) *(driver or admin)*. The driver's last GPS fix must be within `complete_max_m` (1 km) of the drop-off, or their GPS trail since the start must cover half the trip, else `400 not_at_dropoff` with `{ distanceM, drivenM, maxM }`. FUO support (admin) can finish any trip |
 | `POST` | `/v1/trips/{id}/rating` | Rate the other person |
 | `POST` | `/v1/trips/{id}/tip` | Tip the driver (100% goes to the driver) |
 | `POST` | `/v1/trips/{id}/messages` | Trip chat (masked). Open during the trip, for 24 hours after it, and while a lost-item case is open (`chatOpen` on the trip says which). Otherwise `400 chat_closed`. Translated into the reader's chat language (`chatLang`, else the app language) when AI is on; the reply has `body` (what the reader sees), `original` and `lang` (the language it was written in). |
@@ -143,7 +148,7 @@ A driver who drops a trip (cancel with any reason but `no_show`) or is replaced 
 | `POST` | `/v1/driver/offline` | Go offline *(driver)* |
 | `POST` | `/v1/driver/location` | GPS fix (also accepted over the WebSocket); optional `accuracyM`. Rough or impossible fixes are ignored (see *When things go wrong*) *(driver)* |
 | `GET` | `/v1/driver/offer` | The trip currently offered to me, if any *(driver)* |
-| `POST` | `/v1/offers/{id}/accept` | Accept an offer *(driver)* |
+| `POST` | `/v1/offers/{id}/accept` | Accept an offer *(driver)*. `409 vehicle_not_checked` if the driver's vehicle changed and FUO has not checked it yet |
 | `POST` | `/v1/offers/{id}/decline` | Decline an offer *(driver)* |
 | `GET` | `/v1/driver/earnings` | Today, balance owed and payouts *(driver)* |
 
@@ -384,6 +389,7 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 |---|---|
 | `GET /health` | Database, Redis and the provider in use for each service (no sign-in) |
 | `GET /metrics` | Prometheus metrics. Off unless `METRICS_TOKEN` is set; send `Authorization: Bearer <token>` |
+| `GET /brand/fuo-logo.png` | The FUO logo as a PNG, used in emails (email apps do not show SVG). No sign-in, cached for a day |
 | `PUT/GET /v1/uploads/local/*` | Development file storage behind the signed links (not present when `STORAGE_PROVIDER=s3`) |
 | `GET /v1/ws` | WebSocket for live events |
 
@@ -407,3 +413,125 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 
 The driver's offer (`GET /v1/driver/offer` and the `offer` push) now includes `earnings: { estimatedCents, commissionBps, commissionCents }`.
 
+## Changes from the check-up (19 December 2026)
+
+The reviewers' check-up found 90 problems; all are fixed and each has an automated check. What changed for apps and integrations:
+
+**New endpoints**
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/v1/me/email/code` | Send a code to confirm my email (see *Me*) |
+| `POST` | `/v1/me/email/verify` | Confirm my email with the code |
+| `POST` | `/v1/track/{token}/call` | From a tracking link: FUO calls the phone the link was sent to and connects it to the driver. Numbers stay hidden *(no sign-in)* |
+
+**New error codes**
+
+| Code | Status | Where |
+|---|---|---|
+| `not_at_pickup` | 400 | `/arrived`: the driver's GPS is more than 300 m from the pickup. `details: { distanceM, maxM }` |
+| `not_at_dropoff` | 400 | `/complete`: the driver's GPS is more than 1 km from the drop-off and their trail covers less than half the trip. `details: { distanceM, drivenM, maxM }` |
+| `pin_locked` | 400 | `/start`: 5 wrong PINs (counted from `accepted` and `arrived`) |
+| `vehicle_not_checked` | 409 | Accepting an offer with a new or changed vehicle FUO has not checked |
+| `women_for_self` | 400 | Booking FUO Women for someone else |
+| `credit_limit` | 400 | A company booking that would go past the company's credit limit |
+| `payment_in_progress` | 409 | Tip, top-up or "Pay now" while the same payment is still being processed |
+| `payment_unconfirmed` | 502 | The bank did not answer. Trying again is safe: the same payment is never taken twice |
+| `wallet_spent` | 400 | Admin refund of a top-up that is no longer in the FUO Wallet |
+| `password_required` | 403 / 400 | Sign-in by SMS code or Apple/Google for a staff account (403); granting the admin role to an account without a staff password (400) |
+| `account_blocked` | 403 | A suspended or banned account deleting itself, or signing in |
+| `too_early` | 409 | Getaway: starting before the departure day, or finishing before the last day |
+| `vehicle_not_eligible` | 403 / 409 | Getaway: accepting with a vehicle no longer approved for that holiday |
+
+**Changed behaviour and response shapes**
+
+- **Step-up actions** (`POST /v1/admin/step-up`): `role` (granting any staff role) and `phone` (an admin changing their phone) are new. Refunds and driver adjustments ask for the code when one admin's amounts in the same direction add up past the limit within 24 hours, not only per request.
+- **Name or phone change** on a verified account sets the identity to `reverification_required` (the person verifies again before their next ride). A gender sent by the app with a passport is ignored: only an SA ID number gives a gender.
+- **Privacy before the PIN:** the driver gets no route line (`routeLock.line`, route options without `line`) and no drop-off address (`dropoff_address` is `null` in `/v1/trips`) until the rider's PIN is verified.
+- **Tracking page** (`GET /v1/track/{token}`): `driver.phone` is removed; `driver.canCall` says whether `POST /v1/track/{token}/call` can be used.
+- **Vehicles:** a new vehicle, or a change of class, make and model, colour or seats, waits for FUO's check (`checked_at` is null). The driver goes offline and readiness lists `vehicle_awaiting_fuo_check`. Approving the driver again checks the vehicle. Vehicle responses carry `checked_at` and `checked_by`; the admin driver list carries `vehicle_id` and `vehicle_checked_at`.
+- **Payments:** `POST /v1/trips/{id}/pay` can answer `status: 'pending'` while the bank confirms (do not pay again). A cancellation's `cancellationFee.status` can be `'pending'` while the fee is retried. Receipts and invoices carry `durationCents` (extra trip time) and `tollCents`, and `totalCents` includes them. Company trips bill tolls and extra time to the company. A destination changed during the ride is priced from where the car is.
+- **Alerts:** an alert for the security team goes to the control room only; other alerts still go to every connection.
+- **Network** endpoints answer `403` for driver applicants until they are approved.
+- **Live connection** (`/v1/ws`): messages are at most 16 KB (bigger ones close the connection with code 1009). Drivers' connections are pinged every 20 s; the phone's answer keeps a parked, online driver matchable. Signing out, a ban, or a removed role closes the connection with code 4401 and reason `signed out`; an expired or refused token closes it with 4401 and `bad token`. Send nothing but the sign-in message until the server answers `ready`.
+
+## Favourite drivers (added 20 December 2026)
+
+A rider saves the driver of a trip they took (`POST /v1/me/favourite-drivers` with `{ tripId }`). FUO then offers their next trips to a favourite first when that driver is:
+
+- online, free and allowed to take the trip (the same checks as every offer: approval, documents, ride class, seats, FUO Women, child seat, pets and the rest), and
+- able to reach the pickup at most `favourite_extra_s` (default 300 s, 5 minutes) after the driver who would be asked anyway. When nobody else is free, a favourite anywhere in the search area (12 km) is asked.
+
+At most `favourite_max_asks` (default 2) favourites go ahead of the usual order on one trip. A favourite who declines or does not answer is not asked again; the search goes on as usual. The rider turns this off with `PATCH /v1/me` `{ favouritesFirst: false }`.
+
+Response changes:
+
+- `GET /v1/driver/offer` and the realtime `offer` event: `favourite: true` when the offer went to this driver because the rider saved them.
+- `GET /v1/trips/{id}` for the rider: `driver.favourite` (`true`/`false`). Drivers do not get this field.
+- `GET /v1/me` returns `favourites_first`; *Download my data* lists `favouriteDrivers`.
+
+| Error code | HTTP | When |
+|---|---|---|
+| `not_ridden_yet` | 409 | Saving a driver from a trip that has no driver yet or has not started |
+| `favourites_full` | 409 | Saving a 21st favourite driver |
+
+## Founding Riders Rewards (added 20 December 2026)
+
+Promotional reward credit for the first verified riders (R150, locked until 25 qualifying paid rides; see STATUS.md). Riders can only **read** their reward and dismiss its popups: every balance is changed by the server alone. Giving and unlocking a reward are internal ledger entries; no bank, card or gateway call is made.
+
+**Rider**
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/v1/me/rewards` | The rider's reward, the popup to show (if any), the terms and the wallet balance. A verified rider who has no reward yet joins here if a campaign is live and has room |
+| POST | `/v1/me/rewards/seen` | `{ popup: 'welcome' \| 'unlocked' }`: the popup was shown; it is not shown again |
+
+`GET /v1/me/rewards` returns `{ reward, popup, terms, walletCents }`. `reward` is `null` before the rider joins, otherwise:
+
+- `status` (`locked`, `available`, `used`, `expired`, `forfeited`) and `statusLabel` (*Locked Reward*, *Available Reward*, ...), `foundingRider`, `onHold`
+- `amountCents` (the amount to show), `allocationCents`, `lockedCents`, `availableCents`, `reservedCents` (set aside for a ride under way), `redeemedCents`, `expiredCents`, `spendableCents` (what can pay for a ride now)
+- `qualifyingTrips`, `requiredTrips`, `remainingTrips`, `progressText` (*12/25 rides completed.*), `nextText` (*Complete 13 more rides to unlock your R150 reward.*)
+- `enrolledAt`, `qualifyBy` (deadline), `unlockedAt`, `expiresAt`
+- `history`: `[{ kind, label, cents, tripRef, at }]` (added, unlocked, used on a ride, returned, given back, expired, cancelled)
+- `trips`: `[{ tripRef, counted, status, reason, paidCents, at }]`: every ride checked and, when it didn't count, why
+
+`popup` uses FUO's exact words: `{ kind: 'welcome', title, lines, buttons }` or `{ kind: 'unlocked', title, body }`, or `null`.
+
+**Booking and paying with credit**
+
+- `POST /v1/trips` takes `useReward: true` to pay with unlocked credit. The credit is set aside when the payment hold is placed (fare plus 25% for fare changes); the card or FUO Wallet hold is only for the rest, and there is no card hold when the credit covers it all. What isn't needed goes back after the ride or when it is cancelled.
+- `GET /v1/trips/{id}` and `GET /v1/trips/{id}/payment` for the rider: `reward: { reservedCents, usedCents }`; `paidWith` reads *FUO reward credit* or *FUO reward credit + Visa •••• 4242*. Drivers never get this field.
+- Receipts: `rewardCreditCents` and the line *Paid with FUO reward credit*.
+- The driver's share is worked out on the full fare as usual. Ledger: Dr `reward_credit` (FUO's promotional expense), Cr `driver_payable` and `platform_revenue`.
+- Realtime, on the rider's channel: `{ type: 'reward', what: 'updated' | 'unlocked' | 'released' | 'restored' }`. Pushes: `reward.welcome`, `reward.unlocked`, `reward.expiring` (a week before), `reward.expired`, `reward.restored`.
+
+**Staff** (read: admin, analyst; change: admin; every change is audited)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/v1/admin/rewards/campaigns` | Campaigns with riders joined, rewards by state, promotional spend, driver settlement and open flags |
+| POST | `/v1/admin/rewards/campaigns` | Create a campaign, always as a draft |
+| GET | `/v1/admin/rewards/campaigns/{id}` | One campaign, plus what riders see (popup and terms) and `ledgerRewardCreditCents` for the ledger check |
+| PATCH | `/v1/admin/rewards/campaigns/{id}` | Change settings. A live campaign needs a step-up code (`campaign`). Reward, rides and period are fixed once riders join |
+| POST | `/v1/admin/rewards/campaigns/{id}/status` | `{ status: 'active' \| 'paused' }`. Making live needs a step-up code; one campaign at a time. Pausing stops new riders joining; riders who joined keep their reward and progress |
+| GET | `/v1/admin/rewards/campaigns/{id}/participants` | Riders and their progress: `status`, `onHold`, `q` (name or last digits of the phone), `limit`, `offset` |
+| GET | `/v1/admin/rewards/{id}` | One reward: every credit movement with the balances after it, every ride checked, its flags |
+| POST | `/v1/admin/rewards/{id}/hold` | `{ hold, note }`: pause for review (can't unlock or be spent) or lift the pause |
+| POST | `/v1/admin/rewards/{id}/forfeit` | `{ note }`: cancel a reward; unused credit is forfeited |
+| GET | `/v1/admin/rewards/flags` | Suspicious activity: `status` (`open`, `cleared`, `forfeited`, `all`), `campaignId` |
+| POST | `/v1/admin/rewards/flags/{id}/resolve` | `{ action: 'clear' \| 'forfeit', note }` |
+| POST | `/v1/admin/rewards/trips/{id}/restore` | `{ reason }`: give back the credit used on a ride; FUO and the driver each return their part. Above the daily refund limit a step-up code is needed |
+
+| Error code | HTTP | When |
+|---|---|---|
+| `reward_not_here` | 400 | `useReward` on a company, split, FUO VIP Escort or day-hire trip |
+| `other_campaign_active` | 409 | Making a campaign live while another one is live |
+| `campaign_full` | 400 | Making live a campaign with no places or budget left |
+| `campaign_started` | 400 | Changing the reward, rides or period after riders joined |
+| `below_allocated`, `budget_too_small` | 400 | A budget below what was already given, or below one reward |
+| `campaign_exists`, `bad_key` | 409, 400 | Creating a campaign with a name already used, or with no letters or numbers |
+| `reward_closed` | 400 | Pausing a reward that has ended |
+| `open_flags` | 409 | Lifting a pause while high-risk flags are still open |
+| `flag_closed` | 409 | Resolving a flag twice |
+| `no_reward_credit`, `already_restored`, `reward_not_valid` | 400, 409, 400 | Giving back credit on a ride paid without it, twice, or on an expired or cancelled reward |
+| `step_up_required` | 403 | A change that needs the SMS code (`campaign`) |

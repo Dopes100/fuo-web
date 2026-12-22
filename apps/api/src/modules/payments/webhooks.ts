@@ -16,8 +16,9 @@ import { audit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
 import { rands } from '../../lib/money.js';
 import { post } from './ledger.js';
-import { MSG, applyAuthResult, failTripForPayment, setStatus, settleTrip } from './holds.js';
-import { finishRefund } from './service.js';
+import { MSG, applyAuthResult, failTripForPayment, setStatus, settleTrip, retryFee } from './holds.js';
+import { finishRefund, releaseRefundReserve } from './service.js';
+import { onTripDisputed } from '../rewards/service.js';
 
 export function webhookRoutes(app: FastifyInstance, ctx: Ctx) {
   app.register(async (inst) => {
@@ -82,7 +83,10 @@ async function apply(ctx: Ctx, e: GatewayEvent): Promise<string> {
       if (h.status === 'capture_pending') {
         await ctx.db.query(`UPDATE payment_holds SET status = 'captured', captured_cents = coalesce($2, captured_cents), released_cents = amount_cents - coalesce($2, captured_cents), next_attempt_at = NULL, failure_reason = NULL WHERE id = $1`,
           [h.id, e.cents ?? null]);
-        if (h.trip_id) await settleTrip(ctx, h.trip_id);
+        // A cancellation fee waiting for this capture is booked; a completed trip is settled.
+        const fee = h.trip_id ? await one(ctx.db, `SELECT id FROM payment_intents WHERE hold_id = $1 AND purpose = 'cancellation_fee' AND status = 'pending'`, [h.id]) : null;
+        if (fee) await retryFee(ctx, fee.id);
+        else if (h.trip_id) await settleTrip(ctx, h.trip_id);
         return 'capture_confirmed';
       }
       return 'already_' + h.status;
@@ -105,6 +109,7 @@ async function apply(ctx: Ctx, e: GatewayEvent): Promise<string> {
       if (e.kind === 'refunded') { await finishRefund(ctx, rf.id, null); return 'refund_confirmed'; }
       await tx(ctx.db, async (c) => {
         await c.query(`UPDATE refunds SET status = 'failed' WHERE id = $1`, [rf.id]);
+        await releaseRefundReserve(c, rf.id);
         const pi = await one(c, 'SELECT * FROM payment_intents WHERE id = $1', [rf.payment_intent_id]);
         const done = Number((await one(c, `SELECT coalesce(sum(amount_cents),0) AS s FROM refunds WHERE payment_intent_id = $1 AND status = 'succeeded'`, [pi.id]))!.s);
         await c.query('UPDATE payment_intents SET status = $2 WHERE id = $1', [pi.id, done > 0 ? 'partially_refunded' : 'succeeded']);
@@ -124,6 +129,8 @@ async function apply(ctx: Ctx, e: GatewayEvent): Promise<string> {
         if (!d) return;
         await c.query('UPDATE payment_intents SET status = $2 WHERE id = $1', [pi.id, e.kind === 'chargeback' ? 'chargeback' : 'disputed']);
         if (pi.trip_id) await setStatus(c, pi.trip_id, e.kind === 'chargeback' ? 'chargeback' : 'disputed', 'gateway', { disputeId: d.id, cents }, pi.hold_id, cents);
+        // Founding Riders: a disputed trip stops counting towards the reward (after unlock, the reward is paused for review).
+        if (pi.trip_id) await onTripDisputed(c, pi.trip_id);
         // The bank took the money back: book it so the ledger matches the gateway statement.
         if (e.kind === 'chargeback') await post(c, { kind: 'chargeback', refType: 'payment_intent', refId: pi.id, idempotencyKey: `chargeback:${pi.id}`, memo: 'Chargeback by the cardholder’s bank',
           lines: [{ account: 'chargebacks', cents }, { account: 'gateway_clearing', cents: -cents }] });

@@ -254,6 +254,20 @@ describe('demand zones (every 60 seconds)', () => {
     expect(q.body.highDemand).toBe(false);
     for (const k of ['d7', 'd9', 'd10', 'd12']) await t.call('POST', '/v1/driver/offline', tok[k]);
   });
+
+  it('a parked driver whose app is still running counts as a free driver, as in dispatch; a silent phone does not', async () => {
+    const zone = async () => (await t.call('GET', `/v1/admin/pricing/zone?lat=${place('ct_cbd').lat}&lng=${place('ct_cbd').lng}`, tok.admin)).body;
+    await t.call('POST', '/v1/driver/online', tok.d10, place('ct_cbd'));
+    // Parked: no GPS fix for longer than the stale limit (the phone waits for 20 m of movement), but the app is open.
+    t.clock.t += (t.ctx.cfg.LOCATION_STALE_S + 30) * 1000;
+    await t.call('GET', '/v1/driver/me', tok.d10);                       // any request from the driver's app is a sign of life
+    await tick(1);
+    expect((await zone()).state.drivers).toBe(1);
+    // No fix and no sign of life for longer than the stale limit (app closed, no signal): not counted.
+    await tick(t.ctx.cfg.LOCATION_STALE_S + 30);
+    expect((await zone()).state.drivers).toBe(0);
+    await t.call('POST', '/v1/driver/offline', tok.d10);
+  });
 });
 
 describe('admin: versioned rules, four-eyes, rollback, monitoring', () => {

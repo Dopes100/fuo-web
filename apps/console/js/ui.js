@@ -47,12 +47,16 @@ const IP = {
   nav: 'M3 11 21 3l-8 18-2-8z',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7z',
   layers: 'M12 3 2 8l10 5 10-5zM2 13l10 5 10-5',
+  gift: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C11 4.5 9.5 3 7.8 3a2 2 0 0 0 0 4M12 7c1-2.5 2.5-4 4.2-4a2 2 0 0 1 0 4',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
   power: 'M12 3v8M6.4 6.8a8 8 0 1 0 11.2 0',
   home: 'M3 11 12 4l9 7M5 10v10h14V10',
   share: 'M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
   plus: 'M12 5v14M5 12h14',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  android: 'M6 10a6 6 0 0 1 12 0v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM8 5l1 2M16 5l-1 2M9.5 8h.01M14.5 8h.01M3.5 11v5M20.5 11v5M6 14h12',
+  play: 'M5 3.5v17a1 1 0 0 0 1.5.9l12.5-8.5a1 1 0 0 0 0-1.8L6.5 2.6A1 1 0 0 0 5 3.5z',
 };
 export const ic = (n, c = '') => raw(`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IP[n] || IP.list}"/></svg>`);
 export const tag = (kind, text, icon) => html`<span class="tag ${kind || ''}">${icon ? ic(icon) : ''}${text}</span>`;

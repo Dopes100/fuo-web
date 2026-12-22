@@ -7,7 +7,7 @@ import { classPhotos } from '../vehiclelib/service.js';
 import type { Ctx } from '../../context.js';
 import { route, IdParam, LatLng, Phone } from '../../http/route.js';
 import * as trips from './service.js';
-import { track, trackPage } from './share.js';
+import { track, trackCall, trackPage } from './share.js';
 import { confirmHandover, stillOk } from './parcelguard.js';
 import { notFound, forbidden } from '../../lib/errors.js';
 import { tip } from '../payments/service.js';
@@ -79,6 +79,8 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
       vipMode: z.enum(['now', 'scheduled', 'quote']).optional(),
       /** Promo or refer-a-friend code; FUO pays the discount. */
       promoCode: z.string().trim().min(4).max(24).optional(),
+      /** Founding Riders: pay with unlocked reward credit first (FUO pays it); the card or FUO Wallet pays any rest. */
+      useReward: z.boolean().optional(),
       parcel: z.object({ role: z.enum(['sending', 'receiving']), name: z.string().trim().min(1).max(80), phone: Phone,
         share: z.array(z.enum(['sms', 'whatsapp'])).min(1).max(2).default(['sms', 'whatsapp']) }).nullish(),
       /** Route lock: the road the rider chose (POST /v1/routes/options). Leaving it raises the alarm. Fare is unchanged. */
@@ -86,14 +88,15 @@ export function tripRoutes(app: FastifyInstance, ctx: Ctx) {
     }) },
   async ({ user, body }) => {
     const r: any = await trips.requestTrip(ctx, user, body);
-    // Day hire has no fixed road: the rider tells the driver where to go.
-    const hire = r?.id && (await one(ctx.db, `SELECT options->'hire' AS h FROM trips WHERE id = $1`, [r.id]))?.h;
-    if (r?.id && !hire) await lockAtBooking(ctx, r.id, body.routeChoice).catch((e) => ctx.log.error(e, 'route lock failed'));
-    return r?.id && !hire ? { ...r, routeChoice: body.routeChoice } : r;
+    // Day hire has no fixed road (lockAtBooking says false): the rider tells the driver where to go.
+    const locked = r?.id ? await lockAtBooking(ctx, r.id, body.routeChoice).catch((e) => { ctx.log.error(e, 'route lock failed'); return false; }) : false;
+    return locked ? { ...r, routeChoice: body.routeChoice } : r;
   });
   route(app, ctx, { method: 'GET', url: '/v1/trips', tags, summary: 'My trips (rider or driver)' }, ({ user }) => trips.myTrips(ctx, user));
   route(app, ctx, { method: 'GET', url: '/v1/track/:token', auth: 'public', tags, summary: 'Live tracking for the parcel receiver/sender or the person a ride is for (from the shared link)',
     params: z.object({ token: z.string().min(10).max(40) }) }, ({ params }) => track(ctx, params.token));
+  route(app, ctx, { method: 'POST', url: '/v1/track/:token/call', auth: 'public', tags, summary: 'Call the driver from the tracking link: FUO rings the phone the link was sent to (numbers stay private)',
+    params: z.object({ token: z.string().min(10).max(40) }), rateLimit: { max: 5, timeWindow: '10 minutes' } }, ({ params }) => trackCall(ctx, params.token));
   const Check = z.object({ ok: z.boolean(), note: z.string().max(200).optional() });
   route(app, ctx, { method: 'POST', url: '/v1/track/:token/parcel-check', auth: 'public', tags, summary: 'Sender (from the tracking link): the pickup photo is / is not my parcel',
     params: z.object({ token: z.string().min(10).max(40) }), body: Check, rateLimit: { max: 10, timeWindow: '10 minutes' } },

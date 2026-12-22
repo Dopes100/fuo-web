@@ -71,7 +71,7 @@ export function corporateRoutes(app: FastifyInstance, ctx: Ctx) {
   });
   route(app, ctx, { method: 'GET', url: '/v1/corporate/orgs/:id/trips', tags, roles, summary: 'Company trips', params: IdParam, query: z.object({ from: z.string().date().optional(), to: z.string().date().optional() }) },
     async ({ user, params, query }) => { await orgOf(ctx, user, params.id);
-      return many(ctx.db, `SELECT t.ref, t.status, t.ride_class, t.pickup_address, t.dropoff_address, t.fare_cents + t.waiting_fee_cents AS total_cents, t.completed_at, u.full_name AS employee, c.code AS cost_centre
+      return many(ctx.db, `SELECT t.ref, t.status, t.ride_class, t.pickup_address, t.dropoff_address, t.fare_cents + t.duration_cents + t.waiting_fee_cents + t.toll_cents - t.discount_cents AS total_cents, t.completed_at, u.full_name AS employee, c.code AS cost_centre
         FROM trips t JOIN users u ON u.id = t.rider_id LEFT JOIN cost_centres c ON c.id = t.cost_centre_id
         WHERE t.org_id = $1 AND ($2::date IS NULL OR t.requested_at >= $2) AND ($3::date IS NULL OR t.requested_at < $3::date + 1) ORDER BY t.requested_at DESC LIMIT 1000`,
         [params.id, query.from ?? null, query.to ?? null]); });
@@ -79,7 +79,7 @@ export function corporateRoutes(app: FastifyInstance, ctx: Ctx) {
     body: z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }) },
   async ({ user, params, body }) => {
     const start = `${body.month}-01`;
-    const s = await one(ctx.db, `SELECT count(*)::int AS n, coalesce(sum(fare_cents + waiting_fee_cents),0)::bigint AS total FROM trips
+    const s = await one(ctx.db, `SELECT count(*)::int AS n, coalesce(sum(fare_cents + duration_cents + waiting_fee_cents + toll_cents - discount_cents),0)::bigint AS total FROM trips
       WHERE org_id = $1 AND status = 'completed' AND completed_at >= $2::date AND completed_at < ($2::date + interval '1 month')`, [params.id, start]);
     const inv = await one(ctx.db, `INSERT INTO org_invoices (org_id, period_start, period_end, trip_count, total_cents) VALUES ($1,$2::date, ($2::date + interval '1 month' - interval '1 day')::date, $3, $4)
       ON CONFLICT (org_id, period_start) DO UPDATE SET trip_count = EXCLUDED.trip_count, total_cents = EXCLUDED.total_cents RETURNING *`, [params.id, start, s.n, s.total]);

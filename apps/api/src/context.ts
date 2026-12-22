@@ -35,7 +35,8 @@ export interface Ctx {
 }
 
 export type Role = 'rider' | 'driver' | 'admin' | 'security' | 'corporate_admin' | 'support' | 'analyst';
-export interface AuthUser { id: string; roles: Role[]; sid: string }
+/** sid: this sign-in's session row; fam: the device's session family (all refreshes of one sign-in); iat: when the access token was issued (seconds). */
+export interface AuthUser { id: string; roles: Role[]; sid: string; fam?: string; iat?: number }
 
 /** WebSocket channel names. */
 export const ch = {

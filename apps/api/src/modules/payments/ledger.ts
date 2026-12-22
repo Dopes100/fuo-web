@@ -12,10 +12,22 @@
  *   platform_revenue        revenue    FUO's commission (the 20%)
  *   gateway_fees            expense    card fees, paid by FUO, never by the driver
  *   promotions              expense    vouchers / wallet credits given by FUO
+ *   reward_credit           expense    Founding Riders reward credit used on trips (FUO pays the driver's full share)
  *   getaway_held:B          liability  FUO Getaway payments for booking B, held until the holiday is delivered
  */
 import type { Q } from '../../db/pool.js';
 import { splitFare, assertCents } from '../../lib/money.js';
+import { badRequest } from '../../lib/errors.js';
+
+/**
+ * Serialise work on one thing (a wallet, a payment, a payout run) across every API copy. Transaction-scoped:
+ * released at COMMIT or ROLLBACK, so call it inside tx(). Take several in a fixed order to avoid deadlocks.
+ */
+export async function lockScope(q: Q, key: string) {
+  await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
+}
+/** One wallet at a time: every wallet debit takes this lock, then checks the balance. */
+export const lockWallet = (q: Q, riderId: string) => lockScope(q, `wallet:rider_wallet:${riderId}`);
 
 export type AccountKind = 'asset' | 'liability' | 'revenue' | 'expense';
 const SYSTEM: Record<string, [AccountKind, string]> = {
@@ -24,6 +36,7 @@ const SYSTEM: Record<string, [AccountKind, string]> = {
   platform_revenue: ['revenue', 'FUO platform fee (commission)'],
   gateway_fees: ['expense', 'Card gateway fees'],
   promotions: ['expense', 'Promotions and vouchers'],
+  reward_credit: ['expense', 'Reward credit used on trips (Founding Riders): FUO pays the driver’s normal share'],
   chargebacks: ['expense', 'Chargebacks lost'],
   driver_adjustments: ['expense', 'Manual driver adjustments (bonuses, corrections)'],
 };
@@ -63,6 +76,14 @@ export async function post(q: Q, j: JournalInput): Promise<{ journalId: string; 
     const ex = await q.query('SELECT id FROM ledger_journals WHERE idempotency_key = $1', [j.idempotencyKey]);
     if (ex.rows[0]) return { journalId: ex.rows[0].id, duplicate: true };
   }
+  // A FUO Wallet never goes below zero: lock each wallet this journal takes money from, then check what is left.
+  const net = new Map<string, number>();
+  for (const l of lines) if (l.account.startsWith('rider_wallet:')) net.set(l.account, (net.get(l.account) ?? 0) + l.cents);
+  for (const [code, cents] of [...net].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (cents <= 0) continue;
+    await lockScope(q, `wallet:${code}`);
+    if ((await owed(q, code)) < cents) throw badRequest('insufficient_wallet_balance', 'There is not enough money in the FUO Wallet for this');
+  }
   const jr = await q.query(
     'INSERT INTO ledger_journals (kind, ref_type, ref_id, memo, idempotency_key) VALUES ($1,$2,$3,$4,$5) RETURNING id',
     [j.kind, j.refType ?? null, j.refId ?? null, j.memo ?? null, j.idempotencyKey ?? null]);
@@ -97,15 +118,18 @@ export function tripPaymentLines(p: { fareCents: number; waitingFeeCents: number
   /** Promo code: FUO pays this part of the fare (Dr promotions); the driver's share is still on the full fare. */
   discountCents?: number;
   /** Part of the fare the rider could not pay yet (booked to rider_receivable:<rider>, settled by "Pay now"). */
-  owed?: { riderId: string; cents: number } }): Posting[] {
+  owed?: { riderId: string; cents: number };
+  /** Reward credit (Founding Riders): FUO pays this part (Dr reward_credit); the driver's share is still on the full fare. */
+  rewardCents?: number }): Posting[] {
   const s = splitFare(p.fareCents, p.platformFeeBps, p.waitingFeeCents);
   const total = p.fareCents + p.waitingFeeCents;
   const src = p.source.kind === 'card' ? 'gateway_clearing' : p.source.kind === 'wallet' ? `rider_wallet:${p.source.riderId}` : `corporate_receivable:${p.source.orgId}`;
-  const others = p.split?.othersCents ?? 0, disc = p.discountCents ?? 0, owe = p.owed?.cents ?? 0;
+  const others = p.split?.othersCents ?? 0, disc = p.discountCents ?? 0, owe = p.owed?.cents ?? 0, rw = p.rewardCents ?? 0;
   const lines: Posting[] = [
-    { account: src, cents: total - others - disc - owe },
+    { account: src, cents: total - others - disc - owe - rw },
     ...(owe ? [{ account: `rider_receivable:${p.owed!.riderId}`, cents: owe }] : []),
     ...(disc ? [{ account: 'promotions', cents: disc }] : []),
+    ...(rw ? [{ account: 'reward_credit', cents: rw }] : []),
     ...(others ? [{ account: `split_receivable:${p.split!.tripId}`, cents: others }] : []),
     { account: `driver_payable:${p.driverId}`, cents: -s.driverTotal },
     { account: 'platform_revenue', cents: -s.platformFee },

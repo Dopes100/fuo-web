@@ -40,5 +40,5 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   ({ body, req }) => auth.refresh(ctx, body.refreshToken, req.ip, req.headers['user-agent']));
 
   route(app, ctx, { method: 'POST', url: '/v1/auth/logout', tags, summary: 'Sign out this device' },
-  async ({ user }) => { await auth.logout(ctx, user.sid); });
+  async ({ user }) => { await auth.logout(ctx, user); });
 }

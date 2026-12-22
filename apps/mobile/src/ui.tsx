@@ -1,8 +1,24 @@
 /** Shared building blocks in the FUO style (prototype: .btn.pri, .card, .ey, .alert). */
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, ImageStyle, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { font, radius, space, useTheme } from './theme';
+
+const LOGO = require('../assets/brand/fuo-logo.png');
+const LOGO_HOME = require('../assets/brand/fuo-logo-home.png');
+/** Width ÷ height of the FUO logo (the client's own artwork). */
+export const LOGO_RATIO = 1320 / 366;
+
+/**
+ * The FUO logo: the client's own artwork, as an image (never typed text). The images are already coloured, so nothing
+ * is tinted in code. Olive (#78725A, the client's colour) on light and dark screens. `onPhoto`: the same olive slightly
+ * brighter (#8C8569), only over the photo on the passenger home screen, where plain olive looks faded (the client's
+ * choice, 18 Dec 2026). Never white.
+ */
+export function Logo({ height = 20, onPhoto = false, style }: { height?: number; onPhoto?: boolean; style?: StyleProp<ImageStyle> }) {
+  return <Image source={onPhoto ? LOGO_HOME : LOGO} resizeMode="contain" accessible accessibilityRole="image" accessibilityLabel="FUO"
+    style={[{ height, width: height * LOGO_RATIO }, style]} />;
+}
 
 export function Screen({ children, scroll = true, pad = true }: { children: React.ReactNode; scroll?: boolean; pad?: boolean }) {
   const { c } = useTheme();
@@ -53,7 +69,8 @@ export function Input(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ gap: 6 }}>
       {p.label ? <T v="ey">{p.label}</T> : null}
-      <TextInput placeholderTextColor={c.ph} {...p}
+      {/* The label is read out by screen readers too (p.accessibilityLabel, when given, wins). */}
+      <TextInput placeholderTextColor={c.ph} accessibilityLabel={p.label} {...p}
         style={[{ backgroundColor: c.pan, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15.5, color: c.ink, fontFamily: font.regular }, p.style]} />
     </View>
   );

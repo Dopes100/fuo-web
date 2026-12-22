@@ -11,7 +11,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "FUO uses your location to find your pickup, share your trip with trusted contacts and send help when you press SOS.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "In driver mode FUO shares your location during trips so riders and the FUO control room can see where you are."
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "While you are online as a FUO driver, FUO uses your location even when the app is in the background, so riders can find you and your trips stay tracked and safe. It stops when you go offline.",
+        "NSLocationAlwaysUsageDescription": "While you are online as a FUO driver, FUO uses your location even when the app is in the background, so riders can find you and your trips stay tracked and safe. It stops when you go offline."
       },
       "usesAppleSignIn": true
     },
@@ -19,7 +20,10 @@
       "package": "africa.intellik.fuo",
       "permissions": [
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#25221B",
@@ -38,7 +42,12 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "FUO uses your location to find your pickup and to send help when you press SOS."
+          "locationWhenInUsePermission": "FUO uses your location to find your pickup and to send help when you press SOS.",
+          "locationAlwaysAndWhenInUsePermission": "While you are online as a FUO driver, FUO uses your location even when the app is in the background, so riders can find you and your trips stay tracked and safe. It stops when you go offline.",
+          "locationAlwaysPermission": "While you are online as a FUO driver, FUO uses your location even when the app is in the background, so riders can find you and your trips stay tracked and safe. It stops when you go offline.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       "expo-web-browser",

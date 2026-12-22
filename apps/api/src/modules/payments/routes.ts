@@ -43,12 +43,18 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
     const t = await one(ctx.db, 'SELECT id, driver_id, status, toll_cents FROM trips WHERE id = $1', [params.id]);
     if (!t || t.driver_id !== user.id) throw notFound('Trip');
     if (!['arrived', 'in_progress'].includes(t.status)) throw badRequest('trip_not_active', 'Tolls can only be added during the trip');
-    if (Number(t.toll_cents) + body.cents > 200000) throw badRequest('toll_limit', 'Tolls on one trip are capped at R2,000. Contact support for more.');
-    await ctx.db.query('UPDATE trips SET toll_cents = toll_cents + $2 WHERE id = $1', [t.id, body.cents]);
+    // One statement checks the cap and adds the toll, so tolls sent at the same moment can never pass R2,000 together.
+    const up = await one(ctx.db, `UPDATE trips SET toll_cents = toll_cents + $2 WHERE id = $1 AND driver_id = $3 AND status IN ('arrived','in_progress')
+      AND toll_cents + $2 <= 200000 RETURNING toll_cents`, [t.id, body.cents, user.id]);
+    if (!up) {
+      const now = await one(ctx.db, 'SELECT status FROM trips WHERE id = $1', [t.id]);
+      if (!['arrived', 'in_progress'].includes(now?.status)) throw badRequest('trip_not_active', 'Tolls can only be added during the trip');
+      throw badRequest('toll_limit', 'Tolls on one trip are capped at R2,000. Contact support for more.');
+    }
     await ctx.db.query('INSERT INTO payment_events (trip_id, status, cents, source, data) VALUES ($1,$2,$3,$4,$5)', [t.id, 'toll_added', body.cents, 'driver', { toll: body.plaza }]);
     await audit(ctx.db, user, 'trip.toll_added', 'trip', t.id, { cents: body.cents, plaza: body.plaza });
     const rise = await ho.fareChanged(ctx, t.id);
-    return { tollCents: Number(t.toll_cents) + body.cents, fareIncrease: rise };
+    return { tollCents: Number(up.toll_cents), fareIncrease: rise };
   });
   route(app, ctx, { method: 'GET', url: '/v1/trips/:id/receipts', tags, summary: 'Receipts for this trip (trip, additional payment, cancellation fee, refunds)', params: IdParam },
     ({ user, params }) => rc.tripReceipts(ctx, user, params.id));

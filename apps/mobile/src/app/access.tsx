@@ -1,14 +1,68 @@
 /** Translator and accessibility: the language chat is translated into, reading aloud, and what the driver is told before pickup. */
 import { useEffect, useMemo, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '../api';
 import { useSession } from '../session';
-import { Screen, T, Button, Card, Row, Chip, Input, Alert, errMsg } from '../ui';
+import { Screen, T, Button, Card, Row, Chip, Input, Alert, Logo, errMsg } from '../ui';
 import { say, hasVoice, setReadAloud, useReadAloud } from '../speech';
+import { font } from '../theme';
 
 type Lang = { code: string; name: string };
 const SAMPLE: Record<string, string> = { en: 'Your driver has arrived.', zh: '您的司机已到达。', pt: 'O seu motorista chegou.', fr: 'Votre chauffeur est arrivé.', af: 'Jou bestuurder is hier.', zu: 'Umshayeli wakho usefikile.', sn: 'Mutyairi wenyu asvika.' };
+
+// The language card is always dark, like the design, whatever the app theme: its own fixed colours.
+const HERO = { bg: '#26221A', cream: '#F4F1E8', gold: '#C9B98F', goldBubble: '#A98A4E', muted: '#B7B09B', ink: '#25221B', sub: '#6A6555' };
+
+function Bubble({ side, lang, text, gold }: { side: 'left' | 'right'; lang: string; text: string; gold?: boolean }) {
+  return (
+    <View style={{ alignSelf: side === 'left' ? 'flex-start' : 'flex-end', maxWidth: '88%', backgroundColor: gold ? HERO.goldBubble : HERO.cream,
+      borderRadius: 14, borderTopLeftRadius: side === 'left' ? 4 : 14, borderTopRightRadius: side === 'right' ? 4 : 14, paddingVertical: 8, paddingHorizontal: 12, gap: 1 }}>
+      <Text style={{ color: gold ? 'rgba(255,255,255,0.8)' : '#8A7A55', fontFamily: font.medium, fontSize: 8.5, letterSpacing: 1 }}>{lang}</Text>
+      <Text style={{ color: gold ? '#FFFFFF' : HERO.ink, fontFamily: font.regular, fontSize: 13 }}>{text}</Text>
+    </View>
+  );
+}
+
+/** "Speak your language · FUO understands": the feature card from the design, with chat bubbles and a found destination. */
+function LanguageHero() {
+  return (
+    <View style={{ backgroundColor: HERO.bg, borderRadius: 24, padding: 20, gap: 12 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        {/* The client's logo, never typed text: the brighter olive made for dark backgrounds. */}
+        <Logo height={19} onPhoto />
+        <View style={{ borderWidth: 1, borderColor: HERO.gold, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 11 }}>
+          <Text style={{ color: HERO.gold, fontFamily: font.medium, fontSize: 9.5, letterSpacing: 1 }}>40 LANGUAGES</Text>
+        </View>
+      </Row>
+      <View style={{ gap: 4 }}>
+        <Text style={{ color: HERO.gold, fontFamily: font.medium, fontSize: 10.5, letterSpacing: 1.4 }}>DID YOU KNOW?</Text>
+        <Text accessibilityRole="header" style={{ color: HERO.cream, fontFamily: font.bold, fontSize: 25, lineHeight: 29, letterSpacing: -0.4 }}>
+          {'Speak your language.\n'}<Text style={{ color: HERO.gold }}>FUO understands.</Text>
+        </Text>
+        <Text style={{ color: HERO.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
+          {"Say where you're going in your own words, in the language you're most comfortable with. Chat with your driver too, translated as you type."}
+        </Text>
+      </View>
+      <Bubble side="left" lang="ISIZULU" text="Ngicela ungiyise esikhumulweni sezindiza." />
+      <Bubble side="right" lang="中文 · CHINESE" text="请带我去机场。" />
+      <Bubble side="right" gold lang="ENGLISH" text="Take me to the airport, please." />
+      <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: '#F1EFEA', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#D4553F' }} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: HERO.ink, fontFamily: font.medium, fontSize: 13.5 }}>O.R. Tambo International Airport</Text>
+          <Text style={{ color: HERO.sub, fontFamily: font.regular, fontSize: 11 }}>Destination found · one trip, ten languages</Text>
+        </View>
+        <View style={{ backgroundColor: '#E4F0E8', borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9 }}>
+          <Text style={{ color: '#0E7A54', fontFamily: font.medium, fontSize: 10.5 }}>✓ Understood</Text>
+        </View>
+      </View>
+      <Text style={{ color: HERO.muted, fontFamily: font.regular, fontSize: 11 }}>Say it · Chat it · Hear it read aloud</Text>
+    </View>
+  );
+}
 
 export default function Access() {
   const { me, reload } = useSession();
@@ -32,8 +86,7 @@ export default function Access() {
 
   return (
     <Screen>
-      <T v="ey">Translator and accessibility</T>
-      <T v="h1">Talk to any driver</T>
+      <LanguageHero />
 
       <T v="h3">Chat translator</T>
       <Card>

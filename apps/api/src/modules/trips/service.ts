@@ -4,7 +4,7 @@
 import { riderCard } from './rider-card.js';
 import { requireRiderState, loadAccount, womenEligibility } from '../identity/state.js';
 import { newTrackToken, trackUrl, type ParcelContact } from './share.js';
-import { routeLockView } from './routelock.js';
+import { routeLockView, retryLock } from './routelock.js';
 import { riderNeedsView } from './access.js';
 import { langName } from '../../providers/ai.js';
 import { newDeliveryCode, startWatch, parcelView, MAX_CODE_TRIES } from './parcelguard.js';
@@ -23,12 +23,13 @@ import { routeRisk, recordDemand, zoneAt } from '../hotspots/service.js';
 import { dispatchTrip } from '../dispatch/service.js';
 import { applyToTrip } from '../payments/promos.js';
 import { createTicket } from '../support/service.js';
-import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance } from '../payments/service.js';
-import { placeHold, failTripForPayment, releaseTrip, settleTrip, captureCancellationFee, MSG, holdAmount } from '../payments/holds.js';
+import { chargeTrip, chargeRiderForDriver, defaultMethod, walletBalance, checkCompanyCredit } from '../payments/service.js';
+import { placeHold, failTripForPayment, releaseTrip, releaseReward, settleTrip, captureCancellationFee, MSG, holdAmount } from '../payments/holds.js';
 import { inviteSplits } from '../payments/splits.js';
+import { spendableCredit } from '../rewards/service.js';
 import { notify } from '../../lib/notify.js';
 import { getSetting } from '../../lib/settings.js';
-import { raiseIncident } from '../safety/service.js';
+import { recordIncident, afterIncident, type Recorded } from '../safety/service.js';
 import { audit } from '../../lib/audit.js';
 import { lateness, paymentView, unpaidTrip } from './reliability.js';
 import { randomUUID } from 'node:crypto';
@@ -149,6 +150,8 @@ export interface TripRequest {
   parcel?: ParcelContact | null;
   /** Promo or refer-a-friend code. */
   promoCode?: string;
+  /** Founding Riders: pay with unlocked reward credit first; the card or FUO Wallet pays any rest. */
+  useReward?: boolean;
 }
 
 export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
@@ -171,6 +174,8 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     if (u.status !== 'active') throw forbidden('Your account must be verified before you can ride');
     // FUO Women: decided from verified ID data or a confidential review, never from what the app sends.
     if (q.options.womenOnly) {
+      // The verified woman is the passenger: FUO knows nothing about someone a ride is booked for.
+      if (r.bookedFor) throw badRequest('women_for_self', 'FUO Women rides are for the woman booking them. Book a regular ride for someone else.');
       const w = await womenEligibility(c, u);
       if (!w.eligible) {
         if (w.reason === 'market') throw badRequest('women_unavailable', w.message!);
@@ -209,16 +214,22 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     // FUO is cashless: cash is never accepted (no setting can turn it on).
     if (r.payCash) throw badRequest('cashless', 'FUO is cashless. Pay by card or FUO Wallet.');
     if (r.splitWith?.length && r.orgId) throw badRequest('split_company', 'Company trips cannot be split');
+    // Founding Riders reward credit: for the rider's own standard rides. FUO pays it; the driver is paid as normal.
+    if (r.useReward && (r.orgId || r.splitWith?.length)) throw badRequest('reward_not_here', 'Reward credit is for rides you pay for yourself (not company or split rides)');
+    if (r.useReward && (q.ride_class === 'escort' || q.hire)) throw badRequest('reward_not_here', 'Reward credit can’t be used for FUO VIP Escort or day hire');
+    const credit = r.useReward ? await spendableCredit(c, user.id, ctx.now()) : null;
     const b = q.breakdown;
     let pmId: string | null = null;
     if (r.orgId) {
       await checkPolicy(c, user.id, r.orgId, q.ride_class, q.total_cents, ctx.now());
+      await checkCompanyCredit(c, r.orgId, q.total_cents);
     } else if (!r.useWallet) {
       const pm = r.paymentMethodId ? await one(c, 'SELECT * FROM payment_methods WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL', [r.paymentMethodId, user.id]) : await defaultMethod(c, user.id);
-      if (!pm) throw badRequest('no_payment_method', 'Add a card or top up your wallet.');
-      pmId = ['card', 'apple_pay', 'google_pay'].includes(pm.kind) ? pm.id : null;
+      // A ride the reward credit pays in full needs no card: anything above it (a toll, waiting time) comes from the FUO Wallet.
+      if (!pm && !(credit && credit.cents >= q.total_cents)) throw badRequest('no_payment_method', 'Add a card or top up your wallet.');
+      pmId = pm && ['card', 'apple_pay', 'google_pay'].includes(pm.kind) ? pm.id : null;
     }
-    if (!pmId && !r.orgId && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
+    if (!pmId && !r.orgId && !r.scheduledFor && !pendingProvider && (await walletBalance(c, user.id)) < q.total_cents - (credit?.cents ?? 0)) throw badRequest('insufficient_wallet_balance', 'Top up your wallet or pay by card');
 
     const stops = q.stops as Stop[];
     const pickup = stops[0], drop = stops[stops.length - 1];
@@ -242,6 +253,8 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
     // The pricing that was locked at booking (for reports and for a new destination on the way).
     await c.query('UPDATE trips SET city_key = $2, rule_version_id = $3, h3_cell = $4, demand_tier = $5, demand_multiplier = $6 WHERE id = $1',
       [t.id, q.city_key, q.rule_version_id, q.h3_cell, q.demand_tier, q.demand_multiplier]);
+    // The credit itself is set aside with the payment hold (placeHold), so it is checked again at that moment.
+    if (credit) await c.query('UPDATE trips SET use_reward = true WHERE id = $1', [t.id]);
     if (r.promoCode) {
       if (r.orgId || r.splitWith?.length) throw badRequest('promo_not_here', 'Promo codes are for trips you pay for yourself (not company or split trips)');
       await applyToTrip(c, user.id, t.id, r.promoCode, b.fareCents, ctx.now());
@@ -276,7 +289,7 @@ export async function requestTrip(ctx: Ctx, user: AuthUser, r: TripRequest) {
       await failTripForPayment(ctx, trip.id, h.reason);
       throw badRequest('payment_not_authorised', MSG.authFailed, { reason: h.reason ?? 'declined', quoteId: r.quoteId });
     }
-    if (h.state === 'authorised') await notify(ctx.db, user.id, { template: 'payment_authorised', title: 'Payment verified', body: MSG.authorised, sms: 'never' });
+    if (h.state === 'authorised') await notify(ctx.db, user.id, { template: 'payment_authorised', title: 'Payment verified', body: h.cents === 0 ? MSG.rewardCovers : MSG.authorised, sms: 'never' });
     if (demandAt) await recordDemand(ctx, demandAt, ctx.now());
     if (h.state === 'authorised' || h.state === 'none') await dispatchTrip(ctx, trip.id);
     const out = await getTrip(ctx, user, trip.id);
@@ -304,10 +317,18 @@ function actorFor(user: AuthUser, trip: any): Actor {
   throw forbidden();
 }
 
+/** Founding Riders credit on the payment label: "FUO reward credit" when it pays the whole fare, else "FUO reward credit + Visa •••• 4242". */
+function rewardLabel(t: any, method: string) {
+  if (!t.use_reward || !(Number(t.reward_reserved_cents) > 0 || Number(t.reward_cents) > 0)) return method;
+  const rest = t.status === 'completed' ? Number(t.final_cents ?? 0) - Number(t.reward_cents ?? 0) : Number(t.hold_cents ?? 0);
+  return rest > 0 ? `FUO reward credit + ${method}` : 'FUO reward credit';
+}
+
 export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
   const t = await one(ctx.db, `SELECT t.*, ST_Y(t.pickup::geometry) AS plat, ST_X(t.pickup::geometry) AS plng, ST_Y(t.dropoff::geometry) AS dlat, ST_X(t.dropoff::geometry) AS dlng,
       du.full_name AS driver_name, du.rating AS driver_rating, du.photo_key AS driver_photo_key, du.phone AS driver_phone, v.make_model, v.colour, v.plate,
-      ru.full_name AS rider_name, ru.rating AS rider_rating, ru.photo_key AS rider_photo_key, ru.identity_status AS rider_identity, ru.access_needs AS rider_needs, coalesce(ru.chat_lang, ru.locale) AS rider_lang, coalesce(du.chat_lang, du.locale) AS driver_lang, p.pin, p.verified_at AS pin_verified_at, dp.support_partner
+      ru.full_name AS rider_name, ru.rating AS rider_rating, ru.photo_key AS rider_photo_key, ru.identity_status AS rider_identity, ru.access_needs AS rider_needs, coalesce(ru.chat_lang, ru.locale) AS rider_lang, coalesce(du.chat_lang, du.locale) AS driver_lang, p.pin, p.verified_at AS pin_verified_at, dp.support_partner,
+      EXISTS (SELECT 1 FROM favourite_drivers f WHERE f.rider_id = t.rider_id AND f.driver_id = t.driver_id) AS driver_favourite
     FROM trips t LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_id LEFT JOIN users du ON du.id = t.driver_id LEFT JOIN vehicles v ON v.id = t.vehicle_id
     JOIN users ru ON ru.id = t.rider_id LEFT JOIN pins p ON p.trip_id = t.id WHERE t.id = $1`, [id]);
   if (!t) throw notFound('Trip');
@@ -336,6 +357,8 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     driver: t.driver_id ? await (async () => { const ph = await photoFor(ctx, t.make_model, t.colour);
       return { id: t.driver_id, name: t.driver_name, rating: t.driver_rating, vehicle: t.make_model, colour: t.colour, plate: t.plate,
         photoUrl: ph?.url ?? null, photoPainted: !!ph?.painted,
+        // The rider saved this driver as a favourite (rider's view only).
+        ...(who === 'rider' ? { favourite: !!t.driver_favourite } : {}),
         // The driver's own face photo: a short-lived link, only in the trip view of the people on the trip.
         avatarUrl: t.driver_photo_key ? (await ctx.storage.signDownload(t.driver_photo_key, 3600)).url : null }; })() : null,
     // Confidential VIP bookings: the driver and provider never see the client's name.
@@ -355,12 +378,14 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
     late: who === 'rider' || who === 'admin' ? await lateness(ctx, t) : null,
     payment: t.status === 'completed' && who !== 'driver' ? await paymentView(ctx, t.id) : null,
     // FUO payment status (hold -> capture -> paid / refunded) and, while the bank wants 3-D Secure, where to confirm it.
-    // How the rider pays this trip, as a label for the trip details ("Visa •••• 4242", "FUO Wallet"). Rider only.
-    paidWith: who === 'rider' ? (t.org_id ? 'Company account' : t.payment_method_id
+    // How the rider pays this trip, as a label for the trip details ("Visa •••• 4242", "FUO Wallet", "FUO reward credit"). Rider only.
+    paidWith: who === 'rider' ? (t.org_id ? 'Company account' : rewardLabel(t, t.payment_method_id
       ? await one(ctx.db, `SELECT coalesce(brand, 'Card') || ' •••• ' || coalesce(last4, '') AS l FROM payment_methods WHERE id = $1`, [t.payment_method_id]).then((r: any) => r?.l ?? 'Card')
-      : 'FUO Wallet') : undefined,
+      : 'FUO Wallet')) : undefined,
     paymentStatus: who !== 'driver' ? t.payment_status ?? null : undefined,
     holdCents: who !== 'driver' ? (t.hold_cents == null ? null : Number(t.hold_cents)) : undefined,
+    // Founding Riders reward credit: set aside for this ride, and what it paid once the ride was settled (rider and staff only).
+    reward: who !== 'driver' && t.use_reward ? { reservedCents: Number(t.reward_reserved_cents), usedCents: Number(t.reward_cents) } : undefined,
     paymentAction: who === 'rider' && t.payment_status === 'awaiting_authorisation'
       ? await one(ctx.db, `SELECT id AS "holdId", action_url AS url FROM payment_holds WHERE trip_id = $1 AND split_id IS NULL AND status = 'requires_action' ORDER BY created_at DESC LIMIT 1`, [t.id]) : null,
     gpsPoor: t.driver_id && ['accepted', 'arrived', 'in_progress'].includes(t.status) ? !!(await ctx.redis.hget(`driver:${t.driver_id}:gpsbad`, 'told')) : false,
@@ -369,7 +394,10 @@ export async function getTrip(ctx: Ctx, user: AuthUser, id: string) {
 }
 
 export async function myTrips(ctx: Ctx, user: AuthUser, limit = 30) {
-  return many(ctx.db, `SELECT id, ref, status, ride_class, pickup_address, dropoff_address, fare_cents + waiting_fee_cents + tip_cents AS total_cents, requested_at, completed_at
+  // As on the trip screen, the driver gets the drop-off address only once the PIN is verified.
+  return many(ctx.db, `SELECT id, ref, status, ride_class, pickup_address,
+      CASE WHEN rider_id <> $1 AND NOT EXISTS (SELECT 1 FROM pins p WHERE p.trip_id = trips.id AND p.verified_at IS NOT NULL) THEN NULL ELSE dropoff_address END AS dropoff_address,
+      fare_cents + waiting_fee_cents + tip_cents AS total_cents, requested_at, completed_at
     FROM trips WHERE rider_id = $1 OR driver_id = $1 ORDER BY requested_at DESC LIMIT $2`, [user.id, limit]);
 }
 
@@ -393,34 +421,76 @@ async function move(ctx: Ctx, user: AuthUser, tripId: string, to: TripStatus, ex
   return res;
 }
 
-export const arrive = (ctx: Ctx, user: AuthUser, id: string) => move(ctx, user, id, 'arrived').then(() => getTrip(ctx, user, id));
+const far = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+
+/**
+ * Driver: "I have arrived". Arriving stops the lateness clock and starts the no-show wait, so the driver's last GPS fix
+ * must be within arrive_max_m (300 m: phone GPS drifts and pins are rough) of the pickup. A driver who is with the
+ * rider anyway (the rider walked to the car, the GPS lags) starts the trip with the rider's PIN, which counts as arriving.
+ */
+export const arrive = (ctx: Ctx, user: AuthUser, id: string) => move(ctx, user, id, 'arrived', async (c, t) => {
+  const maxM = Number(await getSetting(c, 'arrive_max_m', 300));
+  const g = await one(c, `SELECT ST_Distance(p.location, t.pickup) AS m FROM trips t JOIN driver_presence p ON p.driver_id = t.driver_id
+    WHERE t.id = $1 AND p.location IS NOT NULL`, [t.id]);
+  if (g && Number(g.m) > maxM) throw badRequest('not_at_pickup', `Your location is ${far(Number(g.m))} from the pickup. Drive to the pickup first. If you are already there, wait a moment for your GPS to catch up and try again, or start the trip with the rider's PIN when you meet them.`,
+    { distanceM: Math.round(Number(g.m)), maxM });
+  return { distanceM: g ? Math.round(Number(g.m)) : null };
+}).then(() => getTrip(ctx, user, id));
+
+export const MAX_PIN_TRIES = 5;
 
 /**
  * Driver types the rider's PIN to start. The PIN typed BACKWARDS starts the trip normally
  * (so an attacker sees nothing unusual) but silently raises a duress incident in the control room.
  */
 export async function verifyPin(ctx: Ctx, user: AuthUser, id: string, entered: string, at?: LatLng) {
-  let duress = false;
-  await move(ctx, user, id, 'in_progress', async (c, t) => {
-    if (t.driver_id !== user.id) throw forbidden();
+  const photos = async (c: any, t: any) => {
     if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'before'`, [id])))
       throw badRequest('photos_before', "Take photos of the client's car before you start");
     if (t.parcel && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'before'`, [id])))
       throw badRequest('parcel_photo', 'Take a photo of the parcel before you start');
+  };
+  // A wrong PIN is counted in its own transaction, one guess at a time (the trip row is locked), so guesses sent all
+  // at once cannot get more than MAX_PIN_TRIES checked. At the limit the rider is told.
+  const pre = await tx(ctx.db, async (c) => {
+    const t = await one(c, 'SELECT * FROM trips WHERE id = $1 FOR UPDATE', [id]);
+    // Both ways to start count: after "arrived", and straight from "accepted" (GPS refused "arrived" far from the pin).
+    if (!t || t.driver_id !== user.id || !['accepted', 'arrived'].includes(t.status)) return null;   // move() below gives the right error
+    await photos(c, t);
     const p = await one(c, 'SELECT * FROM pins WHERE trip_id = $1 FOR UPDATE', [id]);
-    if (p.attempts >= 5) throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
-    const r = checkPin(p.pin, entered);
-    if (r === 'wrong') throw Object.assign(badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.'), { pinWrong: true });
-    duress = r === 'duress';
-    await c.query(`UPDATE pins SET verified_at = now() ${duress ? ', duress_at = now()' : ''} WHERE trip_id = $1`, [id]);
-    if (t.parcel) await startWatch(c, id, ctx.now());
-    return {};   // the event looks identical either way
-  }).catch(async (e) => {
-    // Count the wrong attempt after the transaction has rolled back (and released the row lock).
-    if (e.pinWrong) await ctx.db.query('UPDATE pins SET attempts = attempts + 1 WHERE trip_id = $1', [id]);
-    throw e;
+    if (p.attempts >= MAX_PIN_TRIES) return 'locked';
+    if (checkPin(p.pin, entered) !== 'wrong') return null;
+    const n = (await one(c, 'UPDATE pins SET attempts = attempts + 1 WHERE trip_id = $1 RETURNING attempts', [id])).attempts;
+    if (n >= MAX_PIN_TRIES) {
+      await c.query(`INSERT INTO trip_events (trip_id, type, actor_id, data) VALUES ($1,'pin_locked',$2,$3)`, [id, user.id, { attempts: n }]);
+      await notify(c, t.rider_id, { template: 'pin_locked', priority: 1, title: 'Trip PIN locked',
+        body: `A wrong trip PIN was entered ${n} times, so your trip cannot start. If you are not in the car, call FUO support.`, data: { tripId: id } });
+    }
+    return 'wrong';
   });
-  if (duress) await raiseIncident(ctx, user, { kind: 'duress', tripId: id, location: at, silent: true, clientRef: `duress:${id}` });
+  if (pre === 'locked') throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
+  if (pre === 'wrong') throw badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.');
+  let alarm = null as Recorded | null;
+  await move(ctx, user, id, 'in_progress', async (c, t) => {
+    if (t.driver_id !== user.id) throw forbidden();
+    await photos(c, t);
+    const p = await one(c, 'SELECT * FROM pins WHERE trip_id = $1 FOR UPDATE', [id]);
+    if (p.attempts >= MAX_PIN_TRIES) throw badRequest('pin_locked', 'Too many wrong PINs. Call FUO support.');
+    const r = checkPin(p.pin, entered);
+    if (r === 'wrong') throw badRequest('pin_wrong', 'That PIN does not match. Ask the rider to show their PIN.');
+    const duress = r === 'duress';
+    await c.query(`UPDATE pins SET verified_at = now() ${duress ? ', duress_at = now()' : ''} WHERE trip_id = $1`, [id]);
+    // Only the rider has the PIN, so the driver is with them: this counts as arriving (e.g. "arrived" was refused far from the pin).
+    if (t.status === 'accepted') await c.query('UPDATE trips SET arrived_at = now() WHERE id = $1', [id]);
+    if (t.parcel) await startWatch(c, id, ctx.now());
+    // The rider is in danger: the alarm is theirs (their trusted contacts are told, and the driver can never see it),
+    // saved with the trip start so it cannot be lost. With no GPS from the phone, the car's last position is used.
+    if (duress) alarm = await recordIncident(c, ctx, { id: t.rider_id, roles: ['rider'], sid: 'trip-pin' },
+      { kind: 'duress', tripId: id, location: at ?? null, silent: true, clientRef: `duress:${id}`, description: 'Trip PIN entered backwards at pickup' });
+    return {};   // the event looks identical either way
+  });
+  if (alarm) await afterIncident(ctx, alarm).catch((e) => ctx.log.error(e, 'duress follow-up failed'));
+  await retryLock(ctx, id).catch((e) => ctx.log.error(e, 'route lock failed'));   // no road locked at booking: try again now
   return getTrip(ctx, user, id);
 }
 
@@ -438,6 +508,18 @@ export async function complete(ctx: Ctx, user: AuthUser, id: string, waited: boo
     }
     if (t.ride_class === 'dmc' && !(await one(c, `SELECT 1 FROM trip_photos WHERE trip_id = $1 AND stage = 'after'`, [id])))
       throw badRequest('photos_after', "Take photos of the client's car at drop-off before you finish");
+    // The driver finishes at the drop-off: their last GPS fix within complete_max_m (1 km) of it, or a GPS trail since the
+    // start that covers at least half the trip (the rider got out early). Otherwise FUO support (admin) finishes the trip.
+    if (t.driver_id === user.id) {
+      const maxM = Number(await getSetting(c, 'complete_max_m', 1000));
+      const g = await one(c, `SELECT ST_Distance(p.location, t.dropoff) AS m,
+          (SELECT coalesce(sum(ST_Distance(r.location, r.prev)), 0) FROM (SELECT location, lag(location) OVER (ORDER BY recorded_at, id) AS prev
+            FROM trip_routes WHERE trip_id = t.id AND recorded_at >= t.started_at) r) AS driven
+        FROM trips t JOIN driver_presence p ON p.driver_id = t.driver_id WHERE t.id = $1 AND p.location IS NOT NULL`, [id]);
+      if (g && Number(g.m) > maxM && Number(g.driven) < Number(t.distance_m) / 2)
+        throw badRequest('not_at_dropoff', `Your location is ${far(Number(g.m))} from the drop-off. Finish the trip at the drop-off. If you are there, wait a moment for your GPS to catch up and try again. If the rider ended the trip early, call FUO support to finish it.`,
+          { distanceM: Math.round(Number(g.m)), drivenM: Math.round(Number(g.driven)), maxM });
+    }
     // Waiting fee is charged only if the driver actually waited.
     if (!waited && t.waiting_fee_cents) await c.query('UPDATE trips SET waiting_fee_cents = 0 WHERE id = $1', [id]);
     await c.query('UPDATE trip_stops SET reached_at = coalesce(reached_at, now()) WHERE trip_id = $1', [id]);
@@ -523,6 +605,8 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
   }
   if (actor === 'rider' && reasonCode) reason = reasonCode;
   await move(ctx, user, id, 'cancelled', async (c, t) => {
+    // The fee was decided from an earlier read: if the trip changed since (the driver dropped it a moment ago), no fee.
+    if (t.status !== t0.status || t.driver_id !== t0.driver_id) feeCents = 0;
     await c.query('UPDATE trips SET cancelled_by = $2, cancel_reason = $3 WHERE id = $1', [id, user.id, reason ?? null]);
     if (t.status === 'in_progress') await audit(c, user, 'trip.force_cancelled', 'trip', id, { reason });
     return { reason, feeCents };
@@ -531,7 +615,7 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
   if (feeCents && t0.driver_id) {
     try {
       // Capture only the fee from the hold and release the rest; trips without a hold are charged the old way.
-      const r = (await captureCancellationFee(ctx, id, feeCents, feeKind)) ?? await chargeRiderForDriver(ctx, t0.rider_id, t0.driver_id, feeCents, `${feeKind}:${id}`, `${t0.ref}-cancel`, feeKind, t0.platform_fee_bps);
+      const r = (await captureCancellationFee(ctx, id, feeCents, feeKind)) ?? await chargeRiderForDriver(ctx, t0.rider_id, t0.driver_id, feeCents, `${feeKind}:${id}`, `${t0.ref}-cancel`, feeKind, t0.platform_fee_bps, id);
       fee = { cents: feeCents, kind: feeKind, status: r.status };
     } catch (e) {
       fee = { cents: feeCents, kind: feeKind, status: 'failed' };
@@ -540,6 +624,8 @@ export async function cancel(ctx: Ctx, user: AuthUser, id: string, reason?: stri
     await ctx.db.query('UPDATE trips SET cancel_fee_cents = $2 WHERE id = $1', [id, fee.status === 'succeeded' ? feeCents : 0]);
   }
   if (!fee || fee.status !== 'succeeded') await releaseTrip(ctx, id, fee ? 'fee_not_collected' : 'cancelled_no_fee');
+  // Reward credit set aside for the ride goes back (a cancellation fee is never paid with promotional credit).
+  await releaseReward(ctx, id, 'Ride cancelled');
   if (actor === 'rider' && t0.driver_id && (reasonCode === 'driver_asked' || reasonCode === 'safety')) {
     const label = CANCEL_LABEL[reasonCode];
     await createTicket(ctx, user, { asRole: 'rider', category: reasonCode === 'safety' ? 'safety' : 'driver', tripId: id,

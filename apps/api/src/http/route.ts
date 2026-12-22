@@ -6,7 +6,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z, ZodType } from 'zod';
 import { forbidden, unauthorized } from '../lib/errors.js';
 import { verifyAccess } from '../lib/tokens.js';
+import { checkSignedIn } from '../lib/sessions.js';
 import type { AuthUser, Ctx, Role } from '../context.js';
+import { seen } from '../modules/location/service.js';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export interface RouteDef<B extends ZodType, Qy extends ZodType, P extends ZodType> {
@@ -25,11 +27,14 @@ export const registry: { method: string; url: string; summary: string; tags: str
 export async function authenticate(ctx: Ctx, req: FastifyRequest): Promise<AuthUser> {
   const h = req.headers.authorization;
   if (!h?.startsWith('Bearer ')) throw unauthorized();
+  let user: AuthUser;
   try {
-    return await verifyAccess(ctx.cfg.JWT_SECRET, h.slice(7));
+    user = await verifyAccess(ctx.cfg.JWT_SECRET, h.slice(7));
   } catch {
     throw unauthorized('Your session has expired. Sign in again.');
   }
+  // Signed out on this device, or blocked by an admin, since the token was issued.
+  return checkSignedIn(ctx, user);
 }
 
 export function route<B extends ZodType = ZodType<any>, Qy extends ZodType = ZodType<any>, P extends ZodType = ZodType<any>>(
@@ -45,6 +50,8 @@ export function route<B extends ZodType = ZodType<any>, Qy extends ZodType = Zod
       if (auth === 'user') {
         user = await authenticate(ctx, req);
         if (def.roles && !def.roles.some((r) => user.roles.includes(r))) throw forbidden();
+        // A request from a driver's app shows it is still running: a parked, online driver stays matchable.
+        if (user.roles.includes('driver')) await seen(ctx, user.id).catch(() => {});
       }
       const body = def.body ? def.body.parse(req.body ?? {}) : (req.body as any);
       const query = def.query ? def.query.parse(req.query ?? {}) : (req.query as any);

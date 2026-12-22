@@ -1,18 +1,19 @@
 /**
  * Passenger home (prototype .hmx): full-screen coastal photo, greeting, SOS, and one card at the bottom with
- * "Let's go" and two tiles (Holiday & Getaway · Coming soon, Special services).
+ * "Let's go" and two tiles (Holiday & Getaway, Special services).
  * "Let's go" opens the booking flow: Set pickup location → Set destination → choose a car.
  */
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Image, ImageBackground, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useSession } from '../session';
 import { font, homeImages, radius, space, useTheme } from '../theme';
-import { T } from '../ui';
+import { Logo, T } from '../ui';
 import { NavBar } from '../nav';
 import { SosPill } from '../sos';
+import { useRewards, RewardPill, RewardPopup } from '../rewards';
 
 export const greet = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening');
 
@@ -20,7 +21,7 @@ export default function Home() {
   const { me } = useSession();
   const { c } = useTheme();
   const inset = useSafeAreaInsets();
-  const [note, setNote] = useState('');
+  const rewards = useRewards();   // Founding Rider: compact progress on the photo, and the welcome / unlock popup
 
   // Resume a live trip if there is one.
   useFocusEffect(useCallback(() => {
@@ -35,9 +36,11 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: '#000', overflow: 'hidden' }}>
       <ImageBackground source={homeImages.hero} resizeMode="cover" style={{ flex: 1, overflow: 'hidden' }} imageStyle={{ width: '100%', height: '100%' }}>
+        {/* Darker sky at the top, so the logo and the greeting stand out on the photo. */}
+        <Image source={homeImages.heroShade} resizeMode="stretch" accessible={false} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '34%' }} />
         <View style={{ flex: 1, paddingTop: inset.top + space(3), paddingHorizontal: space(5) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ color: '#fff', fontFamily: font.medium, fontSize: 30, letterSpacing: 1 }} accessibilityRole="header">FUO.</Text>
+            <Logo height={25} onPhoto />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <SosPill />
               <Pressable onPress={() => router.replace('/safety')} accessibilityRole="button" accessibilityLabel="Safety centre"
@@ -53,12 +56,8 @@ export default function Home() {
           <View style={{ alignSelf: 'flex-start', marginTop: 10, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: '#ffffff26' }}>
             <Text style={{ color: '#fff', fontFamily: font.regular, fontSize: 12.5 }}>⛨  Your safety is our #1 priority</Text>
           </View>
+          <RewardPill data={rewards.data} />
           <View style={{ flex: 1 }} />
-          {note ? (
-            <View style={{ alignSelf: 'center', marginBottom: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: '#000b' }}>
-              <Text style={{ color: '#fff', fontFamily: font.regular, fontSize: 13 }}>{note}</Text>
-            </View>
-          ) : null}
           <View style={{ backgroundColor: c.bg, borderRadius: 24, padding: 12, gap: 10, marginBottom: space(3) }}>
             {me?.access_needs?.blind ? (
               // Blind or low vision: one large button first, so a screen reader finds it straight away.
@@ -79,13 +78,10 @@ export default function Home() {
               </Pressable>
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Pressable style={tile} accessibilityRole="button" accessibilityLabel="Holiday and Getaway, coming soon"
-                onPress={() => { setNote('Holiday & Getaway is coming soon'); setTimeout(() => setNote(''), 2500); }}>
+              <Pressable style={tile} accessibilityRole="button" accessibilityLabel="Holiday and Getaway"
+                onPress={() => router.push('/getaway')}>
                 <Image source={homeImages.getaway} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
                 <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 60, backgroundColor: '#0007' }} />
-                <View style={{ position: 'absolute', top: 7, left: 7, backgroundColor: '#fff', borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
-                  <Text style={{ color: '#1d1b16', fontFamily: font.medium, fontSize: 9.5, letterSpacing: 0.8 }}>COMING SOON</Text>
-                </View>
                 <View style={{ position: 'absolute', left: 9, bottom: 7, right: 6 }}>
                   <Text style={{ color: '#fff', fontFamily: font.medium, fontSize: 13 }}>Holiday & Getaway</Text>
                   <Text style={{ color: '#ffffffd0', fontFamily: font.regular, fontSize: 10.5 }} numberOfLines={1}>Your driver for the holidays</Text>
@@ -105,6 +101,7 @@ export default function Home() {
         </View>
       </ImageBackground>
       <NavBar />
+      <RewardPopup data={rewards.data} onClosed={rewards.load} />
     </View>
   );
 }

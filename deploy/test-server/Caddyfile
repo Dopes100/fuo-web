@@ -1,0 +1,25 @@
+# FUO private test server: one HTTPS address for the API and the staff console.
+# FUO_DOMAIN comes from .env (written by install.sh).
+{$FUO_DOMAIN} {
+	encode zstd gzip
+
+	# Staff console at /console/. Its settings file comes from install.sh, so the console
+	# talks to the API on this same address.
+	redir /console /console/ 308
+	handle /console/config.js {
+		header Cache-Control no-store
+		root * /srv/console-settings
+		rewrite * /config.js
+		file_server
+	}
+	handle /console/* {
+		uri strip_prefix /console
+		root * /srv/console
+		file_server
+	}
+
+	# Everything else is the FUO API, including the live trip connection (/v1/ws).
+	handle {
+		reverse_proxy api:8080
+	}
+}

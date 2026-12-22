@@ -22,6 +22,7 @@ import { say, useReadAloud } from '../../speech';
 import { DriverCard } from '../../vehiclephoto';
 import { RouteCheck, RouteLockCard, useRiderPing } from '../../routelock';
 import { ConnectionBanner, LateDriverCard, GpsNote, PayAgainCard } from '../../reliability';
+import { useRewards, RewardPopup } from '../../rewards';
 
 /** Plates and PINs read one character at a time: "HX 42 KL GP" -> "H X 4 2 K L G P". */
 const spell = (s: string) => s.replace(/\s+/g, '').split('').join(' ');
@@ -96,6 +97,7 @@ export default function TripScreen() {
   const [receipt, setReceipt] = useState<any>(null);
   const [rated, setRated] = useState(false);
   const [tipped, setTipped] = useState(0);
+  const [favBusy, setFavBusy] = useState(false);
   const [err, setErr] = useState('');
   const [details, setDetails] = useState(false);
   const [cxKey, setCxKey] = useState(0);   // > 0: "Cancel ride" in Ride details opened the cancel step
@@ -147,12 +149,25 @@ export default function TripScreen() {
     setTimeout(() => { moving.current = false; }, 700);
   }, [car, t?.pickup?.lat, t?.status, follow]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (t?.status === 'completed' && !receipt) api('GET', `/v1/me/receipts/${id}`).then(setReceipt).catch(() => {}); }, [t?.status, id, receipt]);
+  // Founding Rider: the ride that reaches the target unlocks the reward, and its popup opens here straight away.
+  const rewards = useRewards(t?.status === 'completed');
 
   if (!t) return <Screen><T v="h2">Loading trip…</T>{err ? <Alert tone="sos" title={err} /> : null}</Screen>;
   const [h, sub] = HEAD[t.status];
   const live = ['accepted', 'arrived', 'in_progress'].includes(t.status);
   const searching = ['requested', 'offered'].includes(t.status);
 
+  // Favourite driver: saved from this trip, removed by driver. The trip view says whether they already are one.
+  const favName = t.driver?.name.split(' ')[0] ?? 'your driver';
+  const toggleFav = async () => {
+    const d = t.driver;
+    if (!d || favBusy) return;
+    setFavBusy(true);
+    try {
+      if (d.favourite) await api('DELETE', `/v1/me/favourite-drivers/${d.id}`); else await api('POST', '/v1/me/favourite-drivers', { tripId: t.id });
+      setT((x) => (x?.driver ? { ...x, driver: { ...x.driver, favourite: !d.favourite } } : x));
+    } catch (e) { setErr(errMsg(e)); } finally { setFavBusy(false); }
+  };
   const header = (
     <>
       <ConnectionBanner />
@@ -252,10 +267,12 @@ export default function TripScreen() {
               </>
             )}
             {receipt.data.tipCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Tip</T><T v="sm">{R(receipt.data.tipCents)}</T></Row> : null}
+            {receipt.data.rewardCreditCents ? <Row style={{ justifyContent: 'space-between' }}><T v="sm">Paid with FUO reward credit</T><T v="sm">{`−${R(receipt.data.rewardCreditCents)}`}</T></Row> : null}
             {receipt.data.breakdown?.note ? <T v="xs">{receipt.data.breakdown.note}</T> : null}
           </Card>
         ) : null}
-        {['completed', 'cancelled'].includes(t.status) ? <TripMoneyCard tripId={t.id} status={t.paymentStatus} /> : null}
+        {['completed', 'cancelled'].includes(t.status) ? <TripMoneyCard tripId={t.id} status={t.paymentStatus} creditOnly={!!t.reward && !t.holdCents} /> : null}
+        {t.status === 'completed' ? <RewardPopup data={rewards.data} kinds={['unlocked']} onClosed={rewards.load} /> : null}
         {t.status === 'completed' && !tipped ? (
           <Card>
             <T v="h3">Add a tip? 100% goes to your driver.</T>
@@ -272,6 +289,21 @@ export default function TripScreen() {
               </Pressable>
             ))}</Row>
             <T v="xs">Tap a star: 1 is poor, 5 is excellent.</T>
+          </Card>
+        ) : null}
+        {t.status === 'completed' && t.driver ? (
+          <Card>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T v="h3">{t.driver.favourite ? `${favName} is a favourite driver` : `Ride with ${favName} again?`}</T>
+                <T v="xs">{t.driver.favourite ? 'Your trips go to them first when they’re free and close by.' : 'Tap the heart to save them as a favourite. Your trips go to them first when they’re free and close by.'}</T>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: !!t.driver.favourite, busy: favBusy }}
+                accessibilityLabel={t.driver.favourite ? `Remove ${favName} from your favourite drivers` : `Save ${favName} as a favourite driver`} onPress={toggleFav}
+                style={{ width: 52, height: 52, borderRadius: radius.pill, borderWidth: 1, borderColor: t.driver.favourite ? c.acc : c.line, alignItems: 'center', justifyContent: 'center', backgroundColor: c.pan, opacity: favBusy ? 0.6 : 1 }}>
+                <T v="h2" color={t.driver.favourite ? c.acc : c.mut}>{t.driver.favourite ? '♥' : '♡'}</T>
+              </Pressable>
+            </Row>
           </Card>
         ) : null}
         {t.status === 'completed' ? <Button title="Left something behind? Get help" kind="ghost" onPress={() => router.push(`/help/new?category=lost&tripId=${t.id}`)} /> : null}

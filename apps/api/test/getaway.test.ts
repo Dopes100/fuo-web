@@ -284,8 +284,11 @@ describe('FUO Getaway booking flow', () => {
 
   it('starts and completes; the driver is paid 80% of km and service plus 100% of allowance and costs', async () => {
     expect((await t.call('POST', `/v1/driver/getaway/bookings/${id}/start`, tok.amahle)).status).toBe(403);
+    t.clock.t += 10 * DAY;                             // departure day
     expect((await t.call('POST', `/v1/driver/getaway/bookings/${id}/start`, tok.mpho)).body.status).toBe('in_progress');
+    t.clock.t += 7 * DAY;                              // last day (6 nights, extended by one)
     expect((await t.call('POST', `/v1/driver/getaway/bookings/${id}/complete`, tok.mpho)).body.status).toBe('completed');
+    t.clock.t -= 17 * DAY;
     const b = (await t.db.query('SELECT quote FROM getaway_bookings WHERE id = $1', [id])).rows[0];
     const q = b.quote, extra = 70000 + 70000 + 60 * 700, fee = Math.floor(((q.driver.commissionableCents + extra) * 2000 + 5000) / 10000);
     expect(await owed(t.db, `driver_payable:${ids.mpho}`)).toBe(q.driver.commissionableCents + extra - fee + q.driver.reimbursedCents + q.driver.allowanceCents + 90000);

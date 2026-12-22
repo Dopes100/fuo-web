@@ -51,7 +51,9 @@ export const listCarImages: Record<string, number> = {
   bike: require('../assets/cars/list/bike.webp'), bakkie: require('../assets/cars/list/bakkie.webp'), van: require('../assets/cars/list/van.webp'),
 };
 export const homeImages = {
-  hero: require('../assets/hero_coast.webp'), getaway: require('../assets/home/gw_giraffe.webp'), services: require('../assets/home/svc_duo.webp'),
+  hero: require('../assets/hero_coast.webp'),
+  heroShade: require('../assets/home/top-shade.png'), // darkens the top of the photo so the logo reads (as the prototype's .hmshade)
+  getaway: require('../assets/home/gw_giraffe.webp'), services: require('../assets/home/svc_duo.webp'),
   plan: require('../assets/home/opt_plan.webp'), courier: require('../assets/home/opt_courier.webp'), someone: require('../assets/home/opt_someone.webp'),
   dmc: require('../assets/home/svc_dmc.webp'), exec: require('../assets/home/svc_exec.webp'), escort: require('../assets/home/svc_escort.webp'),
   women: require('../assets/home/svc_women.webp'), assist: require('../assets/home/svc_assist.webp'), pets: require('../assets/home/svc_pets.webp'),

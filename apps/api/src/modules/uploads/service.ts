@@ -63,6 +63,11 @@ export async function requireUpload(ctx: Ctx, key: string, ownerId: string, purp
   return confirm(ctx, key);
 }
 
+/** Deletes the bytes from storage (after the database says the file is deleted). A failure is logged, not thrown. */
+export async function removeStored(ctx: Ctx, keys: (string | null | undefined)[]) {
+  for (const k of keys) if (k) await ctx.storage.remove(k).catch((e) => ctx.log.error({ err: (e as Error).message, key: k }, 'could not delete a stored file'));
+}
+
 /** Signed download link, for the owner or staff who may see it. */
 export async function downloadLink(ctx: Ctx, user: AuthUser, key: string) {
   const u = await one(ctx.db, 'SELECT * FROM uploads WHERE key = $1', [key]);

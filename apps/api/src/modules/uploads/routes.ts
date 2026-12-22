@@ -27,12 +27,24 @@ export function uploadRoutes(app: FastifyInstance, ctx: Ctx) {
     const local = ctx.storage;
     app.register(async (inst) => {
       inst.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: 210 * 1024 * 1024 }, (_req, body, done) => done(null, body));
+      // The signed link and the announced size are checked before any of the body is read.
+      inst.addHook('onRequest', async (req, reply) => {
+        if (req.method !== 'PUT') return;
+        const q = req.query as any;
+        let key = '';
+        try { key = decodeURI((req.params as any)['*'] ?? ''); } catch { /* refused below */ }
+        if (!key || !local.verify('PUT', key, Number(q.exp), Number(q.max), q.sig))
+          return reply.code(403).send({ error: { code: 'bad_signature', message: 'Link expired or invalid' } });
+        if (Number(req.headers['content-length'] ?? 0) > Number(q.max)) return reply.code(413).send({ error: { code: 'file_size', message: 'Too large' } });
+      });
       inst.put('/v1/uploads/local/*', { bodyLimit: 210 * 1024 * 1024 }, async (req, reply) => {
         const key = decodeURI((req.params as any)['*']);
         const q = req.query as any;
         if (!local.verify('PUT', key, Number(q.exp), Number(q.max), q.sig)) return reply.code(403).send({ error: { code: 'bad_signature', message: 'Link expired or invalid' } });
-        const u = await one(ctx.db, 'SELECT content_type FROM uploads WHERE key = $1', [key]);
+        const u = await one(ctx.db, 'SELECT content_type, status FROM uploads WHERE key = $1', [key]);
         if (!u) return reply.code(404).send({ error: { code: 'not_found', message: 'Unknown upload' } });
+        // A link uploads once: after the file is confirmed (or deleted) it cannot be replaced through it.
+        if (u.status !== 'pending') return reply.code(409).send({ error: { code: 'already_uploaded', message: 'This file was already received. Ask for a new link.' } });
         if ((req.headers['content-type'] ?? '').split(';')[0] !== u.content_type) return reply.code(400).send({ error: { code: 'file_type', message: 'Content-Type does not match the upload' } });
         const body = req.body as Buffer;
         if (!Buffer.isBuffer(body) || body.length === 0 || body.length > Number(q.max)) return reply.code(400).send({ error: { code: 'file_size', message: 'Empty or too large' } });

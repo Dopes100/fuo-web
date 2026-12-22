@@ -30,6 +30,7 @@ async function acceptAndComplete(id: string) {
   await t.call('POST', `/v1/trips/${id}/arrived`, tok.thabo);
   const pin = (await t.call('GET', `/v1/trips/${id}`, tok.rider)).body.pin;
   await t.call('POST', `/v1/trips/${id}/start`, tok.thabo, { pin });
+  await t.call('POST', '/v1/driver/location', tok.thabo, place('rosebank'));   // the driver reaches the drop-off ("complete" checks the GPS)
   const c = await t.call('POST', `/v1/trips/${id}/complete`, tok.thabo, {});
   expect(c.body.payment.status).toBe('succeeded');
   await t.call('POST', '/v1/driver/online', tok.thabo, at('d1'));

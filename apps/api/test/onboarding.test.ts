@@ -19,6 +19,9 @@ describe('sign-in code by email', () => {
   it('signs in to the account that owns the email', async () => {
     const r = await t.otpLogin('+27825550801', { fullName: 'Naledi Khumalo' });
     await t.call('PATCH', '/v1/me', r.accessToken, { email: 'naledi@example.com' });
+    // An address signs in only after its owner confirms it with the code sent to it.
+    const c = await t.call('POST', '/v1/me/email/code', r.accessToken);
+    expect((await t.call('POST', '/v1/me/email/verify', r.accessToken, { code: c.body.devCode })).status).toBe(200);
     const a = await t.call('POST', '/v1/auth/otp/request', null, { email: 'Naledi@Example.com' });
     expect(a.status).toBe(200);
     expect(a.body.sentTo).toBe('email');
@@ -84,6 +87,11 @@ describe('a rider applies to drive on the same account', () => {
     const bk = await t.call('PUT', '/v1/driver/bank-account', tok, { accountHolder: 'B Zulu', bankName: 'Capitec', branchCode: '470010', accountType: 'savings', accountNumber: '1234567890' });
     expect(bk.status).toBe(200);
     s = await t.call('PATCH', '/v1/driver/application', tok, { payoutMethod: 'bank_weekly' });
+    // A driver cannot go online without the bank confirmation letter, so the application asks for it too.
+    expect(s.body.stages[3]).toMatchObject({ key: 'payment', done: false, missing: ['bank_confirmation'] });
+    expect(s.body.readyToSubmit).toBe(false);
+    expect((await t.call('POST', '/v1/driver/documents', tok, { kind: 'bank_confirmation', storageKey: await upload(tok, 'driver_document') })).status).toBe(200);
+    s = await t.call('GET', '/v1/driver/application', tok);
     expect(s.body.stages.filter((x: any) => !x.done)).toEqual([]);
     expect(s.body.readyToSubmit).toBe(true);
   });

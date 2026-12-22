@@ -19,7 +19,7 @@ export const store = Platform.OS === 'web'
   : { get: (k: string) => SecureStore.getItemAsync(k), set: (k: string, v: string) => SecureStore.setItemAsync(k, v), del: (k: string) => SecureStore.deleteItemAsync(k) };
 
 let access: string | null = null;
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<'ok' | 'rejected' | 'unreachable'> | null = null;
 let onSignedOut: () => void = () => {};
 export const setSignedOutHandler = (f: () => void) => { onSignedOut = f; };
 export const accessToken = () => access;
@@ -39,18 +39,48 @@ export async function clearTokens() {
   await store.del('fuo.refresh');
 }
 
-async function refresh(): Promise<boolean> {
+/** Wait at most this long for the server: on a weak signal a request can otherwise hang for minutes. */
+const TIMEOUT_MS = 30000;
+async function timedFetch(url: string, init: RequestInit): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
+}
+
+/** ok: new tokens saved. rejected: the server refused the refresh token, so the phone is signed out.
+ *  unreachable: no answer or a server error; keep the tokens and try again later. */
+type RefreshResult = 'ok' | 'rejected' | 'unreachable';
+async function refresh(): Promise<RefreshResult> {
   const rt = await store.get('fuo.refresh');
-  if (!rt) return false;
-  const res = await fetch(`${API_URL}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
-  if (!res.ok) { await clearTokens(); return false; }
-  const j = await res.json();
+  if (!rt) return 'rejected';
+  let res: Response;
+  try {
+    res = await timedFetch(`${API_URL}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
+  } catch { return 'unreachable'; }
+  // Only a clear refusal signs the phone out. A busy or failing server, or a lost answer, must not.
+  if (res.status === 400 || res.status === 401 || res.status === 403) { await clearTokens(); return 'rejected'; }
+  if (!res.ok) return 'unreachable';
+  const j = await res.json().catch(() => null);
+  if (!j?.accessToken || !j?.refreshToken) return 'unreachable';
   await saveTokens(j.accessToken, j.refreshToken);
-  return true;
+  return 'ok';
+}
+/** One refresh at a time: two at once would make the server see the same refresh token twice. */
+function refreshOnce(): Promise<RefreshResult> {
+  refreshing ??= refresh().finally(() => { refreshing = null; });
+  return refreshing;
 }
 
 /** Get new tokens now, e.g. after the account gains the driver role (roles live in the access token). */
-export const refreshNow = () => refresh();
+export const refreshNow = async () => (await refreshOnce()) === 'ok';
+
+/** The live connection refused this access token (expired, or the server ended this sign-in): renew it as an API call
+ *  would. Signs the phone out when the server refuses the refresh too; true when there is a new token to connect with. */
+export async function renewAfterRefusal(): Promise<boolean> {
+  const r = await refreshOnce();
+  if (r === 'rejected') onSignedOut();
+  return r === 'ok';
+}
 
 /** Network state seen by API calls: a request that cannot reach the server at all means the phone is offline. */
 let netOk = true;
@@ -61,19 +91,21 @@ function setNet(ok: boolean) { if (ok !== netOk) { netOk = ok; netListeners.forE
 export async function api<T = any>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await timedFetch(`${API_URL}${path}`, {
       method,
       headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(access ? { authorization: `Bearer ${access}` } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-  } catch {
+  } catch (e) {
     setNet(false);
+    if ((e as Error)?.name === 'AbortError') throw new ApiError(0, 'offline', 'The connection is too slow. Check your signal and try again.');
     throw new ApiError(0, 'offline', 'No connection. Check your signal and try again.');
   }
   setNet(true);
   if (res.status === 401 && retry && path !== '/v1/auth/refresh') {
-    refreshing ??= refresh().finally(() => { refreshing = null; });
-    if (await refreshing) return api<T>(method, path, body, false);
+    const r = await refreshOnce();
+    if (r === 'ok') return api<T>(method, path, body, false);
+    if (r === 'unreachable') throw new ApiError(0, 'offline', 'FUO could not be reached. Check your signal and try again.');
     onSignedOut();
   }
   if (res.status === 204) return undefined as T;
@@ -119,7 +151,7 @@ export interface RiderNeeds { blind?: boolean; guideDog?: boolean; hearing?: boo
 export type RouteChoice = 'fastest' | 'medium' | 'slowest';
 export interface RouteOption { choice: RouteChoice; label: string; distanceM: number; durationS: number; line?: [number, number][]; provider: string; approximate: boolean }
 export interface RouteLock {
-  choice: RouteChoice; label: string; line: [number, number][]; options: RouteOption[]; durationS: number | null; distanceM: number | null; approximate: boolean;
+  choice: RouteChoice; label: string; /** Withheld from the driver until the rider's PIN. */ line?: [number, number][]; options: RouteOption[]; durationS: number | null; distanceM: number | null; approximate: boolean;
   /** Rider only: the server's watch. "checking" = "Is everything OK?" is open until expiresAt. */
   watch?: { state: 'ok' | 'off' | 'checking' | 'confirmed' | 'sos'; expiresAt: string | null; offM: number | null };
   /** Driver only. */
@@ -135,12 +167,15 @@ export interface Trip {
   /** The driver's GPS has been poor for a while: their dot on the map is approximate. */
   gpsPoor?: boolean;
   routeLock?: RouteLock | null;
+  /** Founding Riders reward credit set aside for this ride and what it paid once settled (rider only; never sent to the driver). */
+  reward?: { reservedCents: number; usedCents: number };
   /** Rider only: how this trip is paid, e.g. "Visa •••• 4242". All stops in order (pickup first, drop-off last). */
   paidWith?: string; stops?: { seq: number; address: string }[] | number;
   riderNeeds?: RiderNeeds | null; languages?: { rider: string; driver: string | null };
   id: string; ref: string; status: TripStatus; rideClass: string; pin?: string; fareCents: number; waitingFeeCents: number; tipCents: number; platformFeeBps: number;
   pickup: Stop; dropoff: Partial<Stop> & { area?: string }; distanceM: number;
-  driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean; avatarUrl?: string | null } | null;
+  /** favourite: the rider saved this driver as a favourite (rider's view only). */
+  driver: { id: string; name: string; rating: number | null; vehicle: string; colour: string; plate: string; photoUrl?: string | null; photoPainted?: boolean; avatarUrl?: string | null; favourite?: boolean } | null;
   rider?: { name: string };
   /** FUO VIP Escort & Protection: the choices, the provider's decision and the approving company. */
   vip?: any;
@@ -161,7 +196,7 @@ export interface Trip {
     dueAt: string | null; late: boolean; stillOkAsked: boolean; security: 'control_room' | 'recovery' | null;
   } | null;
 }
-export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null; launchOffer?: { feeBps: number; rideNumber: number; rides: number } | null;
+export interface Offer { id: string; trip_id: string; expires_at: string; distance_m: number; eta_s: number; /** The rider saved this driver as a favourite. */ favourite?: boolean; ride_class: string; pax: number; fare_cents: number; waiting_fee_cents: number; platform_fee_bps: number; pickup_address: string; riderNeeds?: RiderNeeds | null; launchOffer?: { feeBps: number; rideNumber: number; rides: number } | null;
   /** Worked out by the server before the driver accepts: fare minus commission, plus the waiting fee (tips and tolls come on top). */
   earnings?: { estimatedCents: number; commissionBps: number; commissionCents: number };
   /** All a driver sees about the rider. Never date of birth, ID, gender or verification details. */

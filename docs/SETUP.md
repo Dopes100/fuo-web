@@ -23,6 +23,14 @@ To start again from empty data: `docker compose down -v && docker compose up --b
 
 > Honest note: the Docker image build was not run end to end where this package was made, because the Docker registry rate-limited the build machine. Each step in the `Dockerfile` was run by hand and worked: install, build, migrate, seed, production start and the health check. If `docker compose up --build` fails on your machine, send the error to the backend lead. It will be a packaging issue, not a code issue.
 
+## Private test server for phones (HTTPS, test mode)
+
+Phones need an HTTPS address. `sudo bash deploy/test-server/install.sh` sets up the API, the
+staff console and HTTPS on one Ubuntu cloud server, in test mode, and ends with a full trip check.
+See [deploy/test-server/README.md](../deploy/test-server/README.md), then the two-phone checklist
+[deploy/test-server/LIVE_TEST.md](../deploy/test-server/LIVE_TEST.md). It is not the production
+setup: going live needs the changes in *Going live* below.
+
 ## Option B: Without Docker (for backend developers)
 
 Requirements: Node.js 22+, PostgreSQL 16 with PostGIS 3, and Redis 7.
@@ -126,6 +134,7 @@ The server **refuses to start** with `NODE_ENV=production` if any of these is st
 - `DATA_ENCRYPTION_KEY` must be a new random 32-byte key (it encrypts bank account numbers): `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 - `ROUTING_PROVIDER=straight` is allowed but logs a warning. Use `osrm` or `google` so prices use road distance.
 - `CORS_ORIGINS` should list your real web addresses, not `*`.
+- `TRUST_PROXY`: set it to your load balancer's addresses or CIDRs (comma-separated), for example `10.0.0.0/8`. It says which proxy may report the client's address. Left off behind a load balancer, every person looks like the balancer to the per-address limits, so 20 sign-in codes an hour would block everyone. The server warns at start-up when it is off in production.
 
 These are allowed but log a warning, because they are test mode: `STORAGE_PROVIDER=local` (use `s3`), `PUSH_PROVIDER=console` (use `expo`), `CALL_PROVIDER=console` (use `twilio`), `FLIGHT_PROVIDER=mock` (use `aerodatabox`). Also set `WHATSAPP_PROVIDER=meta`, `PAYOUT_PROVIDER=paystack` and `METRICS_TOKEN` when you have them. Every variable is explained in `.env.example`.
 

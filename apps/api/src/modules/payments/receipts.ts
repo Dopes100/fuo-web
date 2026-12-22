@@ -12,9 +12,10 @@ import { badRequest, forbidden, notFound, tooMany } from '../../lib/errors.js';
 import { rands } from '../../lib/money.js';
 import { getSetting } from '../../lib/settings.js';
 import { audit } from '../../lib/audit.js';
+import { drawLogo } from '../../lib/brand.js';
 
 const KIND_TITLE: Record<string, string> = { trip: 'Trip receipt', additional_payment: 'Payment confirmation', refund: 'Refund confirmation', cancellation_fee: 'Cancellation fee receipt' };
-const STATUS_TEXT: Record<string, string> = { succeeded: 'Paid', refund_pending: 'Refund pending', refunded: 'Fully refunded', partially_refunded: 'Partially refunded', disputed: 'Disputed', chargeback: 'Chargeback', pending: 'Pending', failed: 'Failed' };
+const STATUS_TEXT: Record<string, string> = { succeeded: 'Paid', partially_paid: 'Part paid', refund_pending: 'Refund pending', refunded: 'Fully refunded', partially_refunded: 'Partially refunded', disputed: 'Disputed', chargeback: 'Chargeback', pending: 'Pending', failed: 'Failed' };
 
 function mask(pm: any, gateway: string) {
   if (!pm) return gateway === 'wallet' ? 'FUO Wallet' : gateway === 'corporate' ? 'Company account' : 'Card';
@@ -22,7 +23,10 @@ function mask(pm: any, gateway: string) {
   return `${w}${pm.brand ?? 'Card'} •••• ${pm.last4 ?? '····'}`;
 }
 
-/** Create the receipt (once per kind + payment). Must run inside the capture/refund transaction. */
+/**
+ * Create the receipt (once per kind + payment). Must run inside the capture/refund transaction.
+ * A trip paid with Founding Riders reward credit alone has no payment: its trip receipt uses the trip's own id as refId.
+ */
 export async function issueReceipt(c: Q, tripId: string, kind: 'trip' | 'additional_payment' | 'refund' | 'cancellation_fee', refId: string) {
   const ex = await one(c, 'SELECT id, number FROM receipts WHERE kind = $1 AND ref_id = $2', [kind, refId]);
   if (ex) return ex;
@@ -37,6 +41,9 @@ export async function issueReceipt(c: Q, tripId: string, kind: 'trip' | 'additio
     const rf = await one(c, `SELECT rf.*, p.gateway, p.payment_method_id, p.user_id FROM refunds rf JOIN payment_intents p ON p.id = rf.payment_intent_id WHERE rf.id = $1`, [refId]);
     amount = Number(rf.amount_cents); payRef = rf.gateway_ref ?? rf.id; status = rf.status === 'succeeded' ? 'refunded' : 'refund_pending'; userId = rf.user_id; refundOf = rf.payment_intent_id;
     method = mask(rf.payment_method_id ? await one(c, 'SELECT * FROM payment_methods WHERE id = $1', [rf.payment_method_id]) : null, rf.gateway);
+  } else if (kind === 'trip' && refId === tripId) {
+    // Paid with reward credit alone: an internal FUO entry, no card or bank payment.
+    amount = 0; payRef = `reward:${t.ref}`; status = t.payment_status === 'payment_successful' ? 'succeeded' : 'partially_paid'; method = 'FUO reward credit';
   } else {
     const pi = await one(c, 'SELECT * FROM payment_intents WHERE id = $1', [refId]);
     amount = Number(pi.amount_cents); payRef = pi.gateway_ref ?? pi.id; status = pi.status; userId = pi.user_id;
@@ -53,7 +60,10 @@ export async function issueReceipt(c: Q, tripId: string, kind: 'trip' | 'additio
   const finalCents = kind === 'trip' ? Number(t.final_cents ?? amount) : amount;
   const commission = Math.round((Number(t.fare_cents) * Number(t.platform_fee_bps)) / 10000);
   const vatCents = vatOn && kind === 'trip' ? Math.round((commission * vatBps) / (10000 + vatBps)) : 0;
-  const othersPaid = kind === 'trip' ? Math.max(0, finalCents - amount) : 0;
+  // Founding Riders reward credit that paid part of the fare (FUO pays it; the driver is paid on the full fare).
+  const rewardCents = kind === 'trip' ? Number(t.reward_cents ?? 0) : 0;
+  const split = kind === 'trip' && !!(await one(c, 'SELECT 1 FROM fare_splits WHERE trip_id = $1 LIMIT 1', [tripId]));
+  const othersPaid = split ? Math.max(0, finalCents - amount - rewardCents) : 0;
   const year = new Date().getFullYear();
   const number = `FUO-R-${year}-${String((await one(c, `SELECT nextval('receipt_seq') AS n`))!.n).padStart(6, '0')}`;
   const data = {
@@ -64,6 +74,7 @@ export async function issueReceipt(c: Q, tripId: string, kind: 'trip' | 'additio
     items, discountCents: kind === 'trip' ? Number(t.discount_cents ?? 0) : 0, promoCode: kind === 'trip' ? t.promo_code ?? null : null,
     taxes: vatOn ? { label: `VAT ${vatBps / 100}% on FUO's service fee (included)`, cents: vatCents } : { label: 'VAT: not charged (FUO is not VAT-registered)', cents: 0 },
     ...(othersPaid ? { sharedWithOthersCents: othersPaid } : {}),
+    ...(rewardCents ? { rewardCreditCents: rewardCents, rewardNote: 'Paid by FUO from your Founding Riders reward credit. Promotional credit cannot be withdrawn, transferred or exchanged for cash.' } : {}),
     totalCents: finalCents, amountPaidCents: amount, paymentMethod: method, paymentReference: payRef, paymentStatus: STATUS_TEXT[status] ?? status,
     ...(refundOf ? { refundOf, note: 'Your bank may take 3 to 10 working days to show the refund.' } : {}),
     ...(kind === 'trip' ? { breakdown: receipt(t, { method }).breakdown } : {}),
@@ -117,7 +128,7 @@ async function renderPdf(d: any, tz: string): Promise<Buffer> {
   doc.on('data', (b) => chunks.push(b));
   const done = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(chunks))));
   const ink = '#1c1a16', mut = '#78725A';
-  doc.font('Helvetica-Bold').fontSize(30).fillColor(mut).text('FUO.', 48, 48);
+  drawLogo(doc, 48, 52, 22);
   doc.font('Helvetica').fontSize(9).fillColor(mut).text('RIDE SAFE. DRIVE FAIR.', 48, 84, { characterSpacing: 1.5 });
   doc.fontSize(9).fillColor(ink).text([d.company.name, d.company.address, d.company.registration ? `Reg. ${d.company.registration}` : '', d.company.vat ? `VAT ${d.company.vat}` : ''].filter(Boolean).join('\n'), 330, 50, { width: 217, align: 'right' });
   doc.moveDown(3).font('Helvetica-Bold').fontSize(16).fillColor(ink).text(d.title, 48, 130);
@@ -131,6 +142,7 @@ async function renderPdf(d: any, tz: string): Promise<Buffer> {
   for (const it of d.items) { const y = doc.y; doc.font('Helvetica').fontSize(10).fillColor(ink).text(it.label, 48, y, { width: 380 }); doc.text(money(it.cents), 430, y, { width: 117, align: 'right' }); doc.moveDown(0.35); }
   { const y = doc.y; doc.fillColor(mut).text(d.taxes.label, 48, y, { width: 380 }); doc.text(d.taxes.cents ? rands(d.taxes.cents) : '—', 430, y, { width: 117, align: 'right' }); doc.moveDown(0.6); }
   if (d.sharedWithOthersCents) { const y = doc.y; doc.fillColor(mut).text('Paid by the people you split with', 48, y); doc.text(money(-d.sharedWithOthersCents), 430, y, { width: 117, align: 'right' }); doc.moveDown(0.4); }
+  if (d.rewardCreditCents) { const y = doc.y; doc.fillColor(mut).text('Paid with FUO reward credit', 48, y); doc.text(money(-d.rewardCreditCents), 430, y, { width: 117, align: 'right' }); doc.moveDown(0.4); }
   doc.moveTo(48, doc.y).lineTo(547, doc.y).strokeColor('#d8d3c4').stroke().moveDown(0.5);
   { const y = doc.y; doc.font('Helvetica-Bold').fontSize(13).fillColor(ink).text(d.title === 'Refund confirmation' ? 'Amount refunded' : 'Amount paid', 48, y); doc.text(rands(d.amountPaidCents), 400, y, { width: 147, align: 'right' }); doc.moveDown(1); }
   row('Payment method', d.paymentMethod); row('Payment reference', d.paymentReference); row('Payment status', d.paymentStatus);
@@ -140,13 +152,13 @@ async function renderPdf(d: any, tz: string): Promise<Buffer> {
   return done;
 }
 
-function receiptHtml(d: any) {
+function receiptHtml(d: any, publicUrl: string) {
   const e = (s: unknown) => String(s ?? '—').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
   const tr = (k: string, v: unknown) => `<tr><td style="color:#78725A;padding:3px 12px 3px 0">${e(k)}</td><td style="padding:3px 0">${e(v)}</td></tr>`;
   return `<div style="font-family:Helvetica,Arial,sans-serif;color:#1c1a16;max-width:560px">
-<p style="font-size:28px;font-weight:700;color:#78725A;margin:0">FUO.</p><h2 style="font-weight:600">${e(d.title)}</h2>
+<img src="${e(publicUrl)}/brand/fuo-logo.png" width="86" height="24" alt="FUO." style="display:block;border:0;color:#78725A;font:700 22px Helvetica,Arial,sans-serif"><h2 style="font-weight:600">${e(d.title)}</h2>
 <table>${tr('Receipt number', d.number)}${tr('Trip reference', d.tripRef)}${tr('Driver', d.driver)}${tr('Vehicle', d.vehicle?.registration)}${tr('From', d.pickup)}${tr('To', d.destination)}
-${d.items.map((i: any) => tr(i.label, money(i.cents))).join('')}${tr(d.taxes.label, d.taxes.cents ? rands(d.taxes.cents) : '—')}${tr('Amount paid', rands(d.amountPaidCents))}${tr('Paid with', d.paymentMethod)}${tr('Status', d.paymentStatus)}</table>
+${d.items.map((i: any) => tr(i.label, money(i.cents))).join('')}${tr(d.taxes.label, d.taxes.cents ? rands(d.taxes.cents) : '—')}${d.rewardCreditCents ? tr('Paid with FUO reward credit', money(-d.rewardCreditCents)) : ''}${tr('Amount paid', rands(d.amountPaidCents))}${tr('Paid with', d.paymentMethod)}${tr('Status', d.paymentStatus)}</table>
 <p style="color:#78725A;font-size:12px">The PDF receipt is in the FUO app under Trips. Help: ${e(d.support.email)}</p></div>`;
 }
 
@@ -158,7 +170,7 @@ export async function emailReceipt(ctx: Ctx, user: AuthUser, number: string) {
   const n = Number((await one(ctx.db, `SELECT count(*) n FROM email_outbox WHERE user_id = $1 AND created_at > now() - interval '1 hour'`, [user.id]))!.n);
   if (n >= 10) throw tooMany('You can email up to 10 receipts an hour');
   const row = await one(ctx.db, `INSERT INTO email_outbox (user_id, to_email, subject, html) VALUES ($1,$2,$3,$4) RETURNING id`,
-    [user.id, u.email, `${r.data.title} ${r.data.number}`, receiptHtml(r.data)]);
+    [user.id, u.email, `${r.data.title} ${r.data.number}`, receiptHtml(r.data, ctx.cfg.PUBLIC_URL)]);
   await ctx.db.query('UPDATE receipts SET emailed_at = now() WHERE id = $1', [r.id]);
   await audit(ctx.db, user, 'receipt.emailed', 'receipt', r.id, {});
   return { queued: true, to: u.email.replace(/^(.).*(@.*)$/, '$1•••$2'), outboxId: row!.id };

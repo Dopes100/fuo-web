@@ -31,11 +31,13 @@ describe('pre-launch sign-ups from the website', () => {
     expect(row.source).toMatchObject({ utm_source: 'billboard' });
   });
 
-  it('signing up again with the same phone updates the details and keeps the code', async () => {
+  it('signing up again with the same phone changes nothing and does not reveal the first code', async () => {
+    // Anyone can type any phone number, so a second form must not show or change the first sign-up.
     const r = await t.call('POST', '/v1/prelaunch/signups', null, driver({ city: 'Pretoria', marketing: false }));
-    expect(r.body).toMatchObject({ ok: true, already: true, referralCode: code });
+    expect(r.body).toMatchObject({ ok: true, already: false });
+    expect(r.body.referralCode).not.toBe(code);
     const rows = (await t.db.query('SELECT city, marketing_opt_in FROM prelaunch_signups WHERE phone = $1', ['+27825550701'])).rows;
-    expect(rows).toEqual([{ city: 'Pretoria', marketing_opt_in: false }]);
+    expect(rows).toEqual([{ city: 'Johannesburg', marketing_opt_in: true }]);
   });
 
   it('a rider from another country signs up with a friend\'s referral code', async () => {
@@ -82,13 +84,14 @@ describe('pre-launch sign-ups from the website', () => {
     expect((await t.call('GET', '/v1/admin/prelaunch/summary', null)).status).toBe(401);
     const l = await t.call('GET', '/v1/admin/prelaunch/signups?role=driver', admin);
     expect(l.body.total).toBe(1);
-    expect(l.body.rows[0]).toMatchObject({ firstName: 'Sipho', city: 'Pretoria', referrals: 1 });
+    expect(l.body.rows[0]).toMatchObject({ firstName: 'Sipho', city: 'Johannesburg', referrals: 1 });
     const a = (await t.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'prelaunch.viewed'")).rows[0].n;
     expect(a).toBeGreaterThanOrEqual(1);
   });
 
   it('admins export a CSV for launch invitations; spreadsheet formulas are neutralised', async () => {
     await t.call('POST', '/v1/prelaunch/signups', null, driver({ phone: '+27825550706', firstName: '=HYPERLINK("x")', marketing: true }));
+    await t.call('POST', '/v1/prelaunch/signups', null, driver({ phone: '+27825550707', marketing: false }));
     const r = await t.app.inject({ method: 'GET', url: '/v1/admin/prelaunch/export.csv?role=driver&marketingOnly=true', headers: { authorization: `Bearer ${admin}` } });
     expect(r.statusCode).toBe(200);
     expect(r.headers['content-type']).toContain('text/csv');
@@ -96,7 +99,7 @@ describe('pre-launch sign-ups from the website', () => {
     const text = r.body;
     const lines = text.trim().split('\r\n');
     expect(lines[0]).toMatch(/^id,role,firstName,lastName,phone,email,country,city/);
-    expect(lines.length).toBe(2);                       // only the driver who opted in to marketing
+    expect(lines.length).toBe(3);                       // only the two drivers who opted in to marketing
     expect(text).toMatch(/"'=HYPERLINK\(""x""\)"/);
     expect((await t.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'prelaunch.exported'")).rows[0].n).toBe(1);
   });

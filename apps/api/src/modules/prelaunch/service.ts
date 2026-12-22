@@ -1,6 +1,8 @@
 /**
  * Pre-launch sign-ups from the website (drivers, riders, partners).
- * Public: sign up (again = update), withdraw. Staff: summary, list, CSV export, delete. Every staff read of personal data is audited.
+ * Public: sign up, withdraw. Staff: summary, list, CSV export, delete. Every staff read of personal data is audited.
+ * The form proves nothing about who owns a phone number, so a second form with a number already on the list changes
+ * nothing and gets the same kind of answer as a new sign-up (never the first person's referral code).
  */
 import { randomBytes } from 'node:crypto';
 import type { AuthUser, Ctx } from '../../context.js';
@@ -25,16 +27,18 @@ export async function signup(ctx: Ctx, b: SignupIn) {
     const r = await ctx.db.query(
       `INSERT INTO prelaunch_signups (role, first_name, last_name, phone, email, country, city, locale, details, consent_version, marketing_opt_in, referral_code, referred_by, source)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-       ON CONFLICT (role, phone) DO UPDATE SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, email = EXCLUDED.email,
-         country = EXCLUDED.country, city = EXCLUDED.city, locale = EXCLUDED.locale, details = EXCLUDED.details,
-         consent_version = EXCLUDED.consent_version, consent_at = now(), marketing_opt_in = EXCLUDED.marketing_opt_in, updated_at = now()
-       RETURNING referral_code, (xmax <> 0) AS already`,
+       ON CONFLICT (role, phone) DO NOTHING
+       RETURNING referral_code`,
       [b.role, b.firstName, b.lastName, b.phone, b.email || null, b.country.toUpperCase(), b.city, b.locale ?? 'en', b.details ?? {}, CONSENT_VERSION,
         !!b.marketing, code(), ref, b.utm ?? {}],
     ).catch((e) => { if (e.code === '23505' && /referral_code/.test(e.constraint ?? '')) return null; throw e; });
     if (r) {
-      ctx.log.info({ role: b.role, country: b.country, already: r.rows[0].already }, 'prelaunch signup');
-      return { ok: true, referralCode: r.rows[0].referral_code as string, already: r.rows[0].already as boolean };
+      const already = !r.rows.length;
+      ctx.log.info({ role: b.role, country: b.country, already }, 'prelaunch signup');
+      // Already on the list: answer as if it worked (like a new sign-up), store nothing, show a code that is not theirs.
+      // Changes go through Contact us; the person who signed up can still withdraw with their own code.
+      if (already) return { ok: true, referralCode: code(), already: false };
+      return { ok: true, referralCode: r.rows[0].referral_code as string, already: false };
     }
   }
   throw new Error('could not make a referral code');

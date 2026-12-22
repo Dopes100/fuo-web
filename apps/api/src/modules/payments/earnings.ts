@@ -17,7 +17,7 @@ import { getSetting } from '../../lib/settings.js';
 import { splitFare } from '../../lib/money.js';
 import { audit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
-import { requireStepUp } from '../../lib/stepup.js';
+import { requireStepUp, stepUpForTotal } from '../../lib/stepup.js';
 import { post, owed } from './ledger.js';
 
 const ADJUSTMENT_KINDS = ['refund', 'chargeback', 'driver_adjustment', 'getaway_allowance_reversal'];
@@ -98,13 +98,14 @@ export async function verifyBank(ctx: Ctx, admin: AuthUser, driverId: string, ve
 export async function adjustDriver(ctx: Ctx, admin: AuthUser, driverId: string, cents: number, reason: string, stepUpToken?: string | string[]) {
   if (!cents) throw badRequest('zero', 'Enter an amount');
   const limit = Number(await getSetting(ctx.db, 'payout_step_up_cents', 500000));
-  if (Math.abs(cents) > limit) await requireStepUp(ctx, admin, 'payout', stepUpToken);
   if (!(await one(ctx.db, 'SELECT 1 FROM driver_profiles WHERE user_id = $1', [driverId]))) throw notFound('Driver');
   return tx(ctx.db, async (c) => {
+    // The limit counts this admin's adjustments of the last 24 hours, so a large bonus cannot be sent in slices.
+    const stepUp = await stepUpForTotal(ctx, c, admin, { action: 'payout', kind: 'driver.adjustment', cents, limit, token: stepUpToken });
     const j = await post(c, { kind: 'driver_adjustment', refType: 'user', refId: driverId, memo: reason, lines: [
       { account: `driver_payable:${driverId}`, cents: -cents }, { account: 'driver_adjustments', cents },
     ] });
-    await audit(c, admin, 'driver.adjustment', 'user', driverId, { cents, reason, journalId: j.journalId });
+    await audit(c, admin, 'driver.adjustment', 'user', driverId, { cents, reason, journalId: j.journalId, stepUp });
     await notify(c, driverId, { template: 'earnings_adjusted', title: cents > 0 ? 'Earnings added' : 'Earnings corrected',
       body: `${cents > 0 ? 'Added' : 'Deducted'} R${(Math.abs(cents) / 100).toFixed(2)}: ${reason}`, sms: 'never' });
     return { journalId: j.journalId, cents };

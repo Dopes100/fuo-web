@@ -52,7 +52,12 @@ export interface ZoneInput { key: string; label: string; kind: 'crime' | 'demand
   circle?: { center: LatLng; radiusM: number }; polygon?: [number, number][] }
 
 export async function upsertZone(ctx: Ctx, user: AuthUser, versionId: number, z: ZoneInput) {
-  const v = await one(ctx.db, 'SELECT status FROM zone_versions WHERE id = $1', [versionId]);
+  // The version row is locked, so an edit and a publish of the same draft never cross.
+  return tx(ctx.db, (c) => saveZone(c, user, versionId, z));
+}
+
+async function saveZone(c: Q, user: AuthUser, versionId: number, z: ZoneInput) {
+  const v = await one(c, 'SELECT status FROM zone_versions WHERE id = $1 FOR UPDATE', [versionId]);
   if (!v) throw notFound('Zone version');
   if (v.status !== 'draft') throw badRequest('not_draft', 'Only draft versions can be edited');
   let wkt: string;
@@ -61,12 +66,14 @@ export async function upsertZone(ctx: Ctx, user: AuthUser, versionId: number, z:
     const ring = [...z.polygon, z.polygon[0]].map(([lng, lat]) => `${lng} ${lat}`).join(',');
     wkt = `SRID=4326;POLYGON((${ring}))`;
   } else throw badRequest('zone_shape', 'Give a circle or a polygon of at least 3 [lng,lat] points');
-  const r = await one(ctx.db, `INSERT INTO risk_zones (version_id, key, label, kind, severity, area, amber_buffer_m, night_only)
+  const r = await one(c, `INSERT INTO risk_zones (version_id, key, label, kind, severity, area, amber_buffer_m, night_only)
     VALUES ($1,$2,$3,$4,$5,$6::geography,$7,$8)
     ON CONFLICT (version_id, key) DO UPDATE SET label = EXCLUDED.label, kind = EXCLUDED.kind, severity = EXCLUDED.severity,
       area = EXCLUDED.area, amber_buffer_m = EXCLUDED.amber_buffer_m, night_only = EXCLUDED.night_only RETURNING id`,
     [versionId, z.key, z.label, z.kind, z.severity, wkt, z.amberBufferM, z.nightOnly]);
-  await audit(ctx.db, user, 'zones.zone_saved', 'risk_zone', r.id, { versionId, key: z.key });
+  // Four-eyes: whoever changes a draft cannot also publish it.
+  await c.query('UPDATE zone_versions SET edited_by = array_append(edited_by, $2) WHERE id = $1 AND NOT ($2 = ANY(edited_by))', [versionId, user.id]);
+  await audit(c, user, 'zones.zone_saved', 'risk_zone', r.id, { versionId, key: z.key });
   return r;
 }
 
@@ -75,7 +82,7 @@ export async function publish(ctx: Ctx, user: AuthUser, versionId: number) {
     const v = await one(c, 'SELECT * FROM zone_versions WHERE id = $1 FOR UPDATE', [versionId]);
     if (!v) throw notFound('Zone version');
     if (v.status !== 'draft') throw badRequest('not_draft', 'Only a draft can be published');
-    if (v.created_by === user.id) throw forbidden('A different person must publish (four-eyes rule)');
+    if (v.created_by === user.id || (v.edited_by ?? []).includes(user.id)) throw forbidden('A different person must publish (four-eyes rule)');
     await c.query(`UPDATE zone_versions SET status = 'retired' WHERE status = 'published'`);
     await c.query(`UPDATE zone_versions SET status = 'published', published_by = $2, published_at = now() WHERE id = $1`, [versionId, user.id]);
     await audit(c, user, 'zones.published', 'zone_version', String(versionId));

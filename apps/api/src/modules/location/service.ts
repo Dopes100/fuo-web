@@ -29,8 +29,9 @@ export async function setOnline(ctx: Ctx, driverId: string, p: LatLng) {
 }
 
 export async function setOffline(ctx: Ctx, driverId: string) {
-  await ctx.redis.multi().zrem(GEO_KEY, driverId).del(stateKey(driverId)).exec();
+  // Postgres first: a GPS fix arriving meanwhile must not put the driver back from Postgres (see ingest).
   await ctx.db.query('UPDATE driver_presence SET online = false, updated_at = now() WHERE driver_id = $1', [driverId]);
+  await ctx.redis.multi().zrem(GEO_KEY, driverId).del(stateKey(driverId)).exec();
   await ctx.db.query(`INSERT INTO driver_status_log (driver_id, status) VALUES ($1,'offline')`, [driverId]);
 }
 
@@ -59,7 +60,7 @@ async function judgeFix(ctx: Ctx, driverId: string, f: Fix): Promise<'ok' | 'low
 /** Called for every GPS fix from the driver app (HTTP or WebSocket), every 3-5 s on a trip. */
 export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
   const verdict = await judgeFix(ctx, driverId, f);
-  if (verdict !== 'ok') return badFix(ctx, driverId, verdict);
+  if (verdict !== 'ok') return badFix(ctx, driverId, verdict, f);
   if (await ctx.redis.exists(badKey(driverId))) {
     const was = await ctx.redis.hget(badKey(driverId), 'told');
     await ctx.redis.del(badKey(driverId));
@@ -68,7 +69,10 @@ export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
       if (t) await ctx.publish(ch.user(t.rider_id), { type: 'gps_ok', tripId: t.id });
     }
   }
-  const online = await ctx.redis.exists(stateKey(driverId));
+  let online = await ctx.redis.exists(stateKey(driverId));
+  // Redis lost its data (restart, failover) while the driver stayed online: Postgres still knows, so put them back.
+  if (!online) online = (await one(ctx.db, `SELECT 1 FROM driver_presence p JOIN driver_profiles d ON d.user_id = p.driver_id
+    WHERE p.driver_id = $1 AND p.online AND d.approval_status = 'approved'`, [driverId])) ? 1 : 0;
   if (online) {
     await ctx.redis.multi()
       .geoadd(GEO_KEY, f.lng, f.lat, driverId)
@@ -90,11 +94,13 @@ export async function ingest(ctx: Ctx, driverId: string, f: Fix) {
   return { trip: trip.id, zone };
 }
 
-async function badFix(ctx: Ctx, driverId: string, why: 'low_accuracy' | 'jump') {
+async function badFix(ctx: Ctx, driverId: string, why: 'low_accuracy' | 'jump', f: Fix) {
   const k = badKey(driverId), now = ctx.now().getTime();
   await ctx.redis.hsetnx(k, 'since', now); await ctx.redis.hincrby(k, 'n', 1); await ctx.redis.expire(k, 3600);
   const st = await ctx.redis.hgetall(k);
-  const trip = await one(ctx.db, `SELECT id, rider_id FROM trips WHERE driver_id = $1 AND status IN ('accepted','arrived','in_progress')`, [driverId]);
+  const trip = await one(ctx.db, `SELECT id, rider_id, status FROM trips WHERE driver_id = $1 AND status IN ('accepted','arrived','in_progress')`, [driverId]);
+  // Not used as a position, but it shows the driver's phone is on: the route watch must not count it as silent.
+  if (trip?.status === 'in_progress') await routeWatch(ctx, trip.id, f, 'driver', true).catch((e) => ctx.log.error(e, 'route watch failed'));
   const afterS = Number(await getSetting(ctx.db, 'gps_poor_after_s', 60));
   if (trip && !st.told && now - Number(st.since) >= afterS * 1000) {
     await ctx.redis.hset(k, 'told', 1);
@@ -104,20 +110,68 @@ async function badFix(ctx: Ctx, driverId: string, why: 'low_accuracy' | 'jump') 
   return { trip: trip?.id ?? null, accepted: false, reason: why };
 }
 
+/**
+ * The driver's app is still running: any request from it, or its WebSocket answering a ping. The app sends a fix only
+ * after the car moved about 20 m, so a running app that sent no fix means the car is still where the last fix says.
+ * Only for drivers who are online (the state hash exists); it never puts an offline driver back.
+ */
+export async function seen(ctx: Ctx, driverId: string) {
+  await ctx.redis.eval(`if redis.call('exists', KEYS[1]) == 1 then redis.call('hset', KEYS[1], 'seen', ARGV[1]) end return 0`,
+    1, stateKey(driverId), ctx.now().getTime());
+}
+
+/** Last sign of life in ms: the newer of the last GPS fix and the last time the app was seen (from hmget 'at', 'seen'). */
+export const lastSign = (r: unknown) => { const [at, s] = (r as (string | null)[] | null) ?? []; return Math.max(Number(at ?? 0) || 0, Number(s ?? 0) || 0); };
+
 export interface Nearby { driverId: string; distanceM: number; ageS: number }
 
 export async function nearby(ctx: Ctx, p: LatLng, radiusM: number, count = 50): Promise<Nearby[]> {
   const res = (await ctx.redis.geosearch(GEO_KEY, 'FROMLONLAT', p.lng, p.lat, 'BYRADIUS', radiusM, 'm', 'ASC', 'COUNT', count, 'WITHDIST')) as [string, string][];
   const now = ctx.now().getTime();
   if (!res.length) return [];
-  // One round trip for every driver's last-fix time (not one per driver).
+  // One round trip for every driver's last fix and last sign of life (not one per driver).
   const pipe = ctx.redis.pipeline();
-  for (const [id] of res) pipe.hget(stateKey(id), 'at');
+  for (const [id] of res) pipe.hmget(stateKey(id), 'at', 'seen');
   const ats = (await pipe.exec()) ?? [];
   return res.map(([id, dist], i) => {
-    const at = Number(ats[i]?.[1] ?? 0);
+    const at = lastSign(ats[i]?.[1]);
     return { driverId: id, distanceM: Math.round(Number(dist)), ageS: at ? Math.round((now - at) / 1000) : 99999 };
   });
+}
+
+/** These drivers, if they are online (in the search set): distance to p and seconds since their last sign of life. */
+export async function positionsOf(ctx: Ctx, ids: string[], p: LatLng): Promise<Nearby[]> {
+  if (!ids.length) return [];
+  const pos = (await ctx.redis.geopos(GEO_KEY, ...ids)) as ([string, string] | null)[];
+  const pipe = ctx.redis.pipeline();
+  for (const id of ids) pipe.hmget(stateKey(id), 'at', 'seen');
+  const ats = (await pipe.exec()) ?? [];
+  const now = ctx.now().getTime();
+  const out: Nearby[] = [];
+  ids.forEach((id, i) => {
+    const xy = pos[i];
+    if (!xy) return;
+    const at = lastSign(ats[i]?.[1]);
+    out.push({ driverId: id, distanceM: Math.round(haversine(p, { lat: Number(xy[1]), lng: Number(xy[0]) })), ageS: at ? Math.round((now - at) / 1000) : 99999 });
+  });
+  return out;
+}
+
+/**
+ * Stale-driver cleanup (background job): drivers with no fix and no sign of life for silentS (app closed, battery,
+ * no signal) leave the search set, so they cannot crowd out live drivers. Their state stays, so the next fix
+ * from the phone puts them straight back.
+ */
+export async function dropSilent(ctx: Ctx, silentS: number) {
+  const ids = await ctx.redis.zrange(GEO_KEY, 0, -1);
+  if (!ids.length) return 0;
+  const pipe = ctx.redis.pipeline();
+  for (const id of ids) pipe.hmget(stateKey(id), 'at', 'seen');
+  const st = (await pipe.exec()) ?? [];
+  const now = ctx.now().getTime();
+  const gone = ids.filter((_, i) => now - lastSign(st[i]?.[1]) > silentS * 1000);
+  if (gone.length) await ctx.redis.zrem(GEO_KEY, ...gone);
+  return gone.length;
 }
 
 /** Rebuild Redis from Postgres after a Redis restart (called at API start-up). */

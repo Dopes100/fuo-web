@@ -9,12 +9,14 @@
  */
 import type { Ctx, AuthUser } from '../../context.js';
 import { one, many, tx } from '../../db/pool.js';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { encrypt, lookupHash, parseSaId, ageOn } from '../../lib/crypto.js';
 import { audit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
-import { requireUpload } from '../uploads/service.js';
+import { accountChanged } from '../../lib/sessions.js';
+import { requireUpload, removeStored } from '../uploads/service.js';
 import { accountState, loadAccount, riderGate, womenEligibility } from './state.js';
+import { enrol, forfeitForDeletedAccount } from '../rewards/service.js';
 
 export interface VerifyRequest { idType: 'sa_id' | 'passport'; idNumber: string; documentKey: string; selfieKey: string; gender?: 'female' | 'male'; sessionId?: string }
 
@@ -23,7 +25,9 @@ export async function submitVerification(ctx: Ctx, user: AuthUser, r: VerifyRequ
   if (u!.id_verified) throw conflict('already_verified', 'You are already verified');
   if (await one(ctx.db, `SELECT 1 FROM identity_documents WHERE user_id = $1 AND status IN ('pending','review')`, [user.id]))
     throw conflict('in_review', 'Your documents are being checked');
-  let dob: string | null = null, gender: string | null = r.gender ?? null;
+  // Only an SA ID number carries a gender. A gender sent by the app (e.g. with a passport) is never recorded as read from
+  // the ID: FUO Women for passport holders goes through the confidential women review instead.
+  let dob: string | null = null, gender: string | null = null;
   if (r.idType === 'sa_id') {
     const p = parseSaId(r.idNumber, ctx.now());
     if (!p.valid) throw badRequest('id_number', 'That ID number is not valid. Check all 13 digits.');
@@ -49,6 +53,7 @@ export async function submitVerification(ctx: Ctx, user: AuthUser, r: VerifyRequ
     : dobMismatch ? { status: 'review' as const, reason: 'date_of_birth_mismatch', reference: 'profile-check' }
     : await ctx.kyc.verify({ userId: user.id, idType: r.idType, idNumber: number, firstName, lastName: rest.join(' '), dateOfBirth: dob ?? undefined, hasSelfie: true, hasDocument: true });
 
+  const gone: string[] = [];
   const doc = await tx(ctx.db, async (c) => {
     const d = await one(c, `INSERT INTO identity_documents (user_id, id_type, number_enc, number_hash, number_last3, date_of_birth, gender_from_id, document_key, selfie_key, status, reason)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, status, reason`,
@@ -64,12 +69,17 @@ export async function submitVerification(ctx: Ctx, user: AuthUser, r: VerifyRequ
         [user.id, res.reference, { simulated: true, note: 'Test mode: no real liveness check was run' }]);
     }
     if (dup) await c.query('UPDATE users SET promo_hold = true WHERE id = $1', [user.id]);
-    if (res.status === 'passed') { await markVerified(c, user.id, gender); await deleteMedia(c, d!.id); }
+    if (res.status === 'passed') {
+      await markVerified(c, user.id, gender); gone.push(...await deleteMedia(c, d!.id));
+      // Founding Riders: a verified rider gets their reward in the same transaction, if a campaign is active and has room.
+      await enrol(c, ctx.now(), user.id);
+    }
     else if (res.status === 'review') await c.query(`UPDATE users SET identity_status = 'manual_review' WHERE id = $1`, [user.id]);
-    else { await setUnverified(c, user.id); await deleteMedia(c, d!.id); }
+    else { await setUnverified(c, user.id); gone.push(...await deleteMedia(c, d!.id)); }
     await audit(c, user, 'identity.submitted', 'identity_document', d!.id, { status: res.status, reason: res.reason, duplicate: !!dup });
     return d!;
   });
+  await removeStored(ctx, gone);
   return { id: doc.id, status: doc.status, message: doc.status === 'passed' ? 'You are verified.' : doc.status === 'review' ? 'Thanks. A FUO agent will check your documents, usually within an hour.' : 'We could not verify you. Check your photos and try again.' };
 }
 
@@ -89,12 +99,16 @@ async function markVerified(c: any, userId: string, gender: string | null) {
 async function setUnverified(c: any, userId: string) {
   await c.query(`UPDATE users SET identity_status = CASE WHEN identity_verified_at IS NOT NULL THEN 'reverify_required' ELSE 'unverified' END WHERE id = $1`, [userId]);
 }
-/** Retention: once a decision is made, the selfie and ID photos are deleted. Only the outcome and the masked number stay. */
-async function deleteMedia(c: any, docId: string) {
+/**
+ * Retention: once a decision is made, the selfie and ID photos are deleted. Only the outcome and the masked number stay.
+ * Returns the storage keys; the caller deletes the files once its transaction has committed.
+ */
+async function deleteMedia(c: any, docId: string): Promise<string[]> {
   const d = await one(c, 'SELECT document_key, selfie_key FROM identity_documents WHERE id = $1', [docId]);
   const keys = [d?.document_key, d?.selfie_key].filter(Boolean);
   if (keys.length) await c.query(`UPDATE uploads SET status = 'deleted' WHERE key = ANY($1)`, [keys]);
   await c.query('UPDATE identity_documents SET document_key = NULL, selfie_key = NULL, media_deleted_at = now() WHERE id = $1', [docId]);
+  return keys;
 }
 
 // ---------- Verification sessions (live selfie + liveness + ID) ----------
@@ -155,7 +169,8 @@ export const reviewQueue = (ctx: Ctx) => many(ctx.db, `SELECT d.id, d.user_id, u
   FROM identity_documents d JOIN users u ON u.id = d.user_id WHERE d.status IN ('pending','review') ORDER BY d.created_at`);
 
 export async function decide(ctx: Ctx, staff: AuthUser, id: string, approve: boolean, note?: string) {
-  return tx(ctx.db, async (c) => {
+  const gone: string[] = [];
+  const out = await tx(ctx.db, async (c) => {
     const d = await one(c, 'SELECT * FROM identity_documents WHERE id = $1 FOR UPDATE', [id]);
     if (!d) throw notFound('Verification');
     if (!['pending', 'review'].includes(d.status)) throw conflict('decided', 'Already decided');
@@ -164,12 +179,16 @@ export async function decide(ctx: Ctx, staff: AuthUser, id: string, approve: boo
     if (approve) await markVerified(c, d.user_id, d.gender_from_id); else await setUnverified(c, d.user_id);
     // A rejected duplicate stays on promo hold; an approved one is released.
     if (approve) await c.query('UPDATE users SET promo_hold = false WHERE id = $1', [d.user_id]);
-    await deleteMedia(c, id);
+    // Founding Riders: one reward per person, so an approved second account with the same ID number gets none.
+    if (approve) await enrol(c, ctx.now(), d.user_id);
+    gone.push(...await deleteMedia(c, id));
     await notify(c, d.user_id, { template: 'identity_decided', title: approve ? 'You are verified' : 'Verification not approved',
       body: approve ? 'Your ID and selfie were approved. Thanks for keeping FUO safe.' : `We could not approve your documents${note ? `: ${note}` : ''}. You can try again in the app.` });
     await audit(c, staff, approve ? 'identity.approved' : 'identity.rejected', 'identity_document', id, { note });
     return { id, status: approve ? 'passed' : 'failed' };
   });
+  await removeStored(ctx, gone);
+  return out;
 }
 
 // ---------- Devices (push) ----------
@@ -197,8 +216,12 @@ export async function exportMyData(ctx: Ctx, user: AuthUser) {
     generatedAt: ctx.now().toISOString(), profile,
     riderProfile: (await q('SELECT * FROM rider_profiles WHERE user_id = $1'))[0] ?? null,
     savedPlaces: await q('SELECT label, address, created_at FROM saved_places WHERE user_id = $1'),
+    favouriteDrivers: await q(`SELECT split_part(u.full_name, ' ', 1) AS driver, f.created_at FROM favourite_drivers f JOIN users u ON u.id = f.driver_id WHERE f.rider_id = $1 ORDER BY f.created_at`),
     trustedContacts: await q('SELECT name, phone, notify_on_sos, share_trips FROM trusted_contacts WHERE user_id = $1'),
-    trips: await q(`SELECT ref, status, ride_class, pickup_address, dropoff_address, fare_cents, waiting_fee_cents, tip_cents, requested_at, completed_at
+    // A driver's drop-off address only once the PIN was verified, as on the trip screen.
+    trips: await q(`SELECT ref, status, ride_class, pickup_address,
+        CASE WHEN rider_id <> $1 AND NOT EXISTS (SELECT 1 FROM pins p WHERE p.trip_id = trips.id AND p.verified_at IS NOT NULL) THEN NULL ELSE dropoff_address END AS dropoff_address,
+        fare_cents, waiting_fee_cents, tip_cents, requested_at, completed_at
       FROM trips WHERE rider_id = $1 OR driver_id = $1 ORDER BY requested_at`),
     messagesSent: await q('SELECT trip_id, body, sent_at FROM trip_messages WHERE sender_id = $1 ORDER BY sent_at'),
     ratingsGiven: await q('SELECT trip_id, stars, tags, comment, created_at FROM ratings WHERE from_user = $1'),
@@ -211,6 +234,10 @@ export async function exportMyData(ctx: Ctx, user: AuthUser) {
     helpConversations: await q('SELECT ref, category, subject, status, created_at FROM support_tickets WHERE user_id = $1'),
     consents: await q('SELECT kind, version, granted, created_at FROM consents WHERE user_id = $1 ORDER BY created_at'),
     devices: await q('SELECT platform, label, last_seen_at FROM devices WHERE user_id = $1'),
+    rewards: await q(`SELECT k.name AS campaign, r.status, r.allocation_cents, r.locked_cents, r.available_cents, r.redeemed_cents, r.expired_cents, r.forfeited_cents,
+        r.qualifying_trips, r.required_trips, r.enrolled_at, r.qualify_by, r.unlocked_at, r.expires_at
+      FROM promo_rewards r JOIN promo_campaigns k ON k.id = r.campaign_id WHERE r.rider_id = $1 ORDER BY r.enrolled_at`),
+    rewardHistory: await q(`SELECT x.kind, x.cents, x.created_at FROM promo_reward_transactions x WHERE x.rider_id = $1 ORDER BY x.seq`),
   };
 }
 
@@ -219,21 +246,42 @@ export async function exportMyData(ctx: Ctx, user: AuthUser) {
  * are kept without the person's name and contact details, because tax and safety law require them.
  */
 export async function deleteMyAccount(ctx: Ctx, user: AuthUser) {
-  return tx(ctx.db, async (c) => {
+  let files: string[] = [];
+  const out = await tx(ctx.db, async (c) => {
+    // A blocked account cannot delete itself to come back with the same phone number as a new account.
+    const me = await one(c, 'SELECT status, email FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    if (!me || me.status === 'suspended' || me.status === 'banned') throw new AppError(403, 'account_blocked', 'This account is blocked. Contact FUO support.');
     if (await one(c, `SELECT 1 FROM trips WHERE (rider_id = $1 OR driver_id = $1) AND status IN ('scheduled','requested','offered','accepted','arrived','in_progress')`, [user.id]))
       throw conflict('trip_open', 'Finish or cancel your trips first');
     const d = await one(c, `SELECT coalesce(-sum(e.amount_cents),0)::bigint AS owed FROM ledger_accounts a JOIN ledger_entries e ON e.account_id = a.id WHERE a.code = $1`, [`driver_payable:${user.id}`]);
     if (Number(d?.owed ?? 0) > 0) throw conflict('earnings_owed', 'FUO still owes you earnings. We will pay them out first, then you can delete your account.');
-    await c.query(`UPDATE users SET full_name = 'Deleted user', first_name = NULL, middle_name = NULL, last_name = NULL, date_of_birth = NULL, gender_description = NULL, phone = NULL, email = $2, status = 'banned', deleted_at = now(), photo_key = NULL WHERE id = $1`, [user.id, `deleted+${user.id}@invalid.fuo`]);
+    await c.query(`UPDATE users SET full_name = 'Deleted user', first_name = NULL, middle_name = NULL, last_name = NULL, date_of_birth = NULL, gender_description = NULL, phone = NULL, email = $2, email_verified_at = NULL, status = 'banned', deleted_at = now(), photo_key = NULL WHERE id = $1`, [user.id, `deleted+${user.id}@invalid.fuo`]);
     for (const sql of ['DELETE FROM saved_places WHERE user_id = $1', 'DELETE FROM trusted_contacts WHERE user_id = $1', 'DELETE FROM devices WHERE user_id = $1',
+      // Favourite drivers: the person's own list, and their place on other riders' lists (a deleted driver drives no more).
+      'DELETE FROM favourite_drivers WHERE rider_id = $1 OR driver_id = $1',
       'DELETE FROM family_members WHERE owner_id = $1', 'UPDATE payment_methods SET deleted_at = now(), token = NULL WHERE user_id = $1',
       'UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', 'DELETE FROM credentials WHERE user_id = $1',
       `UPDATE identity_documents SET number_enc = 'erased', date_of_birth = NULL, document_key = NULL, selfie_key = NULL WHERE user_id = $1`,
       'DELETE FROM women_reviews WHERE user_id = $1',
-      'DELETE FROM driver_bank_accounts WHERE driver_id = $1'])
+      'DELETE FROM driver_bank_accounts WHERE driver_id = $1',
+      // Contact details kept elsewhere: Apple/Google links (so the person can come back later), queued emails,
+      // the driver application's personal answers, sign-in addresses and work email.
+      'DELETE FROM user_identities WHERE user_id = $1',
+      `UPDATE driver_profiles SET date_of_birth = NULL, city = NULL, licence_no = NULL, pdp_no = NULL, psira_officer_no = NULL, support_partner = NULL,
+         heading_home = NULL, heading_home_address = NULL WHERE user_id = $1`,
+      'UPDATE sessions SET ip = NULL, user_agent = NULL WHERE user_id = $1',
+      'UPDATE org_members SET work_email = NULL WHERE user_id = $1'])
       await c.query(sql, [user.id]);
-    await c.query(`UPDATE uploads SET status = 'deleted' WHERE owner_id = $1 AND purpose IN ('id_document','selfie','profile_photo')`, [user.id]);
+    await c.query('DELETE FROM email_outbox WHERE user_id = $1 OR ($2::text IS NOT NULL AND lower(to_email) = lower($2))', [user.id, me.email]);
+    // Unused promotional credit can't be cashed out or moved to another account, so it is cancelled. The reward record (with the
+    // keyed hash of the ID number, not the number) stays, so the same person cannot join the campaign again with a new account.
+    await forfeitForDeletedAccount(c, user.id);
+    files = (await c.query(`UPDATE uploads SET status = 'deleted' WHERE owner_id = $1 AND purpose IN ('id_document','selfie','profile_photo') RETURNING key`, [user.id])).rows.map((r) => r.key);
     await audit(c, user, 'privacy.account_deleted', 'user', user.id);
     return { deleted: true };
   });
+  // After the commit: the files are deleted and the access tokens and live connections stop working.
+  await removeStored(ctx, files);
+  await accountChanged(ctx, user.id);
+  return out;
 }
