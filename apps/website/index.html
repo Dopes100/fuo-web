@@ -328,7 +328,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .dw-seal b{display:block;font-size:34px;font-weight:900;line-height:1}
 .dw-seal span{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1.25}
 @media(max-width:900px){.dw-card{grid-template-columns:minmax(0,1fr)}.dw-duo{width:min(280px,72%)}}
-@media(max-width:520px){.dw-btns .btn{width:100%}.dw-seal{width:88px;height:88px;right:-16%}.dw-seal b{font-size:28px}.dw-seal span{font-size:10px}}
+@media(max-width:520px){.dw h2{font-size:clamp(28px,8.6vw,38px)}.dw-btns .btn{width:100%}.dw-seal{width:88px;height:88px;right:-16%}.dw-seal b{font-size:28px}.dw-seal span{font-size:10px}}
 @media(max-width:520px){.rw-box{padding:16px 18px}.rw-nums{grid-template-columns:minmax(0,1fr);gap:4px}.rw-nums div{display:flex;align-items:baseline;gap:12px;padding:0;border:0}.rw-nums strong{min-width:2.9em}.rw-nums span{font-size:15px}.rw-cta{padding:20px}.rw-cta .btn{width:100%}.rw-art{padding-bottom:84px}.rw-art .phone{width:48%}}
 </style>
 </head>
@@ -351,7 +351,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
       <p class="lead" id="sub">Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we'll tell you first.</p>
       <div class="cashless"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#CDB877" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>100% cashless. Every fare is paid by card in the app.</div>
       <form id="f" novalidate>
-        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Win an iPhone 18 Pro.</b> Pre-register by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
+        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Stand a chance to win an iPhone 18 Pro.</b> Pre-register by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
         <input id="name" placeholder="First and last name" aria-label="First and last name" autocomplete="name">
         <div class="tel">
           <select id="cc" aria-label="Country code"><option value="+27">ZA +27</option><option value="+263">ZW +263</option><option value="+267">BW +267</option><option value="+264">NA +264</option><option value="+258">MZ +258</option><option value="+260">ZM +260</option><option value="+254">KE +254</option><option value="+234">NG +234</option><option value="+233">GH +233</option><option value="+44">UK +44</option></select>
@@ -418,7 +418,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
   <div class="dw-card">
     <div>
       <p class="dw-top"><span class="dw-pill">Pre-registration draw</span><span class="dw-eb">Closes 31 January 2027</span></p>
-      <h2 id="dwh">Pre-register.<br><span>Win an iPhone&nbsp;18&nbsp;Pro.</span></h2>
+      <h2 id="dwh">Stand a chance<br>to win<br><span>an&nbsp;iPhone&nbsp;18&nbsp;Pro.</span></h2>
       <p class="lead">Two to win: one for a rider and one for a driver. Pre-registering is free, and it puts you in the draw.</p>
       <div class="dw-prizes">
         <div><strong>1</strong><span>iPhone 18 Pro<br>for a rider</span></div>
@@ -672,7 +672,7 @@ const API='';
 const DRAW_ON=true, DRAW_CLOSE=new Date('2027-01-31T23:59:59+02:00');
 const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!API&&Date.now()<=DRAW_CLOSE);
 document.querySelectorAll('[data-draw]').forEach(e=>e.hidden=!drawLive);
-if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I win an iPhone 18 Pro?</summary><p>Pre-register free on this page by 31 January 2027, as a rider or a driver, with a South African or Zimbabwean mobile number. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
+if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Pre-register free on this page by 31 January 2027, as a rider or a driver, with a South African or Zimbabwean mobile number. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();const m=$('msg');
  const nm=$('name').value.trim().split(/\s+/);
