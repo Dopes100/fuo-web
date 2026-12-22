@@ -21,7 +21,7 @@ test mode.
 |---|---|
 | A cloud server with **Ubuntu 22.04 or 24.04** | 2 vCPU and 4 GB RAM recommended (1 vCPU / 2 GB works for a small test), 20 GB disk |
 | **Ports 80 and 443 open** | In the cloud provider's firewall or security group. The script opens them in `ufw` when `ufw` is on |
-| A web address (optional) | A DNS **A record**, for example `test.fuo.africa`, pointing to the server's IP. No address yet? The script offers `<ip>.sslip.io`, which works straight away |
+| A web address (optional) | A DNS **A record**, for example `test.myfuo.com`, pointing to the server's IP. No address yet? The script offers `<ip>.sslip.io`, which works straight away |
 | A Claude API key (optional) | Turns on the other languages: speaking a destination and chat translation. Without it FUO works in English. Create it at platform.claude.com > API keys. You can add it later |
 | A Google key for road directions (optional) | Without it, road distances come from a free public service that can be slow. When it does not answer within 5 seconds, FUO estimates the distance itself. With a key, FUO asks Google (real roads, times with traffic). Make a **server** key in console.cloud.google.com, turn on the **Routes API** and billing, and limit the key to the Routes API. It is not the app's Maps SDK for Android key. Google bills each request: check Google's price list and set a budget alert. You can add it later with `--google-maps` |
 

@@ -36,6 +36,23 @@ Setup:
 - Map: uses OpenStreetMap tiles for now; swap the tile URL in `account.html` for FUO's map provider before launch (OSM's servers are not for heavy production use).
 - The sign-in refresh token is kept in the browser's localStorage (`fuo-web-rt`); the access token stays in memory only. Serve the site over HTTPS with a strict Content-Security-Policy.
 
+## Founding Riders offer (R150)
+- The section `id="founding-riders"` sits right under the hero (direct link: `myfuo.com/#founding-riders`). Its Pre-register button opens the form at the top on Ride.
+- "Read the full rules" and the footer link "Founding Riders rules" open the same rules as the app. The FAQ and FUO Assistant also answer questions about the offer.
+- The numbers are written into the page and match the campaign's defaults (migration 040): R150, first 1,000 riders, 25 paid rides of R50 or more within 60 days, 60 days to use it, at most 4 rides a day and 5 with the same driver, rides under 1 km or 3 minutes don't count. If staff change the campaign in the console, change the page too, and `FACTS` in `apps/api/src/modules/website/service.ts`.
+- When the 1,000 places are taken or the offer ends, remove the section, its FAQ line, the `founding` entry in `LEGAL`, the footer link and the first FUO Assistant topic.
+- Pre-registering doesn't reserve a place: places go to the first 1,000 riders who verify their ID in the app. The page and the rules say so.
+
+## iPhone 18 Pro draw (pre-registration)
+- Two prizes: one iPhone 18 Pro for a rider and one for a driver. For people aged 18 and over in South Africa and Zimbabwe who pre-register with a +27 or +263 number. Closes 31 January 2027 at 23:59 (South African time); winners drawn by 7 February 2027.
+- **It shows by itself only while the form saves sign-ups** (`API` is set) and until the closing time: a note at the top of the form, the section `id="iphone-draw"` after the R150 offer, an FAQ line, the rules (`draw` in `LEGAL`), a line in the Privacy notice and a FUO Assistant answer. While `API` is empty nobody can enter, so it stays hidden. To look at it before then, add `?preview=draw` to the address (e.g. `myfuo.com/?preview=draw`). To switch it off early, set `DRAW_ON=false` here and in `apps/api/src/modules/website/service.ts`.
+- The prize picture (`img/iphone18pro.webp`) is a photo of the iPhone 18 Pro that FUO supplied, cut out of its black background. It looks like Apple's own product photo, with the Apple logo, and Apple's guidelines ask other companies not to use their photos or logo in promotions. If Apple objects, or you can get your own photo of the prize (for example from the shop that sells you the phones), swap the file. Keep the lines "Picture for illustration only. Colour may differ." and "Apple is not a participant in or sponsor of this draw".
+- **Before switching it on** (South Africa: Consumer Protection Act, section 36 and regulation 11):
+  - appoint an independent attorney or registered auditor (not FUO staff) to oversee and certify the draw. The rules promise this;
+  - ask a Zimbabwean lawyer whether the draw needs approval from Zimbabwe's Lotteries and Gaming Board;
+  - keep the draw records for at least three years: the rules, the entries, how and when the winners were drawn, who won and proof that the prizes were delivered.
+- **Running the draw:** download the sign-ups (`GET /v1/admin/prelaunch/export.csv`). Keep riders and drivers with a +27 or +263 number whose `createdAt` is before the closing time. The database keeps one sign-up per role and phone number, so each person has one entry per draw. With the independent person present, draw one rider and one driver at random; if the same person comes up in both, draw again for the second prize. Contact the winners on the number they gave. They have 7 days to reply and show an ID or passport that proves they are 18 or older; if they don't, draw again. Announce winners by first name and surname initial only.
+
 ## Add news
 Add an entry to `news.json` (`id`, `date` as YYYY-MM-DD, `tag`, `title`, `summary`, `body` as a list of paragraphs). Newest shows first.
 
