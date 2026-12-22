@@ -321,29 +321,14 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .dw .dw-fine .fl:hover{color:#fff}
 .dw-art{position:relative;display:flex;flex-direction:column;align-items:center;padding:8px 0}
 .dw-art::before{content:"";position:absolute;left:50%;top:50%;width:min(420px,90%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(205,184,119,.32),rgba(205,184,119,.06) 62%,rgba(205,184,119,0) 70%)}
-.dw-duo{position:relative;width:min(380px,100%);aspect-ratio:1/1.24}
-.dw-back{position:absolute;left:0;top:0;width:56%;aspect-ratio:100/204.6;container-type:inline-size}
-.dw-body{position:absolute;inset:0;border-radius:16cqw;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,0) 34%),linear-gradient(135deg,#62222B 0%,#3F1219 40%,#541B24 70%,#2B0A10 100%);box-shadow:inset 0 0 0 .6cqw rgba(214,140,150,.32),inset 0 0 0 1.4cqw rgba(0,0,0,.18),0 50px 90px -30px rgba(0,0,0,.75)}
-.dw-body::before,.dw-body::after{content:"";position:absolute;left:-1cqw;width:1.2cqw;border-radius:1cqw 0 0 1cqw;background:linear-gradient(270deg,#3A1016,#8A3A45)}
-.dw-body::before{top:27%;height:12%}
-.dw-body::after{top:50%;height:7%}
-.dw-plat{position:absolute;left:0;right:0;top:0;height:52cqw;border-radius:16cqw 16cqw 5cqw 5cqw;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,0) 45%),linear-gradient(135deg,#7A2E39,#4A1820 45%,#62232C);box-shadow:0 1.6cqw 2.4cqw -.6cqw rgba(0,0,0,.55),inset 0 -.4cqw 0 rgba(0,0,0,.28),inset 0 .5cqw 0 rgba(255,210,220,.16)}
-.dw-plat i{position:absolute;border-radius:50%}
-.dw-plat .dw-k{width:20cqw;height:20cqw;background:radial-gradient(circle at 38% 34%,rgba(170,180,255,.5) 0 5%,rgba(70,80,150,0) 15%),radial-gradient(circle,#1C1E2C 0 25%,#07070B 26% 43%,#2E2E36 44% 46%,#0C0C10 47% 59%,#82404B 60% 65%,#3A1117 66% 73%,#6C2A34 74% 100%);box-shadow:0 .6cqw 1.4cqw rgba(0,0,0,.55),inset 0 0 0 .4cqw rgba(255,200,210,.2)}
-.dw-plat .k1{left:7cqw;top:5cqw}.dw-plat .k2{left:7cqw;top:27cqw}.dw-plat .k3{left:27.5cqw;top:16cqw}
-.dw-plat .dw-fla{left:51cqw;top:8cqw;width:7cqw;height:7cqw;background:radial-gradient(circle,#FFF7E8 0 32%,#E6D9C4 33% 62%,#A89A86 63%)}
-.dw-plat .dw-lid{left:51.5cqw;top:35cqw;width:6cqw;height:6cqw;background:radial-gradient(circle,#202027 0 48%,#09090C 50%)}
-.dw-glass{position:absolute;left:5cqw;right:5cqw;top:62cqw;bottom:5cqw;border-radius:11cqw;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02) 50%,rgba(0,0,0,.07));box-shadow:inset 0 0 0 .35cqw rgba(255,220,225,.08)}
-.dw-duo .phone{position:absolute;right:0;bottom:0;width:56%}
-.phone.red .fr{background:linear-gradient(135deg,#8E3D48 0%,#4A1820 22%,#76323C 48%,#3A1016 76%,#6C2B34 100%);box-shadow:inset 0 0 0 .5cqw rgba(255,190,200,.22),0 0 0 1px #2A0A10,0 50px 90px -30px rgba(0,0,0,.75)}
-.phone.red .fr::before{background:linear-gradient(90deg,#3A1016,#8A3A45)}
-.phone.red .fr::after{background:linear-gradient(270deg,#3A1016,#8A3A45);box-shadow:0 9cqw 0 #5A2029,0 23cqw 0 #5A2029}
+.dw-duo{position:relative;width:min(300px,100%)}
+.dw-shot{display:block;width:100%;height:auto;filter:drop-shadow(0 34px 44px rgba(0,0,0,.5))}
 .dw-note{position:relative;margin-top:16px;font-size:12px;color:#8F8873;text-align:center}
-.dw-seal{position:absolute;z-index:3;right:-3%;top:-1%;display:grid;place-items:center;align-content:center;width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F1DFA8,#C9A75A 70%);color:#2B2619;text-align:center;box-shadow:0 18px 36px -14px rgba(0,0,0,.6);transform:rotate(-10deg)}
+.dw-seal{position:absolute;z-index:3;right:-12%;top:-2%;display:grid;place-items:center;align-content:center;width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F1DFA8,#C9A75A 70%);color:#2B2619;text-align:center;box-shadow:0 18px 36px -14px rgba(0,0,0,.6);transform:rotate(-10deg)}
 .dw-seal b{display:block;font-size:34px;font-weight:900;line-height:1}
 .dw-seal span{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1.25}
-@media(max-width:900px){.dw-card{grid-template-columns:minmax(0,1fr)}.dw-duo{width:min(340px,88%)}}
-@media(max-width:520px){.dw-btns .btn{width:100%}.dw-seal{width:92px;height:92px;right:-6%}.dw-seal b{font-size:28px}.dw-seal span{font-size:10px}}
+@media(max-width:900px){.dw-card{grid-template-columns:minmax(0,1fr)}.dw-duo{width:min(280px,72%)}}
+@media(max-width:520px){.dw-btns .btn{width:100%}.dw-seal{width:88px;height:88px;right:-16%}.dw-seal b{font-size:28px}.dw-seal span{font-size:10px}}
 @media(max-width:520px){.rw-box{padding:16px 18px}.rw-nums{grid-template-columns:minmax(0,1fr);gap:4px}.rw-nums div{display:flex;align-items:baseline;gap:12px;padding:0;border:0}.rw-nums strong{min-width:2.9em}.rw-nums span{font-size:15px}.rw-cta{padding:20px}.rw-cta .btn{width:100%}.rw-art{padding-bottom:84px}.rw-art .phone{width:48%}}
 </style>
 </head>
@@ -444,11 +429,10 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
     </div>
     <div class="dw-art">
       <div class="dw-duo">
-        <div class="dw-back" role="img" aria-label="Drawing of a deep red iPhone 18 Pro from the back, with three cameras"><i class="dw-body"><i class="dw-plat"><i class="dw-k k1"></i><i class="dw-k k2"></i><i class="dw-k k3"></i><i class="dw-fla"></i><i class="dw-lid"></i></i><i class="dw-glass"></i></i></div>
-        <div class="phone red"><div class="fr"><div class="bez"><div class="scr"><img src="img/app_welcome.webp" alt="The FUO app on the front of the phone: Your world. Your way." loading="lazy"></div></div></div></div>
+        <img class="dw-shot" src="img/iphone18pro.webp" width="454" height="822" alt="The prize: iPhone 18 Pro in deep red, back and front" loading="lazy">
         <div class="dw-seal" aria-hidden="true"><b>2</b><span>iPhones<br>to win</span></div>
       </div>
-      <p class="dw-note">Picture for illustration only.</p>
+      <p class="dw-note">Picture for illustration only. Colour may differ.</p>
     </div>
   </div>
 </div></section>
