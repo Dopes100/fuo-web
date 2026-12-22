@@ -252,6 +252,45 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .svc,.how article,.nc{cursor:default}.nc{cursor:pointer}
 .totop{display:inline-flex;align-items:center;gap:8px;color:#E3D9B8;background:none;border:1px solid #34302A;border-radius:99px;padding:8px 14px;font:600 13px Inter,sans-serif;cursor:pointer;text-decoration:none}
 .totop:hover{border-color:var(--gold);color:#fff}
+/* founding riders offer (R150) */
+.rw{padding-block:clamp(40px,6vw,88px)}
+.rw-card{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(28px,4vw,48px) clamp(24px,4vw,56px);align-items:center;padding:clamp(22px,4.5vw,60px);border-radius:32px;border:1px solid #E2CC97;background:radial-gradient(90% 70% at 100% 0%,#F2E3BF 0%,rgba(242,227,191,0) 70%),#FBF8F1;box-shadow:0 40px 80px -56px rgba(37,34,27,.55);overflow:hidden}
+.rw-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.rw-pill{display:inline-block;padding:6px 14px;border-radius:99px;border:1px solid #D9C08A;background:#fff;color:#7A5B28;font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.rw-eb{font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7A5B28}
+.rw-h{margin-top:18px;line-height:.95}
+.rw-h span{display:block;font-size:clamp(32px,4vw,46px);font-weight:800}
+.rw-h strong{display:block;margin:2px 0 6px -.03em;font-size:clamp(104px,15vw,188px);font-weight:900;letter-spacing:-.06em;line-height:.84;color:#8E6C33}
+.rw-h span:last-child{font-size:clamp(44px,5.4vw,66px);font-weight:900;letter-spacing:-.035em}
+.rw .lead{color:#5E5844;margin-top:14px}
+.rw-box{margin-top:26px;max-width:520px;padding:18px 22px;border-radius:20px;border:1px solid #E2CC97;background:#fff}
+.rw-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+.rw-nums div{padding-inline:14px;border-left:1px solid #EADBB8}.rw-nums div:first-child{padding-left:0;border-left:0}
+.rw-nums strong{display:block;font-size:clamp(28px,3.2vw,38px);font-weight:900;letter-spacing:-.03em;line-height:1.1;color:#2B2619}
+.rw-nums span{font-size:14px;color:#5E5844}
+.rw-for{margin-top:14px;padding-top:12px;border-top:1px solid #F0E5CC;font-size:14px;color:#5E5844}
+.rw-art{position:relative;display:flex;justify-content:center;align-items:center;padding:12px 0 80px}
+.rw-art::before{content:"";position:absolute;left:50%;top:46%;width:min(460px,92%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 50% 40%,#F4E8CD,#EADBB5)}
+.rw-art .phone{position:relative;width:min(250px,46%)}
+.rw-art .phone:first-of-type{transform:rotate(-5deg) translateX(10%);z-index:1}
+.rw-art .phone+.phone{transform:rotate(5deg) translate(-10%,30px)}
+.rw-art small{position:absolute;left:0;right:0;bottom:0;text-align:center;color:#6E6850;font-size:13px}
+.rw-steps{grid-column:1/-1;list-style:none;margin:0;padding:26px 0 0;border-top:1px solid #E6D6B2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;counter-reset:rw}
+.rw-steps li{counter-increment:rw;display:grid;grid-template-columns:32px minmax(0,1fr);align-content:start;column-gap:12px;row-gap:2px}
+.rw-steps li::before{content:counter(rw);grid-row:1/3;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25221B;color:#EFD9A6;font-weight:800;font-size:14px}
+.rw-steps b{font-size:17px;line-height:32px}
+.rw-steps span{color:#5E5844;font-size:15px}
+.rw-cta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px 32px;padding:24px 28px;border-radius:24px;background:#F1E9DA}
+.rw-cta b{display:block;font-size:clamp(24px,2.6vw,30px);font-weight:800;letter-spacing:-.025em;line-height:1.15}
+.rw-cta .rw-gold{display:block;margin-top:6px;color:#7A5B28;font-weight:700}
+.rw-cta small{display:block;margin-top:6px;color:#5E5844;font-size:14px;max-width:56ch}
+.rw-cta .btn{flex:none;background:#25221B;color:#F3EFE4}
+.rw-fine{grid-column:1/-1;font-size:13px;line-height:1.5;color:#6E6850}
+.rw .rw-fine .fl{display:inline;padding:0;color:#7A5B28;font-weight:600;text-decoration:underline}
+.rw .rw-fine .fl:hover{color:#2B2619}
+.db ol{margin:0 0 12px;padding-left:20px}.db li{margin-bottom:8px}
+@media(max-width:900px){.rw-card{grid-template-columns:minmax(0,1fr)}.rw-steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.rw-box{padding:16px 18px}.rw-nums{grid-template-columns:minmax(0,1fr);gap:4px}.rw-nums div{display:flex;align-items:baseline;gap:12px;padding:0;border:0}.rw-nums strong{min-width:2.9em}.rw-nums span{font-size:15px}.rw-cta{padding:20px}.rw-cta .btn{width:100%}.rw-art{padding-bottom:84px}.rw-art .phone{width:48%}}
 </style>
 </head>
 <body>
@@ -300,6 +339,40 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 </section>
 
 <div class="strip">Launch offer for drivers: <b>keep 90%</b> of every fare on your first 20 rides, then 80%. Tips are always 100% yours.</div>
+
+<section class="band rw" id="founding-riders" aria-labelledby="rwh"><div class="in">
+  <div class="rw-card">
+    <div>
+      <p class="rw-top"><span class="rw-pill">Founding Riders</span><span class="rw-eb">First 1,000 riders only</span></p>
+      <h2 class="rw-h" id="rwh"><span>Your next</span> <strong>R150</strong> <span>is on us.</span></h2>
+      <p class="lead">Become one of FUO’s first 1,000 Founding Riders.</p>
+      <div class="rw-box">
+        <p class="rw-eb">Your R150 unlocks after</p>
+        <div class="rw-nums">
+          <div><strong>25</strong><span>paid rides</span></div>
+          <div><strong>R50+</strong><span>on each ride</span></div>
+          <div><strong>60</strong><span>days to finish</span></div>
+        </div>
+        <p class="rw-for">For the first 1,000 riders who verify their ID in the FUO app.</p>
+      </div>
+    </div>
+    <div class="rw-art">
+      <div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/r150_locked.webp" alt="FUO app: Welcome to FUO! You’re one of our first 1,000 Founding Riders. R150 added to your FUO Wallet, locked until your first 25 qualifying rides" loading="lazy"></div></div></div></div>
+      <div class="phone"><div class="fr"><div class="bez"><div class="scr"><img src="img/r150_unlocked.webp" alt="FUO app: Congratulations! Your R150 reward is unlocked" loading="lazy"></div></div></div></div>
+      <small>Locked when you join. Yours to use after 25 rides.</small>
+    </div>
+    <ol class="rw-steps">
+      <li><b>Verify your ID</b><span>In the FUO app. Your R150 goes into your FUO Wallet, locked.</span></li>
+      <li><b>Take 25 paid rides</b><span>Of R50 or more each, all within 60 days.</span></li>
+      <li><b>R150 unlocks</b><span>Automatically. Use it on FUO rides within 60 days.</span></li>
+    </ol>
+    <div class="rw-cta">
+      <div><b>Register early. Secure your spot.</b><span class="rw-gold">1,000 riders. One exclusive reward.</span><small>Pre-register and we’ll message you the moment the app opens, so you can verify early.</small></div>
+      <a class="btn" href="#top" id="rwgo">Pre-register to ride</a>
+    </div>
+    <p class="rw-fine">For the first 1,000 riders who verify their ID in the FUO app. One reward per person. Unlocks after 25 paid rides of R50 or more within 60 days of joining; use it within 60 days of unlocking. No cash value: it can’t be withdrawn, transferred or exchanged for cash. FUO app coming soon. <button class="fl" type="button" data-d="founding">Read the full rules</button></p>
+  </div>
+</div></section>
 
 <section class="band" id="ride"><div class="in">
   <h2>One app. Every way to get there.</h2>
@@ -473,7 +546,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
     <div><h4>Company</h4><a href="#about">About us</a><a href="#news">Newsroom</a><button class="fl" data-d="careers">Careers</button></div>
     <div><h4>Products</h4><a href="#ride">Ride</a><a href="#drive">Drive</a><a href="#women">FUO Women</a><a href="#chauffeur">Chauffeur services</a><a href="#partners">Partners</a></div>
     <div><h4>Support</h4><a href="#support">Help and contact</a><a href="#safety">Safety</a><button class="fl" id="askfoot">FUO Assistant</button></div>
-    <div><h4>Legal</h4><button class="fl" data-d="privacy">Privacy</button><button class="fl" data-d="terms">Terms</button><button class="fl" data-d="cookies">Cookies</button></div>
+    <div><h4>Legal</h4><button class="fl" data-d="privacy">Privacy</button><button class="fl" data-d="terms">Terms</button><button class="fl" data-d="cookies">Cookies</button><button class="fl" data-d="founding">Founding Riders rules</button></div>
   </div>
   <div class="fbot"><a class="totop" href="#top" aria-label="Back to top">↑ Back to top</a><span>© <span id="yr"></span> FUO Technologies. All rights reserved.</span><span>Website designed by <a href="https://www.intellikafrica.com">Intellik Africa</a></span></div>
 </div></footer>
@@ -505,6 +578,7 @@ const svcs=[
 $('svcs').innerHTML=svcs.map(([i,t,d,c])=>`<div class="svc ${c||''}"><img src="img/${i}.webp" alt="" loading="lazy"><h3>${t}</h3><p>${d}</p></div>`).join('');
 const qs=[
  ['When does FUO launch?','Soon. Pre-register and we will send you a message on launch day with the link to the app.'],
+ ['What is the R150 Founding Riders reward?','The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet. It unlocks after 25 paid rides of R50 or more within 60 days, and you then have 60 days to use it on FUO rides. It has no cash value.'],
  ['Where will FUO be available?','We start in South Africa and add more cities and countries over time. Tell us your city when you pre-register.'],
  ['How do I sign in?','With Google, Apple, or your phone number or email. We send a one-time code to confirm it\u2019s you, so there\u2019s no new password to remember.'],
  ['Can I pay with cash?','No. FUO is cashless: every fare is paid by card in the app, and you get a receipt after each trip.'],
@@ -524,6 +598,7 @@ function setRole(r){role=r;$('t-ride').setAttribute('aria-selected',r==='rider')
 $('t-ride').onclick=()=>setRole('rider');$('t-drive').onclick=()=>setRole('driver');
 $('drv').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
 $('cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
+$('rwgo').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
 
 // The FUO server address goes here when it is online, e.g. 'https://api.fuo.co.za'.
 const API='';
@@ -560,7 +635,18 @@ const LEGAL={
   <p>Launch offer: drivers keep 90% of each fare on their first 20 rides, then 80%. Full promotion rules will be published with the terms.</p>`],
  cookies:['Cookies',`<p>This website does not use advertising or tracking cookies.</p>
   <p>It stores one small setting in your browser to remember that you have seen the cookie notice. Our fonts are loaded from Google Fonts, which receives your IP address to send them.</p>`],
- careers:['Careers',`<p>We are building the FUO team ahead of launch. There are no open roles right now.</p><p>To introduce yourself, use Contact us and choose Careers as the topic.</p>`]};
+ careers:['Careers',`<p>We are building the FUO team ahead of launch. There are no open roles right now.</p><p>To introduce yourself, use Contact us and choose Careers as the topic.</p>`],
+ founding:['Founding Riders rules',`<p>Your next R150 is on us. The offer runs in the FUO app.</p>
+  <ol><li>Open to the first 1,000 riders who verify their identity in the FUO app. One reward per person: the same ID number on another account does not get a second reward. FUO staff accounts can’t take part.</li>
+  <li>R150 promotional credit is added to your FUO Wallet. It stays locked until you complete 25 qualifying rides within 60 days of joining. No deposit or payment is needed to join.</li>
+  <li>A qualifying ride is completed and paid, and you pay at least R50 of it yourself by card or FUO Wallet (tips, promo discounts and reward credit don’t count). Cancelled, refunded, disputed, company-paid and fraudulent rides don’t count.</li>
+  <li>To keep it fair, at most 4 rides a day and 5 rides with the same driver count, and rides shorter than 1 km or 3 minutes don’t count.</li>
+  <li>Your credit unlocks automatically straight after your 25th qualifying ride. You can then use it on FUO rides for 60 days; credit not used by then expires.</li>
+  <li>Pay a ride fully with your credit, or use it together with your card or FUO Wallet. It can’t be used for tips, company rides, split fares, FUO VIP Escort, day hire or Getaway trips.</li>
+  <li>Promotional credit cannot be withdrawn, transferred or exchanged for cash.</li>
+  <li>Your driver is paid their normal earnings on every ride: FUO pays for the credit.</li>
+  <li>FUO may pause or cancel a reward if it finds fraud, rider-driver collusion or more than one account per person.</li></ol>
+  <p>Pre-registering on this website means we message you as soon as the app opens. Places go to the first 1,000 riders who verify their ID in the app, and the rules shown in the app when you join are the ones that apply.</p>`]};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){e.preventDefault();const [t,h]=LEGAL[b.dataset.d];openDlg(t,h)}});
 
 // ---------- newsroom: edit news.json to add a story (newest first) ----------
@@ -597,6 +683,7 @@ $('cf').addEventListener('submit',async e=>{
 
 // ---------- FUO Assistant ----------
 const TOPICS=[
+ [/^(?!.*driv).*(\br ?150\b|150 ?rand|founding|reward|first 1,?000)/i,'The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet, locked. It unlocks after 25 paid rides of R50 or more within 60 days, and you can then use it on FUO rides for 60 days. It has no cash value. Pre-register at the top of this page and we\u2019ll message you when the app opens.'],
  [/escort|bodyguard|body guard|protect|vip|security compan/i,'VIP Escort gives you a chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked. You choose a package and how many officers you need, and the escort keeps to the rules of the road.'],
  [/drive my car|my own car|my car|drunk|drink/i,'With Drive My Car, a checked FUO driver takes you home in your own car. A support car follows and takes the driver back afterwards.'],
  [/chauffeur|airport|flight|shuttle|executive|multi.?day|day hire/i,'Executive and Shuttle gives you a professional chauffeur for airport runs, meetings, events and groups of up to five, by the trip or for several days. You can add your flight so the pickup is planned around it.'],

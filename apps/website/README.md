@@ -30,6 +30,13 @@ Setup:
 - Map: uses OpenStreetMap tiles for now; swap the tile URL in `account.html` for FUO's map provider before launch (OSM's servers are not for heavy production use).
 - The sign-in refresh token is kept in the browser's localStorage (`fuo-web-rt`); the access token stays in memory only. Serve the site over HTTPS with a strict Content-Security-Policy.
 
+## Founding Riders offer (R150)
+- The section `id="founding-riders"` sits right under the hero (direct link: `fuo.africa/#founding-riders`). Its Pre-register button opens the form at the top on Ride.
+- "Read the full rules" and the footer link "Founding Riders rules" open the same rules as the app. The FAQ and FUO Assistant also answer questions about the offer.
+- The numbers are written into the page and match the campaign's defaults (migration 040): R150, first 1,000 riders, 25 paid rides of R50 or more within 60 days, 60 days to use it, at most 4 rides a day and 5 with the same driver, rides under 1 km or 3 minutes don't count. If staff change the campaign in the console, change the page too, and `FACTS` in `apps/api/src/modules/website/service.ts`.
+- When the 1,000 places are taken or the offer ends, remove the section, its FAQ line, the `founding` entry in `LEGAL`, the footer link and the first FUO Assistant topic.
+- Pre-registering doesn't reserve a place: places go to the first 1,000 riders who verify their ID in the app. The page and the rules say so.
+
 ## Add news
 Add an entry to `news.json` (`id`, `date` as YYYY-MM-DD, `tag`, `title`, `summary`, `body` as a list of paragraphs). Newest shows first.
 

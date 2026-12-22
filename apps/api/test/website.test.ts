@@ -61,7 +61,11 @@ describe('FUO Assistant', () => {
     expect(rulesAnswer('Is FUO Women only for ladies?')).toMatch(/women drivers/);
     expect(rulesAnswer('when do you launch in Zimbabwe')).toMatch(/South Africa and Zimbabwe/);
     expect(rulesAnswer('what is the meaning of life')).toMatch(/Contact us/);
+    expect(rulesAnswer('How does the R150 reward work?')).toMatch(/25 paid rides of R50 or more/);
+    expect(rulesAnswer('is the founding riders wallet credit cash?')).toMatch(/no cash value/);
+    expect(rulesAnswer('do drivers get rewards?')).toMatch(/90%/);
     expect(FACTS.join(' ')).toMatch(/registered in 2024/);
+    expect(FACTS.join(' ')).toMatch(/first 1,000 riders who verify their ID/);
   });
   it('rejects empty or oversized conversations', async () => {
     expect((await t.call('POST', '/v1/website/assistant', null, { messages: [] })).status).toBe(400);

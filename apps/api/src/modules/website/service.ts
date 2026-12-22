@@ -20,6 +20,7 @@ export const FACTS = [
   'Safety: riders see the driver name, photo, rating, car and plate before pickup; a trip PIN at pickup so only the right driver can start the trip; a trip pass with route, fare and driver checks; Route Lock keeps the rider on the approved route and the app checks in with them if the car leaves it; a silent alert by giving the trip PIN backwards; private calls and chat without sharing numbers; one-tap SOS; trip sharing with trusted contacts.',
   'Drivers: keep 90% of each fare on their first 20 rides, then 80%. Tips and waiting fees are 100% theirs. They need a driver\'s licence, a professional driving permit (PrDP in South Africa) and a roadworthy car, and can take trips only once their application is approved.',
   'The app will be on the App Store and Google Play at launch. People can pre-register on the website to hear first.',
+  'Founding Riders offer: the first 1,000 riders who verify their ID in the FUO app get R150 promotional credit in their FUO Wallet, locked. It unlocks automatically after 25 paid rides of R50 or more each, all within 60 days of joining, and can then be used on FUO rides for 60 days. One reward per person. It has no cash value: it cannot be withdrawn, transferred or exchanged for cash. Drivers are paid their normal earnings; FUO pays for the credit. Pre-registering on the website does not reserve a place: places go to the first 1,000 riders who verify their ID in the app. The full rules are on the website.',
   'For anything about a specific account, trip or payment, people should use the Contact us form on the website; staff reply by email or phone.',
 ];
 
@@ -28,6 +29,7 @@ const SYSTEM = `You are FUO Assistant on FUO's public website. Answer in two to 
   `phone numbers, email addresses, cities or features. Never name other ride-hailing companies. Never ask for card numbers, passwords or ID numbers.\n\nFacts:\n- ` + FACTS.join('\n- ');
 
 const TOPICS: [RegExp, string][] = [
+  [/^(?!.*driv).*(\br ?150\b|150 ?rand|founding|reward|first 1,?000)/i, 'The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet, locked. It unlocks after 25 paid rides of R50 or more within 60 days, and you can then use it on FUO rides for 60 days. It has no cash value. Pre-register on this page and we\'ll message you when the app opens.'],
   [/escort|bodyguard|body guard|protect|vip|security compan/i, 'VIP Escort gives you a chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked. You choose a package and how many officers you need, and the escort keeps to the rules of the road.'],
   [/drive my car|my own car|my car|drunk|drink/i, 'With Drive My Car, a checked FUO driver takes you home in your own car. A support car follows and takes the driver back afterwards.'],
   [/chauffeur|airport|flight|shuttle|executive|multi.?day|day hire/i, 'Executive and Shuttle gives you a professional chauffeur for airport runs, meetings, events and groups of up to five, by the trip or for several days. You can add your flight so the pickup is planned around it.'],
