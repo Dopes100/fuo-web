@@ -66,7 +66,7 @@ first_run() {
   fallback=""; [ -n "$ip" ] && fallback="${ip//./-}.sslip.io"
   domain="${FUO_DOMAIN:-}"
   if [ -z "$domain" ]; then
-    echo "1) The web address for this server, for example test.fuo.africa."
+    echo "1) The web address for this server, for example test.myfuo.com."
     echo "   Its DNS 'A' record must point to this server${ip:+ ($ip)}."
     [ -n "$fallback" ] && echo "   No address yet? Press Enter to use $fallback (free, works straight away)."
     read -r -p "   Address: " domain || true

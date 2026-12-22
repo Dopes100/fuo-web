@@ -38,7 +38,7 @@ export async function inviteSplits(ctx: Ctx, tripId: string) {
   for (const r of rows) {
     const msg = `${(t!.full_name || 'A friend').split(' ')[0]} wants to split FUO trip ${t!.ref} with you. Your share is about ${rands(Number(r.share_cents))}. Accept and authorise it in the FUO app before the trip ends, or ${(t!.full_name || 'they').split(' ')[0]} pays it. Nothing is charged unless you accept.`;
     if (r.uid) await notify(ctx.db, r.uid, { template: 'split_invite', title: 'Split fare invitation', body: msg, data: { splitId: r.id }, sms: 'always' });
-    else await smsTo(ctx.db, r.payer_phone, 'split_invite', `FUO: ${msg} Get the app: fuo.africa`);
+    else await smsTo(ctx.db, r.payer_phone, 'split_invite', `FUO: ${msg} Get the app: myfuo.com`);
     await ctx.db.query('UPDATE fare_splits SET invited_at = now() WHERE id = $1', [r.id]);
   }
 }
@@ -52,7 +52,7 @@ export async function sendRequests(ctx: Ctx, tripId: string) {
   for (const r of rows) {
     const msg = `${(t!.full_name || 'A friend').split(' ')[0]} split FUO trip ${t!.ref} with you. Your share is ${rands(Number(r.share_cents))}. Pay in the FUO app within ${hours} hours, or it goes back to them.`;
     if (r.uid) await notify(ctx.db, r.uid, { template: 'split_request', title: 'Split fare request', body: msg, data: { splitId: r.id }, sms: 'always' });
-    else await smsTo(ctx.db, r.payer_phone, 'split_request', `FUO: ${msg} Get the app: fuo.africa`);
+    else await smsTo(ctx.db, r.payer_phone, 'split_request', `FUO: ${msg} Get the app: myfuo.com`);
   }
 }
 
