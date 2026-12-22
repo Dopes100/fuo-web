@@ -525,8 +525,10 @@ $('t-ride').onclick=()=>setRole('rider');$('t-drive').onclick=()=>setRole('drive
 $('drv').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
 $('cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
 
-// The FUO server address goes here when it is online, e.g. 'https://api.fuo.co.za'.
-const API='';
+// Public Supabase project URL and publishable/anon key. These are safe to ship
+// only with the INSERT-only row-level security policy in supabase-prelaunch.sql.
+const SUPABASE_URL='https://eyikuqdyvcvhomvfxizq.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_ayTZ6a_AHoFSq0G1ghd76A_grw_vbli';
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();const m=$('msg');
  const nm=$('name').value.trim().split(/\s+/);
@@ -536,11 +538,11 @@ $('f').addEventListener('submit',async e=>{
  if(!$('city').value.trim()){m.textContent='Please enter your city.';$('city').focus();return}
  if(role==='driver'&&(!$('car').value||!$('prdp').value)){m.textContent='Please tell us about your car and permit.';return}
  if(!$('ok').checked){m.textContent='Please tick the box so we may contact you.';return}
- if(!API){m.textContent='Thank you. Pre-registration opens when the FUO server goes live, so your details have not been sent yet.';return}
+ if(!SUPABASE_URL||!SUPABASE_ANON_KEY){m.textContent='Pre-registration is temporarily unavailable. Please try again later.';return}
  m.textContent='Sending\u2026';
- try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},
-  body:JSON.stringify({role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,
-   ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})})});
+ try{const r=await fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/prelaunch_signups',{method:'POST',headers:{'content-type':'application/json',apikey:SUPABASE_ANON_KEY,authorization:'Bearer '+SUPABASE_ANON_KEY,Prefer:'return=minimal'},
+  body:JSON.stringify({role,first_name:nm[0],last_name:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent_version:'website-2026-12',marketing_opt_in:true,
+   details:role==='driver'?{vehicle:$('car').value,prdp:$('prdp').value}:{}})});
   m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.':'That didn\u2019t go through. Please check your details and try again.';
   if(r.ok)$('f').reset();
  }catch{m.textContent='We couldn\u2019t reach FUO just now. Please try again.'}

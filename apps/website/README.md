@@ -2,9 +2,15 @@
 
 Static site: `index.html`, `account.html`, `news.json`, `img/` and `vendor/leaflet/`. No build step; serve the folder with any web server.
 
-## Connect it to the FUO server
-Set `const API=''` near the end of `index.html` to the server address (for example `https://api.example.com`).
-While it is empty, the forms tell visitors honestly that nothing was sent, and the assistant uses its built-in answers.
+## Save pre-registrations to Supabase
+The website can submit pre-registrations directly to Supabase. It uses the public project URL and publishable/anon key from `index.html`; never put a Supabase service-role key or database password in website files.
+
+1. In the Supabase SQL Editor, run [`supabase-prelaunch.sql`](supabase-prelaunch.sql). It creates the table and an insert-only Row Level Security policy. Browser visitors cannot read registration records.
+2. In `index.html`, set `SUPABASE_URL` to the project URL and `SUPABASE_ANON_KEY` to the project's publishable (or legacy anon) key.
+3. Publish the website from the Vercel project and submit test rider and driver registrations. Confirm they appear in Supabase **Table Editor → prelaunch_signups**.
+4. Restrict viewing to trusted Supabase project administrators. If staff need a separate viewing page, add a protected server-side function; do not expose a service-role key in the site.
+
+Until the URL/key are configured and the SQL has been run, the form reports that pre-registration is temporarily unavailable.
 
 With the server connected:
 - Pre-register form → `POST /v1/prelaunch/signups`
@@ -35,3 +41,6 @@ Add an entry to `news.json` (`id`, `date` as YYYY-MM-DD, `tag`, `title`, `summar
 
 ## Before going live
 Have the Privacy, Terms and Cookies text in `index.html` checked by a lawyer, and add FUO's real contact email and phone.
+
+## View pre-registrations
+Sign in to the Supabase dashboard as an authorized project administrator and open **Table Editor → prelaunch_signups**. Row Level Security deliberately prevents public website visitors from reading registrations. Keep dashboard access limited to trusted staff.
