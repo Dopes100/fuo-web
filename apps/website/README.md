@@ -37,6 +37,16 @@ Setup:
 - When the 1,000 places are taken or the offer ends, remove the section, its FAQ line, the `founding` entry in `LEGAL`, the footer link and the first FUO Assistant topic.
 - Pre-registering doesn't reserve a place: places go to the first 1,000 riders who verify their ID in the app. The page and the rules say so.
 
+## iPhone 18 Pro draw (pre-registration)
+- Two prizes: one iPhone 18 Pro for a rider and one for a driver. For people aged 18 and over in South Africa and Zimbabwe who pre-register with a +27 or +263 number. Closes 31 January 2027 at 23:59 (South African time); winners drawn by 7 February 2027.
+- **It shows by itself only while the form saves sign-ups** (`API` is set) and until the closing time: a note at the top of the form, the section `id="iphone-draw"` after the R150 offer, an FAQ line, the rules (`draw` in `LEGAL`), a line in the Privacy notice and a FUO Assistant answer. While `API` is empty nobody can enter, so it stays hidden. To look at it before then, add `?preview=draw` to the address (e.g. `fuo.africa/?preview=draw`). To switch it off early, set `DRAW_ON=false` here and in `apps/api/src/modules/website/service.ts`.
+- The phone picture is our own drawing, without Apple's logo, marked "Picture for illustration only". Don't swap in Apple's logo or Apple's photos: Apple doesn't allow them in other companies' promotions. Keep the line "Apple is not a participant in or sponsor of this draw".
+- **Before switching it on** (South Africa: Consumer Protection Act, section 36 and regulation 11):
+  - appoint an independent attorney or registered auditor (not FUO staff) to oversee and certify the draw. The rules promise this;
+  - ask a Zimbabwean lawyer whether the draw needs approval from Zimbabwe's Lotteries and Gaming Board;
+  - keep the draw records for at least three years: the rules, the entries, how and when the winners were drawn, who won and proof that the prizes were delivered.
+- **Running the draw:** download the sign-ups (`GET /v1/admin/prelaunch/export.csv`). Keep riders and drivers with a +27 or +263 number whose `createdAt` is before the closing time. The database keeps one sign-up per role and phone number, so each person has one entry per draw. With the independent person present, draw one rider and one driver at random; if the same person comes up in both, draw again for the second prize. Contact the winners on the number they gave. They have 7 days to reply and show an ID or passport that proves they are 18 or older; if they don't, draw again. Announce winners by first name and surname initial only.
+
 ## Add news
 Add an entry to `news.json` (`id`, `date` as YYYY-MM-DD, `tag`, `title`, `summary`, `body` as a list of paragraphs). Newest shows first.
 

@@ -24,9 +24,16 @@ export const FACTS = [
   'For anything about a specific account, trip or payment, people should use the Contact us form on the website; staff reply by email or phone.',
 ];
 
-const SYSTEM = `You are FUO Assistant on FUO's public website. Answer in two to four short sentences, in the language the person writes in. ` +
+/** iPhone 18 Pro pre-registration draw on the website. Keep DRAW_ON and DRAW_CLOSE in step with apps/website/index.html. */
+export const DRAW_ON = true;
+export const DRAW_CLOSE = new Date('2027-01-31T23:59:59+02:00');
+export const drawOpen = (now = new Date()) => DRAW_ON && now.getTime() <= DRAW_CLOSE.getTime();
+const DRAW_FACT = 'iPhone 18 Pro draw, open until 31 January 2027 at 23:59 South African time: people aged 18 or older in South Africa or Zimbabwe who pre-register free on the website, as a rider or a driver, with a South African (+27) or Zimbabwean (+263) mobile number, are entered into a draw. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027 under the oversight of an independent attorney or auditor. Winners are contacted by phone. Pre-registering again does not add entries. Apple is not a participant in or sponsor of the draw. The full rules are on the website.';
+const DRAW_TOPIC: [RegExp, string] = [/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i, 'Pre-register free on this page by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.'];
+
+const systemPrompt = (now = new Date()) => `You are FUO Assistant on FUO's public website. Answer in two to four short sentences, in the language the person writes in. ` +
   `Use only these facts; if the answer is not in them, say you don't know and suggest the Contact us form. Never invent prices, dates, ` +
-  `phone numbers, email addresses, cities or features. Never name other ride-hailing companies. Never ask for card numbers, passwords or ID numbers.\n\nFacts:\n- ` + FACTS.join('\n- ');
+  `phone numbers, email addresses, cities or features. Never name other ride-hailing companies. Never ask for card numbers, passwords or ID numbers.\n\nFacts:\n- ` + [...FACTS, ...(drawOpen(now) ? [DRAW_FACT] : [])].join('\n- ');
 
 const TOPICS: [RegExp, string][] = [
   [/^(?!.*driv).*(\br ?150\b|150 ?rand|founding|reward|first 1,?000)/i, 'The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet, locked. It unlocks after 25 paid rides of R50 or more within 60 days, and you can then use it on FUO rides for 60 days. It has no cash value. Pre-register on this page and we\'ll message you when the app opens.'],
@@ -51,14 +58,15 @@ const TOPICS: [RegExp, string][] = [
   [/about|who|registered|company|founded/i, 'FUO was registered in 2024. Our goal is safe, cashless rides, starting in South Africa and Zimbabwe and growing across Africa and into Europe.'],
   [/contact|help|support|email|phone|call|account|refund|complain|lost/i, 'For anything about your account, a trip or a payment, please use the Contact us form on this page and our team will get back to you.'],
 ];
-export function rulesAnswer(text: string) {
-  for (const [re, a] of TOPICS) if (re.test(text)) return a;
+export function rulesAnswer(text: string, now = new Date()) {
+  const topics = drawOpen(now) ? [TOPICS[0], DRAW_TOPIC, ...TOPICS.slice(1)] : TOPICS;
+  for (const [re, a] of topics) if (re.test(text)) return a;
   return 'I can help with rides, safety, payments, FUO Women, driving with FUO and our launch. For anything else, please use the Contact us form on this page.';
 }
 
 export async function assistant(ctx: Ctx, messages: { role: 'user' | 'assistant'; text: string }[]) {
   const last = [...messages].reverse().find((m) => m.role === 'user')?.text ?? '';
-  const ai = ctx.ai.name === 'anthropic' ? await ctx.ai.chat(SYSTEM, messages.slice(-10)) : null;
+  const ai = ctx.ai.name === 'anthropic' ? await ctx.ai.chat(systemPrompt(), messages.slice(-10)) : null;
   const source = ai ? 'anthropic' : 'rules';
   await ctx.db.query(`INSERT INTO website_assistant_usage (day, source, count) VALUES (current_date, $1, 1)
     ON CONFLICT (day, source) DO UPDATE SET count = website_assistant_usage.count + 1`, [source]);

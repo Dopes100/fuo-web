@@ -67,6 +67,15 @@ describe('FUO Assistant', () => {
     expect(FACTS.join(' ')).toMatch(/registered in 2024/);
     expect(FACTS.join(' ')).toMatch(/first 1,000 riders who verify their ID/);
   });
+  it('talks about the iPhone 18 Pro draw only while it is open', () => {
+    const open = new Date('2027-01-15T12:00:00+02:00'), closed = new Date('2027-02-01T00:00:01+02:00');
+    expect(rulesAnswer('How do I win an iPhone 18 Pro?', open)).toMatch(/31 January 2027/);
+    expect(rulesAnswer('is there a prize draw for drivers?', open)).toMatch(/one to a driver/);
+    expect(rulesAnswer('Will the app be on iPhone?', open)).toMatch(/App Store/);
+    expect(rulesAnswer('can I withdraw my R150?', open)).toMatch(/no cash value/);
+    expect(rulesAnswer('is the window open?', open)).not.toMatch(/iPhone 18 Pro/);
+    expect(rulesAnswer('How do I win an iPhone 18 Pro?', closed)).not.toMatch(/draw/);
+  });
   it('rejects empty or oversized conversations', async () => {
     expect((await t.call('POST', '/v1/website/assistant', null, { messages: [] })).status).toBe(400);
     expect((await t.call('POST', '/v1/website/assistant', null, { messages: [{ role: 'user', text: 'x'.repeat(900) }] })).status).toBe(400);

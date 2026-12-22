@@ -296,6 +296,54 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .rw .rw-fine .fl:hover{color:#2B2619}
 .db ol{margin:0 0 12px;padding-left:20px}.db li{margin-bottom:8px}
 @media(max-width:900px){.rw-card{grid-template-columns:minmax(0,1fr)}.rw-steps{grid-template-columns:minmax(0,1fr)}}
+/* iPhone 18 Pro pre-registration draw (shown only while it is open and the form is connected) */
+.drawtag{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:10px;background:#F6EDD6;color:#4A3A1A;font-size:13.5px;line-height:1.45}
+.drawtag svg{flex:none;margin-top:1px;color:#8E6C33}
+.drawtag b{color:#2B2619}
+.drawtag .fl{display:inline;padding:0;color:#7A5B28;font-weight:700;text-decoration:underline}
+.drawtag .fl:hover{color:#2B2619}
+.dw{padding-top:0}
+.dw-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,4vw,56px);align-items:center;padding:clamp(24px,4.5vw,60px);border-radius:32px;color:#F3EFE4;background:radial-gradient(80% 90% at 100% 0%,rgba(205,184,119,.24),rgba(205,184,119,0) 62%),#25221B;box-shadow:0 40px 80px -50px rgba(0,0,0,.7);overflow:hidden}
+.dw-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.dw-pill{display:inline-block;padding:6px 14px;border-radius:99px;border:1px solid rgba(205,184,119,.55);color:#E8D29A;font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.dw-eb{font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#C8C0A6}
+.dw h2{margin-top:18px;font-size:clamp(38px,5vw,62px);font-weight:900;line-height:1}
+.dw h2 span{color:#E3C98A}
+.dw .lead{color:#C8C0A6}
+.dw-prizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:28px;max-width:480px}
+.dw-prizes div{border-top:3px solid var(--gold);padding-top:12px}
+.dw-prizes strong{display:block;font-size:clamp(36px,4.4vw,52px);font-weight:900;line-height:1;color:#E3C98A;letter-spacing:-.03em}
+.dw-prizes span{display:block;margin-top:6px;color:#E9E3D2;font-size:15px;line-height:1.4}
+.dw-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.dw-btns .dw-ghost{background:none;color:#F3EFE4;box-shadow:inset 0 0 0 1.5px rgba(243,239,228,.55)}
+.dw-fine{margin-top:22px;font-size:13px;line-height:1.5;color:#B9B29A;max-width:62ch}
+.dw .dw-fine .fl{display:inline;padding:0;color:#E3C98A;font-weight:600;text-decoration:underline}
+.dw .dw-fine .fl:hover{color:#fff}
+.dw-art{position:relative;display:flex;flex-direction:column;align-items:center;padding:8px 0}
+.dw-art::before{content:"";position:absolute;left:50%;top:50%;width:min(420px,90%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(205,184,119,.32),rgba(205,184,119,.06) 62%,rgba(205,184,119,0) 70%)}
+.dw-duo{position:relative;width:min(380px,100%);aspect-ratio:1/1.24}
+.dw-back{position:absolute;left:0;top:0;width:56%;aspect-ratio:100/204.6;container-type:inline-size}
+.dw-body{position:absolute;inset:0;border-radius:16cqw;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,0) 34%),linear-gradient(135deg,#62222B 0%,#3F1219 40%,#541B24 70%,#2B0A10 100%);box-shadow:inset 0 0 0 .6cqw rgba(214,140,150,.32),inset 0 0 0 1.4cqw rgba(0,0,0,.18),0 50px 90px -30px rgba(0,0,0,.75)}
+.dw-body::before,.dw-body::after{content:"";position:absolute;left:-1cqw;width:1.2cqw;border-radius:1cqw 0 0 1cqw;background:linear-gradient(270deg,#3A1016,#8A3A45)}
+.dw-body::before{top:27%;height:12%}
+.dw-body::after{top:50%;height:7%}
+.dw-plat{position:absolute;left:0;right:0;top:0;height:52cqw;border-radius:16cqw 16cqw 5cqw 5cqw;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,0) 45%),linear-gradient(135deg,#7A2E39,#4A1820 45%,#62232C);box-shadow:0 1.6cqw 2.4cqw -.6cqw rgba(0,0,0,.55),inset 0 -.4cqw 0 rgba(0,0,0,.28),inset 0 .5cqw 0 rgba(255,210,220,.16)}
+.dw-plat i{position:absolute;border-radius:50%}
+.dw-plat .dw-k{width:20cqw;height:20cqw;background:radial-gradient(circle at 38% 34%,rgba(170,180,255,.5) 0 5%,rgba(70,80,150,0) 15%),radial-gradient(circle,#1C1E2C 0 25%,#07070B 26% 43%,#2E2E36 44% 46%,#0C0C10 47% 59%,#82404B 60% 65%,#3A1117 66% 73%,#6C2A34 74% 100%);box-shadow:0 .6cqw 1.4cqw rgba(0,0,0,.55),inset 0 0 0 .4cqw rgba(255,200,210,.2)}
+.dw-plat .k1{left:7cqw;top:5cqw}.dw-plat .k2{left:7cqw;top:27cqw}.dw-plat .k3{left:27.5cqw;top:16cqw}
+.dw-plat .dw-fla{left:51cqw;top:8cqw;width:7cqw;height:7cqw;background:radial-gradient(circle,#FFF7E8 0 32%,#E6D9C4 33% 62%,#A89A86 63%)}
+.dw-plat .dw-lid{left:51.5cqw;top:35cqw;width:6cqw;height:6cqw;background:radial-gradient(circle,#202027 0 48%,#09090C 50%)}
+.dw-glass{position:absolute;left:5cqw;right:5cqw;top:62cqw;bottom:5cqw;border-radius:11cqw;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02) 50%,rgba(0,0,0,.07));box-shadow:inset 0 0 0 .35cqw rgba(255,220,225,.08)}
+.dw-duo .phone{position:absolute;right:0;bottom:0;width:56%}
+.phone.red .fr{background:linear-gradient(135deg,#8E3D48 0%,#4A1820 22%,#76323C 48%,#3A1016 76%,#6C2B34 100%);box-shadow:inset 0 0 0 .5cqw rgba(255,190,200,.22),0 0 0 1px #2A0A10,0 50px 90px -30px rgba(0,0,0,.75)}
+.phone.red .fr::before{background:linear-gradient(90deg,#3A1016,#8A3A45)}
+.phone.red .fr::after{background:linear-gradient(270deg,#3A1016,#8A3A45);box-shadow:0 9cqw 0 #5A2029,0 23cqw 0 #5A2029}
+.dw-note{position:relative;margin-top:16px;font-size:12px;color:#8F8873;text-align:center}
+.dw-seal{position:absolute;z-index:3;right:-3%;top:-1%;display:grid;place-items:center;align-content:center;width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F1DFA8,#C9A75A 70%);color:#2B2619;text-align:center;box-shadow:0 18px 36px -14px rgba(0,0,0,.6);transform:rotate(-10deg)}
+.dw-seal b{display:block;font-size:34px;font-weight:900;line-height:1}
+.dw-seal span{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1.25}
+@media(max-width:900px){.dw-card{grid-template-columns:minmax(0,1fr)}.dw-duo{width:min(340px,88%)}}
+@media(max-width:520px){.dw-btns .btn{width:100%}.dw-seal{width:92px;height:92px;right:-6%}.dw-seal b{font-size:28px}.dw-seal span{font-size:10px}}
 @media(max-width:520px){.rw-box{padding:16px 18px}.rw-nums{grid-template-columns:minmax(0,1fr);gap:4px}.rw-nums div{display:flex;align-items:baseline;gap:12px;padding:0;border:0}.rw-nums strong{min-width:2.9em}.rw-nums span{font-size:15px}.rw-cta{padding:20px}.rw-cta .btn{width:100%}.rw-art{padding-bottom:84px}.rw-art .phone{width:48%}}
 </style>
 </head>
@@ -318,6 +366,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
       <p class="lead" id="sub">Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we'll tell you first.</p>
       <div class="cashless"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#CDB877" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>100% cashless. Every fare is paid by card in the app.</div>
       <form id="f" novalidate>
+        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Win an iPhone 18 Pro.</b> Pre-register by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
         <input id="name" placeholder="First and last name" aria-label="First and last name" autocomplete="name">
         <div class="tel">
           <select id="cc" aria-label="Country code"><option value="+27">ZA +27</option><option value="+263">ZW +263</option><option value="+267">BW +267</option><option value="+264">NA +264</option><option value="+258">MZ +258</option><option value="+260">ZM +260</option><option value="+254">KE +254</option><option value="+234">NG +234</option><option value="+233">GH +233</option><option value="+44">UK +44</option></select>
@@ -377,6 +426,30 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
       <a class="btn" href="#top" id="rwgo">Pre-register to ride</a>
     </div>
     <p class="rw-fine">For the first 1,000 riders who verify their ID in the FUO app. One reward per person. Unlocks after 25 paid rides of R50 or more within 60 days of joining; use it within 60 days of unlocking. No cash value: it can’t be withdrawn, transferred or exchanged for cash. FUO app coming soon to iPhone and Android. <button class="fl" type="button" data-d="founding">Read the full rules</button></p>
+  </div>
+</div></section>
+
+<section class="band dw" id="iphone-draw" data-draw hidden aria-labelledby="dwh"><div class="in">
+  <div class="dw-card">
+    <div>
+      <p class="dw-top"><span class="dw-pill">Pre-registration draw</span><span class="dw-eb">Closes 31 January 2027</span></p>
+      <h2 id="dwh">Pre-register.<br><span>Win an iPhone&nbsp;18&nbsp;Pro.</span></h2>
+      <p class="lead">Two to win: one for a rider and one for a driver. Pre-registering is free, and it puts you in the draw.</p>
+      <div class="dw-prizes">
+        <div><strong>1</strong><span>iPhone 18 Pro<br>for a rider</span></div>
+        <div><strong>1</strong><span>iPhone 18 Pro<br>for a driver</span></div>
+      </div>
+      <div class="dw-btns"><a class="btn" href="#top" id="dwride">Pre-register to ride</a><a class="btn dw-ghost" href="#top" id="dwdrive">Pre-register to drive</a></div>
+      <p class="dw-fine">For people aged 18 and over in South Africa and Zimbabwe. Free to enter. Winners are drawn by 7 February 2027 and contacted by phone. Apple is not a participant in or sponsor of this draw. <button class="fl" type="button" data-d="draw">Read the rules</button></p>
+    </div>
+    <div class="dw-art">
+      <div class="dw-duo">
+        <div class="dw-back" role="img" aria-label="Drawing of a deep red iPhone 18 Pro from the back, with three cameras"><i class="dw-body"><i class="dw-plat"><i class="dw-k k1"></i><i class="dw-k k2"></i><i class="dw-k k3"></i><i class="dw-fla"></i><i class="dw-lid"></i></i><i class="dw-glass"></i></i></div>
+        <div class="phone red"><div class="fr"><div class="bez"><div class="scr"><img src="img/app_welcome.webp" alt="The FUO app on the front of the phone: Your world. Your way." loading="lazy"></div></div></div></div>
+        <div class="dw-seal" aria-hidden="true"><b>2</b><span>iPhones<br>to win</span></div>
+      </div>
+      <p class="dw-note">Picture for illustration only.</p>
+    </div>
   </div>
 </div></section>
 
@@ -605,9 +678,17 @@ $('t-ride').onclick=()=>setRole('rider');$('t-drive').onclick=()=>setRole('drive
 $('drv').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
 $('cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
 $('rwgo').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
+$('dwride').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
+$('dwdrive').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
 
 // The FUO server address goes here when it is online, e.g. 'https://api.fuo.co.za'.
 const API='';
+// iPhone 18 Pro draw: shown only while the form saves sign-ups (API set) and until it closes. Add ?preview=draw to the address to look at it.
+// Keep DRAW_ON and DRAW_CLOSE in step with apps/api/src/modules/website/service.ts, so the assistant on the server says the same.
+const DRAW_ON=true, DRAW_CLOSE=new Date('2027-01-31T23:59:59+02:00');
+const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!API&&Date.now()<=DRAW_CLOSE);
+document.querySelectorAll('[data-draw]').forEach(e=>e.hidden=!drawLive);
+if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I win an iPhone 18 Pro?</summary><p>Pre-register free on this page by 31 January 2027, as a rider or a driver, with a South African or Zimbabwean mobile number. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();const m=$('msg');
  const nm=$('name').value.trim().split(/\s+/);
@@ -622,7 +703,7 @@ $('f').addEventListener('submit',async e=>{
  try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},
   body:JSON.stringify({role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,
    ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})})});
-  m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.':'That didn\u2019t go through. Please check your details and try again.';
+  m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.'+(drawLive&&['+27','+263'].includes($('cc').value)?' You\u2019re also in the iPhone 18 Pro draw.':''):'That didn\u2019t go through. Please check your details and try again.';
   if(r.ok)$('f').reset();
  }catch{m.textContent='We couldn\u2019t reach FUO just now. Please try again.'}
 });
@@ -634,7 +715,7 @@ $('dlgx').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target==
 const LEGAL={
  privacy:['Privacy',`<p>This notice covers the FUO website. The FUO app will have its own privacy notice at launch.</p>
   <h4>What we collect</h4><p>When you pre-register: your name, mobile number, city and, for drivers, your car and permit details. When you contact us: your name, email or phone, and your message. FUO Assistant chats are not stored.</p>
-  <h4>Why</h4><p>To tell you when FUO launches in your city, to reply to your message, and to plan where to launch first. We do not sell your details.</p>
+  <h4>Why</h4><p>To tell you when FUO launches in your city, to reply to your message, and to plan where to launch first. If you pre-register while the iPhone draw is open, we also use your details to run the draw and contact the winners. We do not sell your details.</p>
   <h4>Your choices</h4><p>You can ask us to see, correct or delete your details at any time through Contact us. In South Africa this is your right under POPIA.</p>`],
  terms:['Terms',`<p>The information on this website describes FUO before launch and may change. Prices, services and cities are confirmed in the app.</p>
   <p>The full terms for riders and drivers will be published before launch and must be accepted in the app before the first trip.</p>
@@ -642,6 +723,15 @@ const LEGAL={
  cookies:['Cookies',`<p>This website does not use advertising or tracking cookies.</p>
   <p>It stores one small setting in your browser to remember that you have seen the cookie notice. Our fonts are loaded from Google Fonts, which receives your IP address to send them.</p>`],
  careers:['Careers',`<p>We are building the FUO team ahead of launch. There are no open roles right now.</p><p>To introduce yourself, use Contact us and choose Careers as the topic.</p>`],
+ draw:['iPhone 18 Pro draw: rules',`<p>FUO Technologies (“FUO”) runs this draw for people who pre-register on fuo.africa.</p>
+  <ol><li><b>How to enter.</b> Pre-register free on fuo.africa as a rider or a driver, from the day this draw appears on the website until 31 January 2027 at 23:59 (South African time). No purchase or payment is needed; normal data costs may apply.</li>
+  <li><b>Who can enter.</b> People aged 18 or older who live in South Africa or Zimbabwe and pre-register with a South African (+27) or Zimbabwean (+263) mobile number. Directors, employees, agents and consultants of FUO and Intellik Africa, anyone who supplies goods or services for this draw, and their spouses, life partners, business partners and immediate family can’t enter.</li>
+  <li><b>Entries.</b> One entry per person in each draw: pre-registering again with the same number doesn’t add entries. Riders go into the rider draw and drivers into the driver draw. If you pre-register as both, you’re in both draws, but one person can win only one iPhone.</li>
+  <li><b>Prizes.</b> Two prizes: one Apple iPhone 18 Pro for the rider draw and one for the driver draw, with colour and storage chosen by FUO. A prize can’t be exchanged for cash or transferred. If a prize can’t be supplied, FUO replaces it with a phone of equal or greater value.</li>
+  <li><b>The draw.</b> Winners are drawn at random from all valid entries by 7 February 2027. An independent attorney or auditor oversees and certifies the draw.</li>
+  <li><b>Winners.</b> FUO contacts winners by phone call, SMS or WhatsApp on the number they pre-registered with. A winner must reply within 7 days and show a valid ID or passport that matches their pre-registration and proves they are 18 or older; otherwise a new winner is drawn. FUO delivers the prize free of charge in South Africa or Zimbabwe. Winners are announced on fuo.africa by first name and surname initial only. Winners don’t have to take part in marketing or have their photo used.</li>
+  <li><b>Your details.</b> FUO uses your pre-registration details to run the draw and contact the winners, as set out in the Privacy notice, and keeps the draw records for three years as the law requires.</li>
+  <li><b>Other.</b> Apple is not a participant in or sponsor of this draw. iPhone is a trademark of Apple Inc. These rules are free to read here, and you can ask for a copy through Contact us.</li></ol>`],
  founding:['Founding Riders rules',`<p>Your next R150 is on us. The offer runs in the FUO app.</p>
   <ol><li>Open to the first 1,000 riders who verify their identity in the FUO app. One reward per person: the same ID number on another account does not get a second reward. FUO staff accounts can’t take part.</li>
   <li>R150 promotional credit is added to your FUO Wallet. It stays locked until you complete 25 qualifying rides within 60 days of joining. No deposit or payment is needed to join.</li>
@@ -690,6 +780,7 @@ $('cf').addEventListener('submit',async e=>{
 // ---------- FUO Assistant ----------
 const TOPICS=[
  [/^(?!.*driv).*(\br ?150\b|150 ?rand|founding|reward|first 1,?000)/i,'The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet, locked. It unlocks after 25 paid rides of R50 or more within 60 days, and you can then use it on FUO rides for 60 days. It has no cash value. Pre-register at the top of this page and we\u2019ll message you when the app opens.'],
+ ...(drawLive?[[/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i,'Pre-register free on this page by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.']]:[]),
  [/escort|bodyguard|body guard|protect|vip|security compan/i,'VIP Escort gives you a chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked. You choose a package and how many officers you need, and the escort keeps to the rules of the road.'],
  [/drive my car|my own car|my car|drunk|drink/i,'With Drive My Car, a checked FUO driver takes you home in your own car. A support car follows and takes the driver back afterwards.'],
  [/chauffeur|airport|flight|shuttle|executive|multi.?day|day hire/i,'Executive and Shuttle gives you a professional chauffeur for airport runs, meetings, events and groups of up to five, by the trip or for several days. You can add your flight so the pickup is planned around it.'],
