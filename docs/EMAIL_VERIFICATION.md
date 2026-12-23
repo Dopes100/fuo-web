@@ -27,6 +27,8 @@ Only a verified email can be used to sign in. Sign-in codes haven't changed: the
 
 ## Files
 
+A copy of all of these is in one folder, [`email-verification/`](../email-verification/), to read or hand over. Make changes in the files below, not in the copies.
+
 | File | What it is |
 |---|---|
 | `apps/api/emails/verify-email.html`, `verify-email.txt` | The approved design and its plain-text version |

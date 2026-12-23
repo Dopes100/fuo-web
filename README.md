@@ -74,7 +74,7 @@ Run `npm run doctor` first and send its output. Common causes:
 
 ## Email verification
 
-[docs/EMAIL_VERIFICATION.md](docs/EMAIL_VERIFICATION.md) explains the "Verify your email" email, its button and the page it opens, and how to switch sending on. No email goes out until an email service is connected.
+[docs/EMAIL_VERIFICATION.md](docs/EMAIL_VERIFICATION.md) explains the "Verify your email" email, its button and the page it opens, and how to switch sending on. No email goes out until an email service is connected. All its code is also in one folder: [email-verification/](email-verification/).
 
 ## Mobile app (riders and drivers)
 

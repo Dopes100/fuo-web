@@ -1,0 +1,529 @@
+diff --git a/.env.example b/.env.example
+index dc9b998..14f04a0 100644
+--- a/.env.example
++++ b/.env.example
+@@ -53,10 +53,16 @@ PAYSTACK_SECRET_KEY=
+ # Signs webhooks from the mock gateway (development and tests only)
+ MOCK_WEBHOOK_SECRET=dev-only-mock-webhook-secret
+ 
+-# Receipt emails: outbox (stored in the database, not sent) | postmark
++# Emails (verification, sign-in codes, receipts): outbox (stored in the database, not sent) | postmark
++# How to switch sending on: docs/EMAIL_VERIFICATION.md
+ EMAIL_PROVIDER=outbox
+ POSTMARK_TOKEN=
+-EMAIL_FROM=FUO Receipts <receipts@fuo.co.za>
++EMAIL_FROM=FUO <no-reply@myfuo.com>
++# FUO's official social pages (https://...). An icon shows at the bottom of an email only when its address is set.
++SOCIAL_INSTAGRAM_URL=
++SOCIAL_FACEBOOK_URL=
++SOCIAL_TIKTOK_URL=
++SOCIAL_X_URL=
+ 
+ # Road distance for prices: straight (development only) | osrm | google
+ ROUTING_PROVIDER=straight
+@@ -74,7 +80,8 @@ WEB_GOOGLE_CLIENT_ID=
+ # Apple: the Services ID, with the website's domain and return URL registered for Sign in with Apple.
+ WEB_APPLE_SERVICES_ID=
+ 
+-# Public address of this API (used in signed file links in development)
++# Public address of this API: the button and pictures in emails, tracking links, and signed file links in development.
++# Must be https:// in production when emails are sent.
+ PUBLIC_URL=http://localhost:8080
+ # 32-byte key that encrypts ID and bank account numbers at rest. Generate with:
+ #   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+diff --git a/Dockerfile b/Dockerfile
+index 00935c7..389b661 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -13,6 +13,8 @@ ENV NODE_ENV=production
+ COPY --from=build /app/node_modules node_modules
+ COPY --from=build /app/apps/api/dist apps/api/dist
+ COPY --from=build /app/apps/api/package.json apps/api/package.json
++# The email designs and their pictures.
++COPY apps/api/emails apps/api/emails
+ COPY package.json ./
+ COPY db db
+ # Development file storage (STORAGE_PROVIDER=local). Use S3 in production.
+diff --git a/apps/api/src/app.ts b/apps/api/src/app.ts
+index 9012da8..9c25288 100644
+--- a/apps/api/src/app.ts
++++ b/apps/api/src/app.ts
+@@ -38,6 +38,7 @@ import { websiteRoutes } from './modules/website/routes.js';
+ import { getawayRoutes } from './modules/getaway/routes.js';
+ import { favouriteRoutes } from './modules/favourites/routes.js';
+ import { rewardRoutes } from './modules/rewards/routes.js';
++import { emailRoutes } from './modules/email/routes.js';
+ import { metricsText } from './lib/metrics.js';
+ import { LOGO_PNG } from './lib/brand.js';
+ 
+@@ -94,6 +95,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
+   vehicleLibraryRoutes(app, ctx);
+   prelaunchRoutes(app, ctx);
+   websiteRoutes(app, ctx);
++  emailRoutes(app, ctx);
+ 
+   // Prometheus metrics. Off unless METRICS_TOKEN is set; scrape with "Authorization: Bearer <token>".
+   app.get('/metrics', async (req, reply) => {
+@@ -103,13 +105,13 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
+     return metricsText(ctx);
+   });
+ 
+-  // The FUO logo for emails (email apps do not show SVG). Public, cached for a day.
+-  app.get('/brand/fuo-logo.png', async (_req, reply) => reply.type('image/png').header('cache-control', 'public, max-age=86400').send(LOGO_PNG));
++  // The FUO logo for emails (email apps do not show SVG). Public, cached for a day, and allowed to show on webmail sites.
++  app.get('/brand/fuo-logo.png', async (_req, reply) => reply.type('image/png').headers({ 'cache-control': 'public, max-age=86400', 'cross-origin-resource-policy': 'cross-origin' }).send(LOGO_PNG));
+ 
+   app.get('/health', async () => {
+     const db = await ctx.db.query('SELECT 1').then(() => true).catch(() => false);
+     const redis = await ctx.redis.ping().then((r) => r === 'PONG').catch(() => false);
+-    return { ok: db && redis, db, redis, providers: { payments: ctx.gateway.name, sms: ctx.sms.name, routing: ctx.router.name, storage: ctx.storage.name, push: ctx.push.name, whatsapp: ctx.whatsapp?.name ?? 'none', calls: ctx.calls.name, flights: ctx.flights.name, kyc: ctx.kyc.name, payouts: ctx.payouts.name, ai: ctx.ai.name } };
++    return { ok: db && redis, db, redis, providers: { payments: ctx.gateway.name, sms: ctx.sms.name, email: ctx.email?.name ?? 'outbox', routing: ctx.router.name, storage: ctx.storage.name, push: ctx.push.name, whatsapp: ctx.whatsapp?.name ?? 'none', calls: ctx.calls.name, flights: ctx.flights.name, kyc: ctx.kyc.name, payouts: ctx.payouts.name, ai: ctx.ai.name } };
+   });
+ 
+   await app.register(swagger, { mode: 'static', specification: { document: openApiDoc() as any } });
+diff --git a/apps/api/src/config.ts b/apps/api/src/config.ts
+index 7d29daf..4f8b082 100644
+--- a/apps/api/src/config.ts
++++ b/apps/api/src/config.ts
+@@ -1,5 +1,8 @@
+ import { z } from 'zod';
+ 
++/** An https address, or empty. */
++const HttpsUrl = z.string().regex(/^https:\/\/[^\s"'<>]+$/, 'must be an https:// address').optional();
++
+ /** All configuration comes from environment variables (see .env.example). */
+ const Env = z.object({
+   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+@@ -48,9 +51,17 @@ const Env = z.object({
+   ADYEN_HMAC_KEY: z.string().optional(),           // hex key for webhook signatures
+   PAYSTACK_SECRET_KEY: z.string().optional(),
+   MOCK_WEBHOOK_SECRET: z.string().default('dev-only-mock-webhook-secret'),
++
++  // Emails (verification, sign-in codes, receipts): outbox (kept in the database, not sent) | postmark
+   EMAIL_PROVIDER: z.enum(['outbox', 'postmark']).default('outbox'),
+   POSTMARK_TOKEN: z.string().optional(),
+-  EMAIL_FROM: z.string().default('FUO Receipts <receipts@fuo.co.za>'),
++  /** Who the emails come from. The domain must be verified with the email service. */
++  EMAIL_FROM: z.string().default('FUO <no-reply@myfuo.com>'),
++  // FUO's official social pages. An icon shows at the bottom of an email only when its address is set.
++  SOCIAL_INSTAGRAM_URL: HttpsUrl,
++  SOCIAL_FACEBOOK_URL: HttpsUrl,
++  SOCIAL_TIKTOK_URL: HttpsUrl,
++  SOCIAL_X_URL: HttpsUrl,
+ 
+   ROUTING_PROVIDER: z.enum(['straight', 'osrm', 'google']).default('straight'),
+   OSRM_URL: z.string().default('https://router.project-osrm.org'),
+@@ -74,8 +85,8 @@ const Env = z.object({
+   LOCATION_STALE_S: z.coerce.number().default(60),
+   TIMEZONE: z.string().default('Africa/Johannesburg'),
+ 
+-  /** Address phones use to reach this API (used in signed upload links when STORAGE_PROVIDER=local). */
+-  PUBLIC_URL: z.string().default('http://localhost:8080'),
++  /** Address people use to reach this API: the button and pictures in emails, tracking links, and signed upload links when STORAGE_PROVIDER=local. */
++  PUBLIC_URL: z.string().default('http://localhost:8080').transform((v) => v.replace(/\/+$/, '')),
+   /** 32-byte key (base64) that encrypts ID numbers and bank account numbers at rest. */
+   DATA_ENCRYPTION_KEY: z.string().default('ZGV2LW9ubHktZGF0YS1rZXktY2hhbmdlLW1lLTMyYiE='),
+ 
+@@ -128,9 +139,10 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
+     if (cfg.SMS_PROVIDER === 'console') throw new Error('SMS_PROVIDER=console is not allowed in production (codes would be written to logs). Use clickatell or twilio.');
+     if (cfg.DATA_ENCRYPTION_KEY.startsWith('ZGV2LW9ubHkt')) throw new Error('Set DATA_ENCRYPTION_KEY to a new random 32-byte key in production');
+     if (cfg.KYC_PROVIDER === 'mock') throw new Error('KYC_PROVIDER=mock is not allowed in production (identities would not be checked). Use smileid.');
++    if (cfg.EMAIL_PROVIDER !== 'outbox' && !cfg.PUBLIC_URL.startsWith('https://')) throw new Error('Set PUBLIC_URL to the https:// address of this server: the button and the pictures in emails use it.');
+     if (cfg.STORAGE_PROVIDER === 'local') console.warn('WARNING: STORAGE_PROVIDER=local keeps files on this server only; use s3 when running more than one server.');
+     if (cfg.TRUST_PROXY === false) console.warn('WARNING: TRUST_PROXY is off. Behind a load balancer every client looks like the balancer to the per-address limits: set TRUST_PROXY to its addresses.');
+-    for (const [k, v] of [['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
++    for (const [k, v] of [['EMAIL_PROVIDER', 'outbox'], ['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
+       if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
+     if (cfg.ROUTING_PROVIDER === 'straight') console.warn('WARNING: ROUTING_PROVIDER=straight estimates distance; use osrm or google before charging real riders.');
+   }
+diff --git a/apps/api/src/context.ts b/apps/api/src/context.ts
+index 6841862..1e11ac3 100644
+--- a/apps/api/src/context.ts
++++ b/apps/api/src/context.ts
+@@ -3,6 +3,7 @@ import type { Config } from './config.js';
+ import type { Db } from './db/pool.js';
+ import type { PaymentGateway } from './providers/payments.js';
+ import type { SmsSender } from './providers/sms.js';
++import type { EmailSender } from './providers/email.js';
+ import type { Router } from './providers/routing.js';
+ import type { Storage } from './providers/storage.js';
+ import type { PushSender, WhatsAppSender, CallBridge } from './providers/messaging.js';
+@@ -19,6 +20,8 @@ export interface Ctx {
+   publish: (channel: string, event: Record<string, unknown>) => Promise<void>;
+   gateway: PaymentGateway;
+   sms: SmsSender;
++  /** null: emails are kept in email_outbox and not sent. */
++  email: EmailSender | null;
+   router: Router;
+   storage: Storage;
+   push: PushSender;
+diff --git a/apps/api/src/index.ts b/apps/api/src/index.ts
+index 6eaf5b3..59a4473 100644
+--- a/apps/api/src/index.ts
++++ b/apps/api/src/index.ts
+@@ -6,6 +6,7 @@ import { loadConfig } from './config.js';
+ import { createPool } from './db/pool.js';
+ import { createGateway } from './providers/payments.js';
+ import { createSms } from './providers/sms.js';
++import { createEmail } from './providers/email.js';
+ import { createRouter } from './providers/routing.js';
+ import { createStorage } from './providers/storage.js';
+ import { createPush, createWhatsApp, createCalls } from './providers/messaging.js';
+@@ -18,6 +19,7 @@ import { buildApp } from './app.js';
+ import type { Ctx } from './context.js';
+ import { sweep } from './modules/dispatch/service.js';
+ import { deliverQueued } from './modules/notifications/worker.js';
++import { sendEmails } from './modules/email/outbox.js';
+ import { rehydrate } from './modules/location/service.js';
+ import { flushDemand } from './modules/hotspots/service.js';
+ import { migrate } from './db/migrate.js';
+@@ -34,6 +36,7 @@ const ctx: Ctx = {
+   publish: async (channel, event) => { await redis.publish(channel, JSON.stringify(event)); },
+   gateway: createGateway(cfg),
+   sms: createSms(cfg, (m) => log.info(m)),
++  email: createEmail(cfg),
+   router: createRouter(cfg),
+   storage: createStorage(cfg),
+   push: createPush(cfg, (m) => log.info(m)),
+@@ -64,16 +67,21 @@ async function main() {
+     if (!sending) { sending = true; deliverQueued(ctx).catch((e) => log.error(e, 'notifications failed')).finally(() => { sending = false; }); }
+     flushDemand(ctx).catch((e) => log.error(e, 'demand flush failed'));   // heat-map counts from Redis into Postgres
+   }, 3000);
++  let mailing = false;   // as above: a slow email service never has two runs on one server
++  const emailLoop = setInterval(() => {
++    if (mailing) return; mailing = true;
++    sendEmails(ctx).catch((e) => log.error(e, 'emails failed')).finally(() => { mailing = false; });
++  }, 3000);
+   // Every minute: flight updates, unpaid split fares, data retention (POPIA). Safe on several instances (advisory lock).
+   // Route lock deadlines (20 s answer, silent phones) must not wait for the 60 s jobs loop.
+   const routeLoop = setInterval(() => routeWatchTick(ctx).catch((e) => log.error(e, 'route watch failed')), 5000);
+   const jobsLoop = setInterval(() => backgroundTick(ctx).catch((e) => log.error(e, 'background jobs failed')), 60000);
+ 
+   await app.listen({ port: cfg.PORT, host: cfg.HOST });
+-  log.info(`FUO API on http://localhost:${cfg.PORT}  ·  docs at /docs  ·  payments=${ctx.gateway.name} sms=${ctx.sms.name} routing=${ctx.router.name} storage=${ctx.storage.name} push=${ctx.push.name} calls=${ctx.calls.name} flights=${ctx.flights.name} kyc=${ctx.kyc.name} payouts=${ctx.payouts.name} ai=${ctx.ai.name}`);
++  log.info(`FUO API on http://localhost:${cfg.PORT}  ·  docs at /docs  ·  payments=${ctx.gateway.name} sms=${ctx.sms.name} email=${ctx.email?.name ?? 'outbox'} routing=${ctx.router.name} storage=${ctx.storage.name} push=${ctx.push.name} calls=${ctx.calls.name} flights=${ctx.flights.name} kyc=${ctx.kyc.name} payouts=${ctx.payouts.name} ai=${ctx.ai.name}`);
+ 
+   const stop = async () => {
+-    clearInterval(dispatchLoop); clearInterval(notifyLoop); clearInterval(jobsLoop); clearInterval(routeLoop);
++    clearInterval(dispatchLoop); clearInterval(notifyLoop); clearInterval(emailLoop); clearInterval(jobsLoop); clearInterval(routeLoop);
+     await app.close(); await db.end(); redis.disconnect(); process.exit(0);
+   };
+   process.on('SIGTERM', stop); process.on('SIGINT', stop);
+diff --git a/apps/api/src/jobs.ts b/apps/api/src/jobs.ts
+index defc92f..0a3883d 100644
+--- a/apps/api/src/jobs.ts
++++ b/apps/api/src/jobs.ts
+@@ -4,7 +4,6 @@
+  */
+ import { paymentJobs } from './modules/payments/holds.js';
+ import { rewardJobs } from './modules/rewards/service.js';
+-import { sendEmails } from './modules/payments/receipts.js';
+ import type { Ctx } from './context.js';
+ import { many } from './db/pool.js';
+ import { getSetting } from './lib/settings.js';
+@@ -28,7 +27,7 @@ export async function backgroundTick(ctx: Ctx) {
+     try {
+       // Demand levels first: they are recalculated every 60 s and must not wait behind slower jobs.
+       const pricing = await demandTick(ctx).catch((e) => { ctx.log.error(e, 'demand job failed'); return { error: true }; });
+-      return { pricing, flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), silentDrivers: await dropSilent(ctx, SILENT_DRIVER_S), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), rewards: await rewardJobs(ctx), emails: await sendEmails(ctx) };
++      return { pricing, flights: await refreshFlights(ctx), splits: await expireSplits(ctx), getaway: await getawayTick(ctx), parcels: await watchParcels(ctx), lateDrivers: await lateWatch(ctx), silentDrivers: await dropSilent(ctx, SILENT_DRIVER_S), retention: await applyRetention(ctx), payments: await paymentJobs(ctx), rewards: await rewardJobs(ctx) };
+     } finally {
+       await c.query('SELECT pg_advisory_unlock($1)', [LOCK]);
+     }
+diff --git a/apps/api/src/modules/auth/service.ts b/apps/api/src/modules/auth/service.ts
+index a91568a..6011ea5 100644
+--- a/apps/api/src/modules/auth/service.ts
++++ b/apps/api/src/modules/auth/service.ts
+@@ -8,6 +8,7 @@ import { encrypt, decrypt } from '../../lib/crypto.js';
+ import { signOutDevices } from '../../lib/sessions.js';
+ import { audit } from '../../lib/audit.js';
+ import { notify } from '../../lib/notify.js';
++import { queueEmail } from '../email/outbox.js';
+ import { SignJWT, jwtVerify } from 'jose';
+ import type { IdProvider } from '../../providers/identity.js';
+ 
+@@ -37,7 +38,7 @@ export async function requestOtp(ctx: Ctx, phone: string, ip: string) {
+  * Sign-in code by email, for people who already have an account with that email. The code signs in to that account
+  * (the challenge carries the account's phone). The answer is the same whether or not the email is known, so nobody
+  * can use this to find out who has a FUO account: for an unknown email the challenge can never be passed.
+- * Only a confirmed address signs in (confirmed with the code sent to it, or by Apple/Google): an address typed into
++ * Only a verified address signs in (verified with the link sent to it, or by Apple/Google): an address typed into
+  * a profile is not proof that the account owns it.
+  */
+ export async function requestEmailOtp(ctx: Ctx, email: string, ip: string) {
+@@ -50,8 +51,8 @@ export async function requestEmailOtp(ctx: Ctx, email: string, ip: string) {
+     `INSERT INTO otp_challenges (phone, purpose, code_hash, expires_at, ip) VALUES ($1,'login',$2, now() + $3 * interval '1 second', $4) RETURNING id`,
+     [u?.phone ?? '', u ? hmac(ctx.cfg.OTP_PEPPER, `${u.phone}:${code}`) : randomToken(32), OTP_TTL_S, ip]);
+   if (u) {
+-    await ctx.db.query(`INSERT INTO email_outbox (user_id, to_email, subject, html) VALUES ($1,$2,$3,$4)`, [u.id, e, `Your FUO code: ${code}`,
+-      `<p>Your FUO sign-in code is <b style="font-size:20px;letter-spacing:3px">${code}</b>.</p><p>It expires in 5 minutes. FUO will never ask you for this code.</p>`]);
++    await queueEmail(ctx.db, { userId: u.id, to: e, subject: `Your FUO code: ${code}`, validForS: OTP_TTL_S,
++      html: `<p>Your FUO sign-in code is <b style="font-size:20px;letter-spacing:3px">${code}</b>.</p><p>It expires in 5 minutes. FUO will never ask you for this code.</p>` });
+   }
+   return { challengeId: ch!.id, expiresInS: OTP_TTL_S, sentTo: 'email' as const, ...(ctx.cfg.OTP_DEV_ECHO && u ? { devCode: code } : {}) };
+ }
+diff --git a/apps/api/src/modules/identity/profile.ts b/apps/api/src/modules/identity/profile.ts
+index 18ffca2..aef9c0e 100644
+--- a/apps/api/src/modules/identity/profile.ts
++++ b/apps/api/src/modules/identity/profile.ts
+@@ -20,6 +20,7 @@ import { signOutDevices } from '../../lib/sessions.js';
+ import type { Q } from '../../db/pool.js';
+ import { allow } from '../auth/service.js';
+ import { accountState, loadAccount, riderGate, womenEligibility } from './state.js';
++import { sendVerificationEmail } from '../email/verify.js';
+ 
+ export type ProfileGender = 'female' | 'male' | 'non_binary' | 'self_describe' | 'undisclosed';
+ export interface ProfileInput {
+@@ -71,17 +72,17 @@ export async function saveProfile(ctx: Ctx, user: AuthUser, p: ProfileInput) {
+     await audit(c, user, u.profile_completed_at ? 'profile.updated' : 'profile.completed', 'user', user.id, { country: p.country.toUpperCase() });
+     return accountView(ctx, c, user.id);
+   });
+-  if (emailChanged) await sendEmailCode(ctx, user.id);
++  if (emailChanged) await sendVerificationEmail(ctx, user.id);
+   return view;
+ }
+ 
+-// ---------- Email address: a way to sign in only once confirmed ----------
+-const EMAIL_CODE_S = 1800;
++// ---------- Email address: a way to sign in only once verified ----------
+ 
+ /**
+  * Puts an email address on the account. An address another account has confirmed is refused (accounts are never
+  * merged by email). An address nobody has confirmed belongs to no one yet: it moves to this account, so a person cannot
+- * be locked out of their own address. A new address is unconfirmed until the code sent to it is entered.
++ * be locked out of their own address. A new address is unconfirmed until the button in the email sent to it is used
++ * (modules/email/verify.ts).
+  * Returns true when the address changed.
+  */
+ export async function setEmail(q: Q, userId: string, email: string) {
+@@ -96,40 +97,11 @@ export async function setEmail(q: Q, userId: string, email: string) {
+   return true;
+ }
+ 
+-/** Sends a 6-digit code to the account's unconfirmed email address. */
+-export async function sendEmailCode(ctx: Ctx, userId: string) {
+-  const u = await one(ctx.db, 'SELECT email, email_verified_at FROM users WHERE id = $1', [userId]);
+-  if (!u?.email) throw badRequest('no_email', 'Add an email address to your profile first');
+-  if (u.email_verified_at) return { sentTo: 'email' as const, alreadyConfirmed: true };
+-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+-  const k = `email:code:${userId}`;
+-  await ctx.redis.multi().set(k, JSON.stringify({ email: u.email, h: hmac(ctx.cfg.OTP_PEPPER, `${userId}:${u.email}:${code}`) }), 'EX', EMAIL_CODE_S)
+-    .del(`${k}:tries`).exec();
+-  await ctx.db.query('INSERT INTO email_outbox (user_id, to_email, subject, html) VALUES ($1,$2,$3,$4)', [userId, u.email, `Confirm your email for FUO: ${code}`,
+-    `<p>Your code to confirm this email for your FUO account is <b style="font-size:20px;letter-spacing:3px">${code}</b>.</p><p>It expires in 30 minutes. If you did not add this email to a FUO account, you can ignore this message.</p>`]);
+-  return { sentTo: 'email' as const, expiresInS: EMAIL_CODE_S, ...(ctx.cfg.OTP_DEV_ECHO ? { devCode: code } : {}) };
+-}
+-
+-export async function requestEmailCode(ctx: Ctx, user: AuthUser) {
+-  if (!(await allow(ctx, `emailcode:${user.id}`, 3, 600))) throw tooMany('Too many codes requested. Wait 10 minutes.');
+-  return sendEmailCode(ctx, user.id);
+-}
+-
+-export async function confirmEmail(ctx: Ctx, user: AuthUser, code: string) {
+-  const k = `email:code:${user.id}`;
+-  const raw = await ctx.redis.get(k);
+-  if (!raw) throw badRequest('code_expired', 'That code has expired. Ask for a new one.');
+-  const c = JSON.parse(raw) as { email: string; h: string };
+-  // Tries are counted in one Redis step, so codes sent together cannot get more than 5 checks.
+-  const tries = await ctx.redis.incr(`${k}:tries`);
+-  if (tries === 1) await ctx.redis.expire(`${k}:tries`, EMAIL_CODE_S);
+-  if (tries > 5) { await ctx.redis.del(k); throw tooMany('Too many wrong codes. Ask for a new one.'); }
+-  if (!safeEqualHex(c.h, hmac(ctx.cfg.OTP_PEPPER, `${user.id}:${c.email}:${code}`))) throw badRequest('wrong_code', 'That code is not right.');
+-  await ctx.redis.del(k, `${k}:tries`);
+-  const r = await ctx.db.query('UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 AND email = $2', [user.id, c.email]);
+-  if (!r.rowCount) throw badRequest('email_changed', 'The email on your account changed after the code was sent. Ask for a new code.');
+-  await audit(ctx.db, user, 'account.email_confirmed', 'user', user.id);
+-  return { email: c.email, confirmed: true };
++/** "Send the email again" in the app. */
++export async function requestVerificationEmail(ctx: Ctx, user: AuthUser) {
++  const sent = await sendVerificationEmail(ctx, user.id);
++  if (!sent) throw tooMany('We have sent several emails already. Check your spam folder, or try again in an hour.');
++  return sent;
+ }
+ 
+ /** What GET /v1/me adds: the profile fields, the account state and the FUO Women answer. */
+diff --git a/apps/api/src/modules/identity/routes.ts b/apps/api/src/modules/identity/routes.ts
+index f76ea24..efd304c 100644
+--- a/apps/api/src/modules/identity/routes.ts
++++ b/apps/api/src/modules/identity/routes.ts
+@@ -48,12 +48,9 @@ export function identityRoutes(app: FastifyInstance, ctx: Ctx) {
+     body: z.object({ challengeId: z.string().uuid(), code: z.string().regex(/^\d{6}$/) }) },
+   ({ user, body }) => pf.confirmPhoneChange(ctx, user, body.challengeId, body.code));
+ 
+-  route(app, ctx, { method: 'POST', url: '/v1/me/email/code', tags: ['Me'], summary: 'Send a code to confirm my email (also sent when the email changes). Only a confirmed email can sign in',
+-    rateLimit: { max: 5, timeWindow: '1 hour' } },
+-  ({ user }) => pf.requestEmailCode(ctx, user));
+-  route(app, ctx, { method: 'POST', url: '/v1/me/email/verify', tags: ['Me'], summary: 'Confirm my email with the code sent to it',
+-    body: z.object({ code: z.string().regex(/^\d{6}$/) }), rateLimit: { max: 10, timeWindow: '15 minutes' } },
+-  ({ user, body }) => pf.confirmEmail(ctx, user, body.code));
++  route(app, ctx, { method: 'POST', url: '/v1/me/email/verification', tags: ['Me'],
++    summary: 'Send the "Verify your email" email again (also sent when the email changes). The button in it verifies; only a verified email can sign in' },
++  ({ user }) => pf.requestVerificationEmail(ctx, user));
+ 
+   route(app, ctx, { method: 'POST', url: '/v1/me/devices', tags: ['Me'], summary: 'Register this phone for push notifications',
+     body: z.object({ platform: z.enum(['android', 'ios', 'web']), pushToken: z.string().max(300).nullish(), label: z.string().max(80).optional() }) },
+diff --git a/apps/api/src/modules/payments/receipts.ts b/apps/api/src/modules/payments/receipts.ts
+index 87d146c..7a243ca 100644
+--- a/apps/api/src/modules/payments/receipts.ts
++++ b/apps/api/src/modules/payments/receipts.ts
+@@ -13,6 +13,7 @@ import { rands } from '../../lib/money.js';
+ import { getSetting } from '../../lib/settings.js';
+ import { audit } from '../../lib/audit.js';
+ import { drawLogo } from '../../lib/brand.js';
++import { queueEmail } from '../email/outbox.js';
+ 
+ const KIND_TITLE: Record<string, string> = { trip: 'Trip receipt', additional_payment: 'Payment confirmation', refund: 'Refund confirmation', cancellation_fee: 'Cancellation fee receipt' };
+ const STATUS_TEXT: Record<string, string> = { succeeded: 'Paid', partially_paid: 'Part paid', refund_pending: 'Refund pending', refunded: 'Fully refunded', partially_refunded: 'Partially refunded', disputed: 'Disputed', chargeback: 'Chargeback', pending: 'Pending', failed: 'Failed' };
+@@ -169,25 +170,8 @@ export async function emailReceipt(ctx: Ctx, user: AuthUser, number: string) {
+   if (!u?.email) throw badRequest('no_email', 'Add an email address to your profile first');
+   const n = Number((await one(ctx.db, `SELECT count(*) n FROM email_outbox WHERE user_id = $1 AND created_at > now() - interval '1 hour'`, [user.id]))!.n);
+   if (n >= 10) throw tooMany('You can email up to 10 receipts an hour');
+-  const row = await one(ctx.db, `INSERT INTO email_outbox (user_id, to_email, subject, html) VALUES ($1,$2,$3,$4) RETURNING id`,
+-    [user.id, u.email, `${r.data.title} ${r.data.number}`, receiptHtml(r.data, ctx.cfg.PUBLIC_URL)]);
++  const outboxId = await queueEmail(ctx.db, { userId: user.id, to: u.email, subject: `${r.data.title} ${r.data.number}`, html: receiptHtml(r.data, ctx.cfg.PUBLIC_URL) });
+   await ctx.db.query('UPDATE receipts SET emailed_at = now() WHERE id = $1', [r.id]);
+   await audit(ctx.db, user, 'receipt.emailed', 'receipt', r.id, {});
+-  return { queued: true, to: u.email.replace(/^(.).*(@.*)$/, '$1•••$2'), outboxId: row!.id };
+-}
+-
+-/** Email worker: postmark sends; 'outbox' leaves mail queued (development: read it in email_outbox). */
+-export async function sendEmails(ctx: Ctx) {
+-  if (ctx.cfg.EMAIL_PROVIDER !== 'postmark' || !ctx.cfg.POSTMARK_TOKEN) return 0;
+-  const rows = await many(ctx.db, `SELECT * FROM email_outbox WHERE status = 'queued' ORDER BY created_at LIMIT 20`);
+-  for (const m of rows) {
+-    try {
+-      const res = await fetch('https://api.postmarkapp.com/email', { method: 'POST', headers: { 'X-Postmark-Server-Token': ctx.cfg.POSTMARK_TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' },
+-        body: JSON.stringify({ From: ctx.cfg.EMAIL_FROM, To: m.to_email, Subject: m.subject, HtmlBody: m.html, MessageStream: 'outbound' }) });
+-      const j: any = await res.json();
+-      await ctx.db.query(`UPDATE email_outbox SET status = $2, provider_ref = $3, error = $4, sent_at = CASE WHEN $2 = 'sent' THEN now() END WHERE id = $1`,
+-        [m.id, res.ok ? 'sent' : 'failed', j?.MessageID ?? null, res.ok ? null : j?.Message ?? `HTTP ${res.status}`]);
+-    } catch (e) { await ctx.db.query(`UPDATE email_outbox SET status = 'failed', error = $2 WHERE id = $1`, [m.id, (e as Error).message]); }
+-  }
+-  return rows.length;
++  return { queued: true, to: u.email.replace(/^(.).*(@.*)$/, '$1•••$2'), outboxId };
+ }
+diff --git a/apps/api/src/modules/users/routes.ts b/apps/api/src/modules/users/routes.ts
+index 89e60a6..e04b71a 100644
+--- a/apps/api/src/modules/users/routes.ts
++++ b/apps/api/src/modules/users/routes.ts
+@@ -11,7 +11,8 @@ import { evaluate, myReferral } from '../payments/promos.js';
+ import { LANGUAGES } from '../../providers/ai.js';
+ import { requireUpload, removeStored } from '../uploads/service.js';
+ import { audit } from '../../lib/audit.js';
+-import { accountView, setEmail, sendEmailCode } from '../identity/profile.js';
++import { accountView, setEmail } from '../identity/profile.js';
++import { sendVerificationEmail } from '../email/verify.js';
+ 
+ /** What a rider can tell the driver before pickup. */
+ export const AccessNeeds = z.object({
+@@ -78,9 +79,9 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
+     }
+     await ctx.db.query(`UPDATE users SET full_name = coalesce($2, full_name), locale = coalesce($3, locale), gender = coalesce($4, gender) WHERE id = $1`,
+       [user.id, b.fullName ?? null, b.locale ?? null, b.gender ?? null]);
+-    // A new email is not a way to sign in until the code sent to it is entered (POST /v1/me/email/verify).
++    // A new email is not a way to sign in until the button in the email sent to it is used.
+     const email = b.email;
+-    if (email && await tx(ctx.db, (c) => setEmail(c, user.id, email))) await sendEmailCode(ctx, user.id);
++    if (email && await tx(ctx.db, (c) => setEmail(c, user.id, email))) await sendVerificationEmail(ctx, user.id);
+     if (b.chatLang !== undefined) await ctx.db.query('UPDATE users SET chat_lang = $2 WHERE id = $1', [user.id, b.chatLang]);
+     if (b.access) {
+       // Only the needs that are switched on are kept.
+diff --git a/apps/api/test/helpers.ts b/apps/api/test/helpers.ts
+index 8f3313a..9835e97 100644
+--- a/apps/api/test/helpers.ts
++++ b/apps/api/test/helpers.ts
+@@ -59,7 +59,7 @@ export async function setup(opts: { launchOffer?: boolean; riderVerification?: b
+       .setAudience(opts.aud ?? (provider === 'apple' ? 'co.fuo.app' : 'fuo-google-client'))
+       .setIssuedAt().setExpirationTime('5m').sign(opts.key ?? idKeys.privateKey);
+   const ctx: Ctx = {
+-    cfg, db, redis, sms, gateway: new MockGateway(), router: new StraightLineRouter(),
++    cfg, db, redis, sms, email: null, gateway: new MockGateway(), router: new StraightLineRouter(),
+     storage, push, whatsapp: null, calls, flights: new MockFlights(() => new Date(clock.t)), kyc: new MockKyc(), payouts: new ManualPayouts(), ai: new RulesAi(), idp,
+     log: { info: () => {}, warn: () => {}, error: (...a: any[]) => console.error(...a) },
+     publish: async (channel, event) => { events.push({ channel, event }); await redis.publish(channel, JSON.stringify(event)); },
+diff --git a/apps/api/test/onboarding.test.ts b/apps/api/test/onboarding.test.ts
+index 2f91462..f350881 100644
+--- a/apps/api/test/onboarding.test.ts
++++ b/apps/api/test/onboarding.test.ts
+@@ -19,9 +19,9 @@ describe('sign-in code by email', () => {
+   it('signs in to the account that owns the email', async () => {
+     const r = await t.otpLogin('+27825550801', { fullName: 'Naledi Khumalo' });
+     await t.call('PATCH', '/v1/me', r.accessToken, { email: 'naledi@example.com' });
+-    // An address signs in only after its owner confirms it with the code sent to it.
+-    const c = await t.call('POST', '/v1/me/email/code', r.accessToken);
+-    expect((await t.call('POST', '/v1/me/email/verify', r.accessToken, { code: c.body.devCode })).status).toBe(200);
++    // An address signs in only after its owner presses the button in the email sent to it.
++    const link = new URL((await t.call('POST', '/v1/me/email/verification', r.accessToken)).body.devUrl);
++    expect((await t.app.inject({ method: 'POST', url: link.pathname + link.search })).statusCode).toBe(303);
+     const a = await t.call('POST', '/v1/auth/otp/request', null, { email: 'Naledi@Example.com' });
+     expect(a.status).toBe(200);
+     expect(a.body.sentTo).toBe('email');
+diff --git a/apps/mobile/src/app/account.tsx b/apps/mobile/src/app/account.tsx
+index ed8302c..46dd627 100644
+--- a/apps/mobile/src/app/account.tsx
++++ b/apps/mobile/src/app/account.tsx
+@@ -54,7 +54,7 @@ export default function Account() {
+         {[
+           ...(!me?.identity?.badge && me?.accountState !== 'pending_manual_review' ? [['/verify-identity', 'Verify your identity']] : []),
+           ['/about-you', 'Personal details'], ['/change-phone', 'Change mobile number'],
+-          ...(me?.email && me.email_verified === false ? [['/confirm-email', 'Confirm your email']] : []),
++          ...(me?.email && me.email_verified === false ? [['/confirm-email', 'Verify your email']] : []),
+           ...(me?.women && !me.women.eligible && me.women.reason !== 'market' ? [['/women-review', 'FUO Women: confidential review']] : []),
+           ['/places', 'Saved places'], ['/favourites', 'Favourite drivers'], ['/splits', 'Split fares'], ['/help', 'Help and lost items'], ['/alerts', 'FUO alerts'],
+           ...(me?.roles.includes('driver') ? [['/driver-setup', 'Vehicle, documents and payouts'], ['/network', 'FUO Network']] : []),
+diff --git a/apps/mobile/src/session.tsx b/apps/mobile/src/session.tsx
+index 71c8e30..9101fba 100644
+--- a/apps/mobile/src/session.tsx
++++ b/apps/mobile/src/session.tsx
+@@ -1,14 +1,15 @@
+ import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
++import { AppState } from 'react-native';
+ import { router } from 'expo-router';
+ import { api, clearTokens, loadTokens, saveTokens, setSignedOutHandler, store } from './api';
+-import { connect, disconnect } from './realtime';
++import { connect, disconnect, subscribe } from './realtime';
+ import { registerForPush } from './push';
+ import { cacheContacts } from './sos';
+ import { stopBackgroundLocation } from './bglocation';
+ 
+ export interface Me { id: string; phone: string; full_name: string; gender: string; locale: string; id_verified: boolean; gender_verified: boolean; roles: string[]; wait_until_inside: boolean; women_only_pref: boolean;
+   chat_lang?: string | null; access_needs?: { blind?: boolean; guideDog?: boolean; hearing?: boolean }; email?: string | null; photoUrl?: string | null;
+-  /** Only a confirmed email can be used to sign in (POST /v1/me/email/code, then /v1/me/email/verify). */
++  /** Only a verified email can be used to sign in. The button in the email from POST /v1/me/email/verification verifies it. */
+   email_verified?: boolean;
+   /** Decided by the server (GET /v1/me); the app only shows it. */
+   accountState?: AccountState; canBook?: boolean;
+@@ -62,5 +63,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
+     loadTokens().then((has) => (has ? reload() : undefined)).finally(() => setReady(true));
+   }, [reload]);
+ 
++  useEffect(() => {
++    // The email is verified outside the app, with the button in the email. Until it is, look again when the person comes back
++    // to the app and when the server says so, so every screen shows it straight away.
++    const look = () => {
++      const m = meRef.current;
++      if (m?.email && m.email_verified === false) api<Me>('GET', '/v1/me').then((u) => { if (meRef.current?.id === u.id) setMe(u); }).catch(() => {});
++    };
++    const back = AppState.addEventListener('change', (s) => { if (s === 'active') look(); });
++    const live = subscribe((ev) => { if (ev?.type === 'email_verified' || ev?.type === 'reconnected') look(); });
++    return () => { back.remove(); live(); };
++  }, []);
++
+   return <Ctx.Provider value={{ ready, me, mode, setMode, signIn, signOut, reload }}>{children}</Ctx.Provider>;
+ }
+diff --git a/apps/website/index.html b/apps/website/index.html
+index ba654d9..52b1d32 100644
+--- a/apps/website/index.html
++++ b/apps/website/index.html
+@@ -728,6 +728,11 @@ const LEGAL={
+   <li>FUO may pause or cancel a reward if it finds fraud, rider-driver collusion or more than one account per person.</li></ol>
+   <p>Pre-registering on this website means we message you as soon as the app opens. Places go to the first 1,000 riders who verify their ID in the app, and the rules shown in the app when you join are the ones that apply.</p>`]};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){e.preventDefault();const [t,h]=LEGAL[b.dataset.d];openDlg(t,h)}});
++// The Privacy Policy and Terms links in FUO's emails open here: https://www.myfuo.com/#privacy and /#terms
++const legalLink=()=>['#privacy','#terms'].includes(location.hash)&&location.hash.slice(1);
++const openLegalLink=()=>{const k=legalLink();if(k)openDlg(...LEGAL[k])};
++addEventListener('hashchange',openLegalLink);openLegalLink();
++dlg.addEventListener('close',()=>{if(legalLink())history.replaceState(null,'',location.pathname+location.search)});
+ 
+ // ---------- newsroom: edit news.json to add a story (newest first) ----------
+ const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'});

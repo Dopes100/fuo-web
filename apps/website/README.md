@@ -3,13 +3,7 @@
 Static site: `index.html`, `account.html`, `news.json`, `img/` and `vendor/leaflet/`. No build step; serve the folder with any web server.
 
 ## Email verification
-The "Verify your email" email is finished, and its code is in this repository. **Start with the guide: [docs/EMAIL_VERIFICATION.md](../../docs/EMAIL_VERIFICATION.md).** It explains how everything works and how to switch sending on.
-
-| What | Where |
-| --- | --- |
-| The email's design and pictures | [`apps/api/emails/`](../api/emails/) |
-| The code that sends it, and the page its button opens | [`apps/api/src/modules/email/`](../api/src/modules/email/) |
-| The screen in the app | [`apps/mobile/src/app/confirm-email.tsx`](../mobile/src/app/confirm-email.tsx) |
+The "Verify your email" email is finished. **All its code is in one folder: [`email-verification/`](../../email-verification/).** The guide, [docs/EMAIL_VERIFICATION.md](../../docs/EMAIL_VERIFICATION.md), explains how it works and how to switch sending on.
 
 It runs on the FUO server, not in this folder: everything here is public, and the email account's secret token must never be. The website's part is keeping the two links under [Privacy and Terms links](#privacy-and-terms-links) working.
 
