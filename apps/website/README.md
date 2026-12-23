@@ -2,6 +2,17 @@
 
 Static site: `index.html`, `account.html`, `news.json`, `img/` and `vendor/leaflet/`. No build step; serve the folder with any web server.
 
+## Email verification
+The "Verify your email" email is finished, and its code is in this repository. **Start with the guide: [docs/EMAIL_VERIFICATION.md](../../docs/EMAIL_VERIFICATION.md).** It explains how everything works and how to switch sending on.
+
+| What | Where |
+| --- | --- |
+| The email's design and pictures | [`apps/api/emails/`](../api/emails/) |
+| The code that sends it, and the page its button opens | [`apps/api/src/modules/email/`](../api/src/modules/email/) |
+| The screen in the app | [`apps/mobile/src/app/confirm-email.tsx`](../mobile/src/app/confirm-email.tsx) |
+
+It runs on the FUO server, not in this folder: everything here is public, and the email account's secret token must never be. The website's part is keeping the two links under [Privacy and Terms links](#privacy-and-terms-links) working.
+
 ## Connect it to the FUO server
 Set `const API=''` near the end of `index.html` to the server address (for example `https://api.example.com`).
 While it is empty, the forms tell visitors honestly that nothing was sent, and the assistant uses its built-in answers.

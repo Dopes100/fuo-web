@@ -72,6 +72,10 @@ Run `npm run doctor` first and send its output. Common causes:
 
 `POST /v1/prelaunch/signups` stores driver, rider and partner pre-registrations in `prelaunch_signups`. Admin endpoints give counts, a list, CSV export and deletion. The website brief, with page layouts and images, is in [docs/website/index.html](docs/website/index.html). Add the website's address to `CORS_ORIGINS`.
 
+## Email verification
+
+[docs/EMAIL_VERIFICATION.md](docs/EMAIL_VERIFICATION.md) explains the "Verify your email" email, its button and the page it opens, and how to switch sending on. No email goes out until an email service is connected.
+
 ## Mobile app (riders and drivers)
 
 To build an Android APK, follow [docs/ANDROID_BUILD.md](docs/ANDROID_BUILD.md). An APK needs an HTTPS API address and a Google Maps Android key.
