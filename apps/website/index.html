@@ -96,6 +96,20 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--olive);b
 .strip{background:var(--gold);color:#1E1B15;padding:16px max(5vw,16px);text-align:center;font-weight:600}
 .strip b{font-weight:800}
 
+/* Compact iPhone 18 Pro campaign video */
+.promo{padding-block:clamp(48px,6vw,80px);background:var(--bg)}
+.promo-card{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:clamp(28px,5vw,64px);align-items:center;padding:clamp(22px,4vw,48px);border:1px solid var(--line);border-radius:28px;background:var(--card)}
+.promo-copy{max-width:46ch}
+.promo-eye{color:var(--olive);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.promo h2{margin-top:12px;font-size:clamp(32px,4vw,48px)}
+.promo .lead{font-size:16px}
+.promo-note{margin-top:14px;color:var(--mute);font-size:13px;line-height:1.5}
+.promo .btn{margin-top:24px}
+.promo-media{position:relative;width:100%;aspect-ratio:9/16;max-height:min(72vh,680px);overflow:hidden;border-radius:18px;background:var(--card);justify-self:center}
+.promo-video{display:block;width:100%;height:100%;object-fit:contain;background:var(--card)}
+@media(max-width:860px){.promo-card{grid-template-columns:minmax(0,1fr)}.promo-copy{max-width:60ch}}
+@media(max-width:520px){.promo{padding-block:36px}.promo-card{gap:22px;padding:20px;border-radius:22px}.promo h2{font-size:clamp(30px,9vw,40px)}.promo-media{border-radius:14px}.promo .btn{width:100%;margin-top:20px}}
+
 /* ride classes */
 .feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px;margin-top:64px}
 .feats div{border-top:2px solid #4A4535;padding-top:14px}
@@ -259,8 +273,6 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}.reveal.in-view{opacity:1;transform:none}
 }
 .svc,.how article,.nc{cursor:default}.nc{cursor:pointer}
-<<<<<<< HEAD
-=======
 .totop{display:inline-flex;align-items:center;gap:8px;color:#E3D9B8;background:none;border:1px solid #34302A;border-radius:99px;padding:8px 14px;font:600 13px Inter,sans-serif;cursor:pointer;text-decoration:none}
 .totop:hover{border-color:var(--gold);color:#fff}
 /* founding riders offer (R150) */
@@ -341,7 +353,6 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 @media(max-width:900px){.dw-card{grid-template-columns:minmax(0,1fr)}.dw-duo{width:min(280px,72%)}}
 @media(max-width:520px){.dw h2{font-size:clamp(28px,8.6vw,38px)}.dw-btns .btn{width:100%}.dw-seal{width:88px;height:88px;right:-16%}.dw-seal b{font-size:28px}.dw-seal span{font-size:10px}}
 @media(max-width:520px){.rw-box{padding:16px 18px}.rw-nums{grid-template-columns:minmax(0,1fr);gap:4px}.rw-nums div{display:flex;align-items:baseline;gap:12px;padding:0;border:0}.rw-nums strong{min-width:2.9em}.rw-nums span{font-size:15px}.rw-cta{padding:20px}.rw-cta .btn{width:100%}.rw-art{padding-bottom:84px}.rw-art .phone{width:48%}}
->>>>>>> upstream/main
 </style>
 </head>
 <body>
@@ -391,6 +402,21 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 </section>
 
 <div class="strip">Launch offer for drivers: <b>keep 90%</b> of every fare on your first 20 rides, then 80%. Tips are always 100% yours.</div>
+
+<section class="band promo" aria-labelledby="promo-title"><div class="in promo-card">
+  <div class="promo-copy">
+    <p class="promo-eye">FUO Special Announcement</p>
+    <h2 id="promo-title">Stand a chance to win an iPhone 18 Pro.</h2>
+    <p class="lead">Pre-register free by 31 January 2027 for a chance to win. One iPhone 18 Pro is offered in the rider draw and one in the driver draw.</p>
+    <p class="promo-note">For people aged 18 and over in South Africa and Zimbabwe. Winners are drawn by 7 February 2027 and contacted by phone. <button class="fl" type="button" data-d="draw">Read the campaign rules</button></p>
+    <a class="btn" href="#top" id="promo-cta">Pre-register to enter</a>
+  </div>
+  <div class="promo-media">
+    <video class="promo-video" autoplay muted playsinline loop preload="auto" poster="img/iphone18pro.webp" aria-label="FUO iPhone 18 Pro promotional announcement">
+      <source src="assets/videos/FUO_iPhone18Pro_Draw_20s.mp4" type="video/mp4">
+    </video>
+  </div>
+</div></section>
 
 <section class="band rw" id="founding-riders" aria-labelledby="rwh"><div class="in">
   <div class="rw-card">
@@ -673,6 +699,7 @@ function setRole(r){role=r;$('t-ride').setAttribute('aria-selected',r==='rider')
 $('t-ride').onclick=()=>setRole('rider');$('t-drive').onclick=()=>setRole('driver');
 $('drv').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
 $('cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
+$('promo-cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
 $('rwgo').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
 $('dwride').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
 $('dwdrive').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
