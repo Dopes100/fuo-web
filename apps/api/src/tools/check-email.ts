@@ -20,7 +20,7 @@ async function main() {
   const email = verificationEmail(cfg, 'Tendai', `${cfg.PUBLIC_URL}/verify-email?token=sample`, new Date());
   if (to === '--save') { writeFileSync(file!, email.html); console.log(`Saved. Open ${file} in a browser.`); return; }
   const service = createEmail(cfg);
-  if (!service) { console.error('EMAIL_PROVIDER is "outbox", so nothing is sent. Set EMAIL_PROVIDER=postmark, POSTMARK_TOKEN and EMAIL_FROM first (docs/EMAIL_VERIFICATION.md).'); process.exit(1); }
+  if (!service) { console.error('EMAIL_PROVIDER is "outbox", so nothing is sent. Configure EMAIL_PROVIDER=resend (RESEND_API_KEY) or postmark (POSTMARK_TOKEN), plus EMAIL_FROM (docs/EMAIL_VERIFICATION.md).'); process.exit(1); }
   const r = await service.send({ to, ...email });
   if (!r.ok) { console.error(`NOT SENT. ${service.name} said: ${r.error}`); process.exit(1); }
   console.log(`SENT to ${to} from ${cfg.EMAIL_FROM} (${service.name} reference ${r.ref}). Now open it on a phone and a computer.`);

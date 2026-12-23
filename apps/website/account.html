@@ -235,8 +235,8 @@ dialog::backdrop{background:rgba(20,18,14,.6)}
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script>
-// The FUO server address. Same value as in index.html, e.g. 'https://api.myfuo.com'. Empty: sign-in is switched off.
-const API='';
+// The FUO server address. Keep this in sync with index.html.
+const API='https://api.myfuo.com';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'R'+(c/100).toFixed(2);

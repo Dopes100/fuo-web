@@ -52,9 +52,10 @@ const Env = z.object({
   PAYSTACK_SECRET_KEY: z.string().optional(),
   MOCK_WEBHOOK_SECRET: z.string().default('dev-only-mock-webhook-secret'),
 
-  // Emails (verification, sign-in codes, receipts): outbox (kept in the database, not sent) | postmark
-  EMAIL_PROVIDER: z.enum(['outbox', 'postmark']).default('outbox'),
+  // Emails (verification, sign-in codes, receipts): outbox (kept, not sent) | postmark | resend
+  EMAIL_PROVIDER: z.enum(['outbox', 'postmark', 'resend']).default('outbox'),
   POSTMARK_TOKEN: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
   /** Who the emails come from. The domain must be verified with the email service. */
   EMAIL_FROM: z.string().default('FUO <no-reply@myfuo.com>'),
   // FUO's official social pages. An icon shows at the bottom of an email only when its address is set.

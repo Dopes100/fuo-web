@@ -100,7 +100,7 @@ CONSOLE_DOMAIN=$domain
 NODE_ENV=development
 PORT=8080
 PUBLIC_URL=https://$domain
-CORS_ORIGINS=https://$domain,https://fuo.co.za,https://www.fuo.co.za
+CORS_ORIGINS=https://$domain,https://myfuo.com,https://www.myfuo.com
 # The API sits behind Caddy on Docker's private network.
 TRUST_PROXY=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 

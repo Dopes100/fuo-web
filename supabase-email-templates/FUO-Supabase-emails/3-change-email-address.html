@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>Confirm your new email for FUO</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:0;width:100%}
+img{border:0;outline:none;text-decoration:none}
+@media screen{
+.f{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif !important}
+.btn:hover{background-color:#D8C588 !important}
+}
+@media only screen and (max-width:640px){
+.edge{padding:28px 12px 40px !important}
+.body{padding:32px 24px 32px !important}
+.h1{font-size:31px !important;line-height:36px !important}
+.logo{padding-bottom:24px !important}
+}
+</style>
+<style>
+:root{color-scheme:light only;supported-color-schemes:light only}
+a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important}
+[data-ogsc] .btn{color:#1E1B15 !important}
+[data-ogsb] .btn{background-color:#CDB877 !important}
+</style>
+</head>
+<body style="margin:0;padding:0;width:100%;background-color:#F6F4EE;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">Confirm the new email address for your FUO account. The link expires in 1 hour.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F6F4EE" style="background-color:#F6F4EE">
+<tr>
+<td style="font-size:1px;line-height:1px">&nbsp;</td>
+<td class="edge" width="600" style="width:600px;padding:44px 20px 56px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+
+<!-- the official FUO logo -->
+<tr><td class="logo" align="center" style="padding:0 0 32px">
+<a href="https://www.myfuo.com" target="_blank" style="text-decoration:none"><img src="https://www.myfuo.com/img/email/fuo-logo.png" width="130" height="36" alt="FUO" style="display:block;margin:0 auto;width:130px;height:36px;border:0;color:#78725A;font-family:Arial,sans-serif;font-size:26px;line-height:36px;font-weight:bold;text-align:center"></a>
+</td></tr>
+
+<!-- the message -->
+<tr><td bgcolor="#FFFFFF" style="background-color:#FFFFFF;border-radius:24px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" bgcolor="#ECEAE5" style="background-color:#ECEAE5;border-radius:24px 24px 0 0;font-size:0;line-height:0"><img src="https://www.myfuo.com/img/email/banner.jpg" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:24px 24px 0 0"></td></tr>
+<tr><td class="body f" style="padding:44px 48px 44px;font-family:Arial,Helvetica,sans-serif;color:#1E1B15">
+<h1 class="h1 f" style="margin:0 0 24px;font-family:Arial,Helvetica,sans-serif;font-size:38px;line-height:42px;font-weight:900;letter-spacing:-1px;color:#1E1B15">Confirm your new&nbsp;email</h1>
+<p class="f" style="margin:0 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:28px;font-weight:600;color:#1E1B15">Hi {{ printf "%.30s" (or .Data.first_name .Data.full_name .Data.name "there") }},</p>
+<p class="f" style="margin:0 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:17px;line-height:27px;color:#68624F">You asked to change the email address on your FUO&nbsp;account.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="f" align="center" bgcolor="#F6F4EE" style="padding:20px 16px;background-color:#F6F4EE;border-radius:16px;font-family:Arial,Helvetica,sans-serif">
+{{ if .Email }}<p class="f" style="margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#68624F;text-align:left">Your email now<br><a class="f" href="mailto:{{ .Email }}" style="font-family:Arial,Helvetica,sans-serif;color:#1E1B15;font-weight:600;text-decoration:none;word-break:break-all">{{ .Email }}</a></p>
+{{ end }}<p class="f" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#68624F;text-align:left">Your new email<br><a class="f" href="mailto:{{ .NewEmail }}" style="font-family:Arial,Helvetica,sans-serif;color:#1E1B15;font-weight:600;text-decoration:none;word-break:break-all">{{ .NewEmail }}</a></p>
+</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="28" style="height:28px;font-size:0;line-height:0">&nbsp;</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#CDB877" style="background-color:#CDB877;border-radius:99px;mso-padding-alt:17px 24px"><a class="btn f" href="{{ .ConfirmationURL }}" target="_blank" style="display:block;padding:17px 24px;mso-padding-alt:0;background-color:#CDB877;border-radius:99px;color:#1E1B15;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:24px;font-weight:700;text-align:center;text-decoration:none">Confirm the change</a></td></tr></table>
+<p class="f" style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#68624F;text-align:center">This link expires in 1 hour.<br>If both addresses get this email, press the button in each&nbsp;one.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:32px 0 24px;font-size:0;line-height:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" bgcolor="#E2DDD0" style="height:1px;background-color:#E2DDD0;font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr></table>
+<p class="f" style="margin:0 0 4px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#68624F">Button not working? Use this link:</p>
+<p class="f" style="margin:0 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;word-break:break-all"><a class="f" href="{{ .ConfirmationURL }}" target="_blank" style="font-family:Arial,Helvetica,sans-serif;color:#1E1B15;text-decoration:underline;word-break:break-all">{{ .ConfirmationURL }}</a></p>
+<p class="f" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#68624F">Didn&rsquo;t ask for this? Don&rsquo;t press the button, and <a class="f" href="https://www.myfuo.com/#support" target="_blank" style="font-family:Arial,Helvetica,sans-serif;color:#68624F;text-decoration:underline">contact us</a>.</p>
+</td></tr>
+</table>
+</td></tr>
+
+<!-- footer -->
+<tr><td class="f" align="center" style="padding:28px 16px 0;font-family:Arial,Helvetica,sans-serif">
+<p class="f" style="margin:0 0 10px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;font-weight:700"><a class="f" href="https://www.myfuo.com" target="_blank" style="font-family:Arial,Helvetica,sans-serif;color:#1E1B15;text-decoration:none">www.myfuo.com</a></p>
+<p class="f" style="margin:0 0 10px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:24px;color:#68624F"><a class="f" href="https://www.myfuo.com/#privacy" target="_blank" style="font-family:Arial,Helvetica,sans-serif;color:#68624F;text-decoration:underline">Privacy Policy</a> &nbsp;&middot;&nbsp; <a class="f" href="https://www.myfuo.com/#terms" target="_blank" style="font-family:Arial,Helvetica,sans-serif;color:#68624F;text-decoration:underline">Terms &amp; Conditions</a></p>
+<p class="f" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#68624F">&copy; FUO Technologies. All rights reserved.</p>
+</td></tr>
+
+</table>
+</td>
+<td style="font-size:1px;line-height:1px">&nbsp;</td>
+</tr>
+</table>
+</body>
+</html>

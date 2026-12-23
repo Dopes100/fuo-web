@@ -50,7 +50,7 @@ A copy of all of these is in one folder, [`email-verification/`](../email-verifi
 | `apps/api/src/modules/email/page.ts`, `routes.ts` | The pages behind the button, one for the app and one for the website, in three states: ask, verified, link no longer works |
 | `apps/api/src/modules/email/template.ts` | Fills in a design. It stops with an error if a value is missing |
 | `apps/api/src/modules/email/outbox.ts` | Queues every FUO email and sends it, once |
-| `apps/api/src/providers/email.ts` | The connection to Postmark. Another service goes here |
+| `apps/api/src/providers/email.ts` | The connections to Resend and Postmark |
 | `db/migrations/041_verification_email.sql` | New columns on `email_outbox` |
 | `apps/mobile/src/app/confirm-email.tsx` | The app's screen |
 | `apps/api/src/modules/prelaunch/signup-email.ts` | The website's part: sends the email for a sign-up and saves it as verified |
@@ -76,18 +76,18 @@ When the address is verified, the app gets the live event `email_verified`, and 
 ## Switch sending on
 
 1. **Give the server its public https address**, for example `https://api.myfuo.com`, and set `PUBLIC_URL` to it. The button and the pictures use this address, so people see it in the email.
-2. **Open a Postmark account** and add the domain `myfuo.com`. Postmark shows two DNS records (DKIM and Return-Path). Add them where the domain is managed, and wait until Postmark shows both as verified. Without them the emails land in spam. Postmark also has to approve a new account before it can send to everyone.
-3. **Set these on the server** (never in the app or on GitHub):
+2. **Verify `myfuo.com` in Resend.** FUO's domain is verified in `eu-west-1`, with DKIM and SPF records verified in Vercel DNS. Create a **Sending access** API key restricted to `myfuo.com`.
+3. **Set these on the API server** (never in the website or GitHub):
 
    ```
    PUBLIC_URL=https://api.myfuo.com
-   EMAIL_PROVIDER=postmark
-   POSTMARK_TOKEN=…            # Postmark > your server > API Tokens
+   EMAIL_PROVIDER=resend
+   RESEND_API_KEY=…             # Resend > API Keys; keep it private
    EMAIL_FROM=FUO <no-reply@myfuo.com>
    ```
 
 4. **Add FUO's official social pages**, if you want their icons at the bottom of the email. An icon shows only when its address is set: `SOCIAL_INSTAGRAM_URL`, `SOCIAL_FACEBOOK_URL`, `SOCIAL_TIKTOK_URL`, `SOCIAL_X_URL`.
-5. **Run the migrations** (`npm run db:migrate`) and restart the server. Its start-up line should say `email=postmark`.
+5. **Run the migrations** (`npm run db:migrate`) and restart the server. Its start-up line should say `email=resend`.
 6. **Send yourself one**, and open it in Gmail, Outlook and Apple Mail:
 
    ```bash
@@ -120,7 +120,7 @@ Edit `verify-email.html` and `verify-email.txt` together. The app and the websit
 - **In a browser, for the website:** the whole journey on a phone and a desktop size, every error message, and a very small phone.
 - **In a browser, for the app:** the whole journey through the real app screen (its web version), the email, the page and back to the app; the page on phone and desktop widths.
 - **Same as the approved sample:** with the same details, the server's email is identical to it, letter for letter.
-- **Not tested yet:** a real Postmark account, the email inside the real Gmail, Outlook and Apple Mail, and the app on a real phone.
+- **Not tested yet:** a live Resend API key, delivery into real Gmail, Outlook and Apple Mail inboxes, and the app on a real phone.
 
 ## Good to know
 

@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setup } from './helpers.js';
 import { loadConfig } from '../src/config.js';
-import { createEmail, PostmarkEmail, type EmailMessage, type EmailResult } from '../src/providers/email.js';
+import { createEmail, PostmarkEmail, ResendEmail, type EmailMessage, type EmailResult } from '../src/providers/email.js';
 import { queueEmail, sendEmails } from '../src/modules/email/outbox.js';
 import { greetingName, verificationEmail } from '../src/modules/email/verify.js';
 import { emailTemplate } from '../src/modules/email/template.js';
@@ -236,6 +236,20 @@ describe('sending', () => {
     expect(await row(late)).toMatchObject({ status: 'failed', attempts: 0, error: 'Too late to send' });
   });
 
+  it('sends through Resend using the verified FUO sender', async () => {
+    const calls: { url: string; init: any }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: any) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ id: 're-1' }), { status: 200 });
+    });
+    const resend = createEmail(loadConfig({ EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'test-resend-key' }))!;
+    expect(resend).toBeInstanceOf(ResendEmail);
+    expect(await resend.send({ to: 'a@example.com', subject: 'S', html: '<p>H</p>', text: 'T' })).toEqual({ ok: true, ref: 're-1' });
+    expect(calls[0]!.url).toBe('https://api.resend.com/emails');
+    expect(calls[0]!.init.headers.Authorization).toBe('Bearer test-resend-key');
+    expect(JSON.parse(calls[0]!.init.body)).toEqual({ from: 'FUO <no-reply@myfuo.com>', to: ['a@example.com'], subject: 'S', html: '<p>H</p>', text: 'T' });
+  });
+
   it('gives Postmark both versions, FUO as the sender, and no tracking of links', async () => {
     const calls: { url: string; init: any }[] = [];
     const answers = [new Response(JSON.stringify({ MessageID: 'pm-1' }), { status: 200 }), new Response(JSON.stringify({ Message: 'Inactive recipient' }), { status: 422 }), new Response('busy', { status: 503 })];
@@ -255,6 +269,7 @@ describe('sending', () => {
 describe('settings', () => {
   it('a wrong email set-up stops the server at start-up instead of losing emails', () => {
     expect(() => createEmail(loadConfig({ EMAIL_PROVIDER: 'postmark' }))).toThrow(/POSTMARK_TOKEN/);
+    expect(() => createEmail(loadConfig({ EMAIL_PROVIDER: 'resend' }))).toThrow(/RESEND_API_KEY/);
     expect(createEmail(loadConfig())).toBeNull();
     expect(() => loadConfig({ SOCIAL_INSTAGRAM_URL: 'javascript:alert(1)' })).toThrow(/https/);
     expect(loadConfig({ PUBLIC_URL: 'https://api.example.com/' }).PUBLIC_URL).toBe('https://api.example.com');
