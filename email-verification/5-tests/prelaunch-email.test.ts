@@ -63,7 +63,7 @@ describe('from the form to the list', () => {
     expect(new URL(String(sent.headers.location), s.link).href).toBe(s.link);
     const done = (await open(s.link)).body;
     expect(done).toContain('You’re on the list');
-    expect(done).toContain('You’re also in the iPhone 18 Pro draw');
+    expect(done).toMatch(/To enter the <b>iPhone 18 Pro draw<\/b>, do the other four steps.*follow.*like.*MY FUO.*tag at least 5 friends/);
     expect(done).not.toContain('<form');
     expect(await asked(s.ref)).toBe(true);
     const [row, ...others] = await saved(s.phone);

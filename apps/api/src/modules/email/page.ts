@@ -49,7 +49,8 @@ export function signupPage(link: SignupLink | null, year: number) {
 <p>If you have already verified your email, you’re on the list and there is nothing more to do. If not, pre-register again at <b>www.myfuo.com</b> and we’ll send you a new link.</p>`, year);
   if (link.verified) return page('You’re on the list', `${TICK}<h1>You’re on the list</h1>
 <p>Thank you. Your email address is verified:<br><b>${escapeHtml(link.email)}</b></p>
-<p>We’ll message you on launch day.${link.inDraw ? ' You’re also in the iPhone 18 Pro draw.' : ''}</p>`, year);
+<p>We’ll message you on launch day.</p>${link.inDraw ? `
+<p>To enter the <b>iPhone 18 Pro draw</b>, do the other four steps on Instagram by 31 January 2027: follow our official FUO Instagram page, like the iPhone 18 Pro reel, comment <b>“MY FUO”</b> on it and tag at least 5 friends in the comments.</p>` : ''}`, year);
   return page('Verify your email', ask(link.email, `<p>It was used to pre-register with FUO, with the phone number ending in <b>${escapeHtml(link.phoneEnd)}</b>.</p>\n`, 'Not you?'), year);
 }
 

@@ -78,7 +78,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--olive);b
 .after{margin-top:24px;max-width:520px;padding:28px 26px;border-radius:18px;background:#fff;box-shadow:0 16px 40px -28px rgba(37,34,27,.45);color:#5E5844;outline:none}
 .after svg{display:block;margin-bottom:18px}
 .after h2{font-size:26px;margin-bottom:10px;color:#1E1B15}
-.after p+p{margin-top:10px}
+.after p+p,#indraw{margin-top:10px}
+#indraw{padding-top:14px;border-top:1px solid #E6E0D0}
+#indraw ol{margin:8px 0 0;padding-left:20px}#indraw li{margin-top:4px}
 .after b{color:#1E1B15;font-weight:600;overflow-wrap:anywhere}
 .after .fine{display:block;padding:0;font-size:13.5px}
 .after .do{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:20px}
@@ -323,6 +325,10 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .dw h2{margin-top:18px;font-size:clamp(38px,5vw,62px);font-weight:900;line-height:1}
 .dw h2 span{color:#E3C98A}
 .dw .lead{color:#C8C0A6}
+.dw-steps{list-style:none;margin:26px 0 0;padding:0;max-width:520px;counter-reset:s}
+.dw-steps li{position:relative;counter-increment:s;padding:11px 0 11px 52px;border-top:1px solid rgba(243,239,228,.14);color:#F3EFE4;font-size:16.5px;font-weight:600;line-height:1.4}
+.dw-steps li::before{content:counter(s);position:absolute;left:0;top:7px;width:32px;height:32px;border-radius:50%;background:linear-gradient(180deg,#E3C98A,#B9924A);color:#25221B;display:grid;place-items:center;font-size:15px;font-weight:800}
+.dw-steps small{display:block;color:#B9B29A;font-size:14px;font-weight:400}
 .dw-prizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:28px;max-width:480px}
 .dw-prizes div{border-top:3px solid var(--gold);padding-top:12px}
 .dw-prizes strong{display:block;font-size:clamp(36px,4.4vw,52px);font-weight:900;line-height:1;color:#E3C98A;letter-spacing:-.03em}
@@ -364,7 +370,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
       <p class="lead" id="sub">Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we'll tell you first.</p>
       <div class="cashless"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#CDB877" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>100% cashless. Every fare is paid by card in the app.</div>
       <form id="f" novalidate>
-        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Stand a chance to win an iPhone 18 Pro.</b> Pre-register and verify your email by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
+        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Stand a chance to win an iPhone 18 Pro.</b> One for a rider, one for a driver. Pre-registering is step 1 of 5. Finish them all by 31 January 2027. <a class="fl" href="#iphone-draw">How to enter</a></span></p>
         <input id="name" placeholder="First and last name" aria-label="First and last name" autocomplete="name">
         <div class="tel">
           <select id="cc" aria-label="Country code"><option value="+27">ZA +27</option><option value="+263">ZW +263</option><option value="+267">BW +267</option><option value="+264">NA +264</option><option value="+258">MZ +258</option><option value="+260">ZM +260</option><option value="+254">KE +254</option><option value="+234">NG +234</option><option value="+233">GH +233</option><option value="+44">UK +44</option></select>
@@ -391,7 +397,9 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
       <div class="after" id="listed" tabindex="-1" hidden>
         <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#CDB877"/><path d="M17 28.6l7.6 7.6L39.4 21" stroke="#1E1B15" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <h2>You’re on the list</h2>
-        <p>Your email is verified. We’ll message you on launch day.<span id="indraw"> You’re also in the iPhone 18 Pro draw.</span></p>
+        <p>Your email is verified. We’ll message you on launch day.</p>
+        <div id="indraw"><p><b>To enter the iPhone 18 Pro draw,</b> do the other four steps on Instagram by 31 January 2027:</p>
+          <ol start="2"><li>Follow our official FUO Instagram page</li><li>Like the iPhone 18 Pro reel</li><li>Comment <b>“MY FUO”</b> on it</li><li>Tag at least 5 friends in the comments</li></ol></div>
       </div>
     </div>
     <div class="scene" aria-label="Two FUO cars on a route between pickup and drop-off" role="img">
@@ -448,13 +456,20 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
     <div>
       <p class="dw-top"><span class="dw-pill">Pre-registration draw</span><span class="dw-eb">Closes 31 January 2027</span></p>
       <h2 id="dwh">Stand a chance<br>to win<br><span>an&nbsp;iPhone&nbsp;18&nbsp;Pro.</span></h2>
-      <p class="lead">Two to win: one for a rider and one for a driver. Pre-register free, verify your email, and you’re in the draw.</p>
+      <p class="lead">Two to win: one for a rider and one for a driver. Free to enter, in five steps.</p>
+      <ol class="dw-steps">
+        <li>Pre-register at www.myfuo.com<small>and press the button in the email we send you</small></li>
+        <li>Follow our official FUO Instagram page</li>
+        <li>Like the iPhone 18 Pro reel</li>
+        <li>Comment “MY FUO” on the reel</li>
+        <li>Tag at least 5 friends in the comments</li>
+      </ol>
       <div class="dw-prizes">
         <div><strong>1</strong><span>iPhone 18 Pro<br>for a rider</span></div>
         <div><strong>1</strong><span>iPhone 18 Pro<br>for a driver</span></div>
       </div>
       <div class="dw-btns"><a class="btn" href="#top" id="dwride">Pre-register to ride</a><a class="btn dw-ghost" href="#top" id="dwdrive">Pre-register to drive</a></div>
-      <p class="dw-fine">For people aged 18 and over in South Africa and Zimbabwe. Free to enter. Winners are drawn by 7 February 2027 and contacted by phone. Apple is not a participant in or sponsor of this draw. <button class="fl" type="button" data-d="draw">Read the rules</button></p>
+      <p class="dw-fine">For people aged 18 and over in South Africa and Zimbabwe. Free to enter. Winners are drawn by 7 February 2027 and contacted by phone. Apple is not a participant in or sponsor of this draw, and it is not sponsored, endorsed or administered by Instagram. <button class="fl" type="button" data-d="draw">Read the rules</button></p>
     </div>
     <div class="dw-art">
       <div class="dw-duo">
@@ -701,7 +716,7 @@ const API='';
 const DRAW_ON=true, DRAW_CLOSE=new Date('2027-01-31T23:59:59+02:00');
 const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!API&&Date.now()<=DRAW_CLOSE);
 document.querySelectorAll('[data-draw]').forEach(e=>e.hidden=!drawLive);
-if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Pre-register free on this page, as a rider or a driver, with a South African or Zimbabwean mobile number, and press the button in the email we send you. Do both by 31 January 2027. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
+if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Do these five steps by 31 January 2027:<br>1. Pre-register free on this page, as a rider or a driver, with a South African or Zimbabwean mobile number, and press the button in the email we send you.<br>2. Follow our official FUO Instagram page.<br>3. Like the iPhone 18 Pro reel.<br>4. Comment “MY FUO” on it.<br>5. Tag at least 5 friends in the comments.</p><p>One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
 // One of three is on the screen: the form (f), "Check your email" (sent) or "You're on the list" (listed).
 function show(id){for(const x of ['f','sent','listed'])$(x).hidden=x!==id}
 let signup=null,links=[],asks=0;
@@ -761,14 +776,16 @@ const LEGAL={
   <p>It stores one small setting in your browser to remember that you have seen the cookie notice. Our fonts are loaded from Google Fonts, which receives your IP address to send them.</p>`],
  careers:['Careers',`<p>We are building the FUO team ahead of launch. There are no open roles right now.</p><p>To introduce yourself, use Contact us and choose Careers as the topic.</p>`],
  draw:['iPhone 18 Pro draw: rules',`<p>FUO Technologies (“FUO”) runs this draw for people who pre-register on myfuo.com.</p>
-  <ol><li><b>How to enter.</b> Pre-register free on myfuo.com as a rider or a driver, and verify your email address with the link we email you. Do both between the day this draw appears on the website and 31 January 2027 at 23:59 (South African time). No purchase or payment is needed; normal data costs may apply.</li>
+  <ol><li><b>How to enter.</b> Do all five steps between the day this draw appears on the website and 31 January 2027 at 23:59 (South African time):
+   <ul><li>Step 1: pre-register free on myfuo.com as a rider or a driver, and verify your email address with the link we email you.</li><li>Step 2: follow FUO’s official Instagram page.</li><li>Step 3: like FUO’s iPhone 18 Pro draw reel on that page.</li><li>Step 4: comment “MY FUO” on the reel.</li><li>Step 5: tag at least five friends in the comments on the reel.</li></ul>
+   You need your own Instagram account. No purchase or payment is needed; normal data costs may apply.</li>
   <li><b>Who can enter.</b> People aged 18 or older who live in South Africa or Zimbabwe and pre-register with a South African (+27) or Zimbabwean (+263) mobile number. Directors, employees, agents and consultants of FUO and Intellik Africa, anyone who supplies goods or services for this draw, and their spouses, life partners, business partners and immediate family can’t enter.</li>
-  <li><b>Entries.</b> One entry per person in each draw: pre-registering again with the same number doesn’t add entries. Riders go into the rider draw and drivers into the driver draw. If you pre-register as both, you’re in both draws, but one person can win only one iPhone.</li>
+  <li><b>Entries.</b> One entry per person in each draw: pre-registering again with the same number, or commenting and tagging more than once, doesn’t add entries. Riders go into the rider draw and drivers into the driver draw. If you pre-register as both, you’re in both draws, but one person can win only one iPhone.</li>
   <li><b>Prizes.</b> Two prizes: one Apple iPhone 18 Pro for the rider draw and one for the driver draw, with colour and storage chosen by FUO. A prize can’t be exchanged for cash or transferred. If a prize can’t be supplied, FUO replaces it with a phone of equal or greater value.</li>
-  <li><b>The draw.</b> Winners are drawn at random from all valid entries by 7 February 2027. An independent attorney or auditor oversees and certifies the draw.</li>
-  <li><b>Winners.</b> FUO contacts winners by phone call, SMS or WhatsApp on the number they pre-registered with. A winner must reply within 7 days and show a valid ID or passport that matches their pre-registration and proves they are 18 or older; otherwise a new winner is drawn. FUO delivers the prize free of charge in South Africa or Zimbabwe. Winners are announced on myfuo.com by first name and surname initial only. Winners don’t have to take part in marketing or have their photo used.</li>
+  <li><b>The draw.</b> Winners are drawn at random by 7 February 2027 from everyone who pre-registered and verified their email address in time. FUO then checks that the person drawn did all five steps in time; if not, a new winner is drawn. An independent attorney or auditor oversees and certifies the draw.</li>
+  <li><b>Winners.</b> FUO contacts winners by phone call, SMS or WhatsApp on the number they pre-registered with. A winner must reply within 7 days, tell us their Instagram username so that we can check steps 2 to 5, and show a valid ID or passport that matches their pre-registration and proves they are 18 or older; otherwise a new winner is drawn. FUO delivers the prize free of charge in South Africa or Zimbabwe. Winners are announced on myfuo.com by first name and surname initial only. Winners don’t have to take part in marketing or have their photo used.</li>
   <li><b>Your details.</b> FUO uses your pre-registration details to run the draw and contact the winners, as set out in the Privacy notice, and keeps the draw records for three years as the law requires.</li>
-  <li><b>Other.</b> Apple is not a participant in or sponsor of this draw. iPhone is a trademark of Apple Inc. These rules are free to read here, and you can ask for a copy through Contact us.</li></ol>`],
+  <li><b>Other.</b> This draw is in no way sponsored, endorsed or administered by, or associated with, Instagram. By entering, you release Instagram from any responsibility for it. Apple is not a participant in or sponsor of this draw. iPhone is a trademark of Apple Inc. These rules are free to read here, and you can ask for a copy through Contact us.</li></ol>`],
  founding:['Founding Riders rules',`<p>Your next R150 is on us. The offer runs in the FUO app.</p>
   <ol><li>Open to the first 1,000 riders who verify their identity in the FUO app. One reward per person: the same ID number on another account does not get a second reward. FUO staff accounts can’t take part.</li>
   <li>R150 promotional credit is added to your FUO Wallet. It stays locked until you complete 25 qualifying rides within 60 days of joining. No deposit or payment is needed to join.</li>
@@ -822,7 +839,7 @@ $('cf').addEventListener('submit',async e=>{
 // ---------- FUO Assistant ----------
 const TOPICS=[
  [/^(?!.*driv).*(\br ?150\b|150 ?rand|founding|reward|first 1,?000)/i,'The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet, locked. It unlocks after 25 paid rides of R50 or more within 60 days, and you can then use it on FUO rides for 60 days. It has no cash value. Pre-register at the top of this page and we\u2019ll message you when the app opens.'],
- ...(drawLive?[[/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i,'Pre-register free on this page and verify your email by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.']]:[]),
+ ...(drawLive?[[/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i,'To enter the draw for an iPhone 18 Pro, do these five steps by 31 January 2027: pre-register free on this page, as a rider or a driver, and verify your email; follow our official FUO Instagram page; like the iPhone 18 Pro reel; comment \u201cMY FUO\u201d on it; and tag at least 5 friends in the comments. One goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.']]:[]),
  [/escort|bodyguard|body guard|protect|vip|security compan/i,'VIP Escort gives you a chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked. You choose a package and how many officers you need, and the escort keeps to the rules of the road.'],
  [/drive my car|my own car|my car|drunk|drink/i,'With Drive My Car, a checked FUO driver takes you home in your own car. A support car follows and takes the driver back afterwards.'],
  [/chauffeur|airport|flight|shuttle|executive|multi.?day|day hire/i,'Executive and Shuttle gives you a professional chauffeur for airport runs, meetings, events and groups of up to five, by the trip or for several days. You can add your flight so the pickup is planned around it.'],
