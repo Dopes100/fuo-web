@@ -1,0 +1,28 @@
+FUO
+
+VERIFY YOUR EMAIL
+
+Hi {{#first_name}}{{first_name}}{{/first_name}}{{^first_name}}there{{/first_name}},
+
+{{#pre_registered}}Thank you for pre-registering with FUO. Please confirm that this email address is yours, and you're on the list.{{/pre_registered}}{{^pre_registered}}Welcome to FUO. Please confirm that this email address is yours, so your trip receipts and account messages reach you.{{/pre_registered}}
+
+Verify my email:
+{{verify_url}}
+
+This link expires in {{expires_in}}.
+
+Didn't sign up? You can ignore this email.
+
+------------------------------
+
+{{#has_social}}Follow FUO
+{{#instagram_url}}Instagram: {{instagram_url}}
+{{/instagram_url}}{{#facebook_url}}Facebook: {{facebook_url}}
+{{/facebook_url}}{{#tiktok_url}}TikTok: {{tiktok_url}}
+{{/tiktok_url}}{{#x_url}}X: {{x_url}}
+{{/x_url}}
+{{/has_social}}Website: https://www.myfuo.com
+Privacy Policy: {{privacy_url}}
+Terms & Conditions: {{terms_url}}
+
+(c) {{year}} FUO Technologies. All rights reserved.

@@ -390,6 +390,7 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 | `GET /metrics` | Prometheus metrics. Off unless `METRICS_TOKEN` is set; send `Authorization: Bearer <token>` |
 | `GET /brand/fuo-logo.png` | The FUO logo as a PNG, used in emails (email apps do not show SVG). No sign-in, cached for a day |
 | `GET /verify-email?token=…` | The page behind the button in the verification email. Opening it changes nothing; the button on it (`POST`, same address) verifies. `410` when the link no longer works. No sign-in |
+| `GET /verify-signup?token=…` | The same page for a pre-registration on the website: the button (`POST`) puts the person on the list as verified. The link works for 24 hours. No sign-in |
 | `GET /email/{file}` | The pictures in FUO's emails. No sign-in, cached for a week |
 | `PUT/GET /v1/uploads/local/*` | Development file storage behind the signed links (not present when `STORAGE_PROVIDER=s3`) |
 | `GET /v1/ws` | WebSocket for live events |

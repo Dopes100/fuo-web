@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from '../../context.js';
 import { route, IdParam } from '../../http/route.js';
 import * as s from './service.js';
+import { signupVerified } from './signup-email.js';
 
 /** International phone number in E.164 (+ country code), spaces and dashes allowed. The website's country picker adds the code. */
 const IntlPhone = z.string().transform((v) => v.replace(/[\s().-]/g, '')).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use the international format, e.g. +27 82 123 4567'));
@@ -20,7 +21,7 @@ const Partner = z.object({ type: z.enum(['fleet', 'security', 'corporate', 'othe
 
 const Signup = z.object({
   role: z.enum(['driver', 'rider', 'partner']),
-  firstName: Name, lastName: Name, phone: IntlPhone, email: z.string().trim().email().max(200).nullish(),
+  firstName: Name, lastName: Name, phone: IntlPhone, email: z.string().trim().email().max(200),
   country: z.string().trim().length(2), city: z.string().trim().min(1).max(80),
   locale: z.string().trim().max(10).optional(),
   consent: z.literal(true, { message: 'Please agree to the privacy notice' }),
@@ -31,13 +32,19 @@ const Signup = z.object({
   utm: z.record(z.string().max(40), z.string().max(120)).optional(),
 }).superRefine((b, c) => { if (!b.website && !b[b.role]) c.addIssue({ code: 'custom', path: [b.role], message: `Answer the ${b.role} questions` }); });
 
-const Filter = z.object({ role: z.enum(['driver', 'rider', 'partner']).optional(), country: z.string().length(2).optional(), city: z.string().max(80).optional(), q: z.string().max(80).optional() });
+const Filter = z.object({ role: z.enum(['driver', 'rider', 'partner']).optional(), country: z.string().length(2).optional(), city: z.string().max(80).optional(), q: z.string().max(80).optional(),
+  verified: z.enum(['true', 'false']).optional().transform((v) => (v ? v === 'true' : undefined)) });
 
 export function prelaunchRoutes(app: FastifyInstance, ctx: Ctx) {
   const tags = ['Pre-launch website'];
   route(app, ctx, { method: 'POST', url: '/v1/prelaunch/signups', auth: 'public', tags, rateLimit: { max: 10, timeWindow: '1 minute' },
-    summary: 'Website: pre-register as a driver, rider or partner. Signing up again with the same phone updates the details. Returns a referral code.', body: Signup },
+    summary: 'Website: pre-register as a driver, rider or partner. Sends the "Verify your email" email; the button in it (24 hours) puts them on the list as verified. Send the same form again to send the email again', body: Signup },
   ({ body }) => { const { driver, rider, partner, ...b } = body; return s.signup(ctx, { ...b, details: (driver ?? rider ?? partner ?? {}) as Record<string, unknown> } as s.SignupIn); });
+  // Asked every few seconds by each open "Check your email" page. Many phones share one address at a mobile network, so the limit is high.
+  route(app, ctx, { method: 'GET', url: '/v1/prelaunch/verification', auth: 'public', tags, rateLimit: { max: 600, timeWindow: '1 minute' },
+    summary: 'Website: has the link in the email been used? refs: the verification.ref of each email this page asked for, separated by commas',
+    query: z.object({ refs: z.string().transform((v) => v.split(',')).pipe(z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(10)) }) },
+  ({ query }) => signupVerified(ctx, query.refs));
   route(app, ctx, { method: 'POST', url: '/v1/prelaunch/withdraw', auth: 'public', tags, rateLimit: { max: 5, timeWindow: '1 minute' },
     summary: 'Website: remove my pre-registration (phone + the referral code shown after signing up)',
     body: z.object({ phone: IntlPhone, referralCode: z.string().trim().min(4).max(12) }) },

@@ -11,7 +11,8 @@ const RETRY_AFTER_S = [10, 60, 300, 900];
 const SEND_TIMEOUT_MS = 15_000;
 
 export interface NewEmail {
-  userId: string; to: string; subject: string; html: string;
+  /** null: somebody without an account (a pre-registration on the website). */
+  userId: string | null; to: string; subject: string; html: string;
   text?: string;
   /** How long the email is worth sending, for example the life of the code or link in it. Default: one day. */
   validForS?: number;

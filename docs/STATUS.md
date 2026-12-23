@@ -184,6 +184,7 @@ What a rider sees: no pop-ups and no extra confirmation step on the booking scre
 | Receipts | ✅ | In the app, PDF (signed 5-minute link to open on the phone), email. Trip, additional payment, cancellation and refund receipts. |
 | Email delivery | 🟡 | `EMAIL_PROVIDER=outbox` stores emails; the Postmark sender is written but **not tested** with a real account. Sends the HTML and the plain text, once even with several servers, and tries again after an outage. How to switch it on: [EMAIL_VERIFICATION.md](EMAIL_VERIFICATION.md). |
 | Email verification | Server ✅ · App ✅ | The approved email with a **Verify my email** button (23 December 2026), in place of the 6-digit code. The one-time link works for 30 minutes and opens a FUO page with one more tap; the app then updates by itself. 17 tests, and the whole journey checked in the browser build. **Not tested:** a real email account, the real Gmail, Outlook and Apple Mail, and a real phone. See [EMAIL_VERIFICATION.md](EMAIL_VERIFICATION.md). |
+| Email verification on the website | Server ✅ · Website ✅ · Console ✅ | The pre-register form asks for an email address and sends the same email; the person is on the list as verified once they press the button (23 December 2026). 17 tests, and the whole journey checked in a browser on a phone and a desktop size. **The form stays closed until an email service is connected.** **Not tested:** a real email account and a real phone. |
 | Split fares | ✅ | Friends must accept before the trip; a hold goes on their own card. Declining means the booker pays; a friend is never charged without accepting. |
 | Saved cards | ✅ | Only gateway tokens are stored. Anything that looks like a card number is refused. No CVV, PIN or bank password is ever stored. Make default, remove (not while in use), expired cards refused, 5 new cards a day. |
 | Cash | ✅ | Off by default; when on, FUO's 20% is taken from the driver's balance. |
@@ -358,10 +359,11 @@ Not done here: a map view (the console links to a map instead); payout bank file
 
 | Item | Status |
 |---|---|
-| Pre-registration API (driver, rider, partner), referral codes, withdraw, admin counts/list/CSV/delete, audit log | Built, 10 tests pass |
+| Pre-registration API (driver, rider, partner), email verification, referral codes, withdraw, admin counts/list/CSV/delete, audit log | Built, 27 tests pass |
 | `npm run doctor` setup check | Built, checked by hand (good setup, wrong database, Redis down, production mode) |
-| Website front end, content manager, confirmation SMS/email, bot check | Not built. Brief in `docs/website/` |
-| Console sign-ups page | Built (`apps/console/js/sections/prelaunch.js`): counts, filters, CSV, status, delete |
+| Website (`apps/website/`) with the pre-register form and the "Verify your email" email | Built. The form opens when the server is live, an email service is connected and `const API` is set. See [EMAIL_VERIFICATION.md](EMAIL_VERIFICATION.md) |
+| Content manager, confirmation SMS, bot check (the form has a hidden bot field and limits) | Not built. Brief in `docs/website/` |
+| Console sign-ups page | Built (`apps/console/js/sections/prelaunch.js`): counts, verified or not, filters, CSV, status, delete |
 | Pre-launch referral reward | Not built: codes only record who invited whom |
 
 ## One FUO logo (18 Dec 2026)

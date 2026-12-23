@@ -52,7 +52,7 @@ a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !importa
 <tr><td class="body" style="padding:44px 48px 44px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E1B15">
 <h1 class="h1" style="margin:0 0 24px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:38px;line-height:42px;font-weight:900;letter-spacing:-1px;color:#1E1B15">Verify your email</h1>
 <p style="margin:0 0 8px;font-size:18px;line-height:28px;font-weight:600;color:#1E1B15">Hi {{#first_name}}{{first_name}}{{/first_name}}{{^first_name}}there{{/first_name}},</p>
-<p style="margin:0 0 32px;font-size:17px;line-height:27px;color:#68624F">Welcome to FUO. Please confirm that this email address is yours, so your trip receipts and account messages reach&nbsp;you.</p>
+<p style="margin:0 0 32px;font-size:17px;line-height:27px;color:#68624F">{{#pre_registered}}Thank you for pre-registering with FUO. Please confirm that this email address is yours, and you&rsquo;re on the&nbsp;list.{{/pre_registered}}{{^pre_registered}}Welcome to FUO. Please confirm that this email address is yours, so your trip receipts and account messages reach&nbsp;you.{{/pre_registered}}</p>
 <!--[if mso]>
 <v:roundrect xmlns:w="urn:schemas-microsoft-com:office:word" href="{{verify_url}}" style="height:58px;v-text-anchor:middle;width:504px" arcsize="50%" stroked="f" fillcolor="#CDB877"><w:anchorlock/><center style="color:#1E1B15;font-family:Arial,sans-serif;font-size:18px;font-weight:bold">Verify my email</center></v:roundrect>
 <![endif]-->
