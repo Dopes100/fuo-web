@@ -413,7 +413,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
         <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#CDB877"/><path d="M15 21.5a3 3 0 0 1 3-3h20a3 3 0 0 1 3 3v13.5a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3zM16 20.5l12 9 12-9" stroke="#1E1B15" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <h2>Check your email</h2>
         <p>We’ve sent a link to <b id="sentto"></b>. Open the email and press <b>Verify my email</b> to get on the list.</p>
-        <p class="fine">It can take a few minutes. If it isn’t there, look in your spam or junk folder. The link works for 24 hours.</p>
+        <p class="fine">It can take a few minutes. If it isn’t there, look in your spam or junk folder. If the link expires, request another one here.</p>
         <div class="do"><button class="btn" type="button" id="again">Send it again</button><button class="fl" type="button" id="other">Use another email address</button></div>
         <p id="sentmsg" role="status"></p>
       </div>
@@ -710,6 +710,12 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 
 <script>
 {
+// Public Supabase project settings. Publishable keys are safe in browser code;
+// secret/service-role keys must never be placed here.
+const SUPABASE_URL='https://eyikuqdyvcvhomvfxizq.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_ayTZ6a_AHoFSq0G1ghd76A_grw_vbli';
+// Contact form and FUO Assistant remain on the existing FUO API.
+const API='https://api.myfuo.com';
 const $=id=>document.getElementById(id);
 const svcs=[
  ['car_economy','Rides','Everyday trips at a fair, fixed price.'],
@@ -750,15 +756,15 @@ $('dwdrive').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400
 
 $('cta').onclick=()=>{if($('sent').hidden)show('f');setTimeout(()=>$('name').focus(),400)};
 $('promo-cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
-// iPhone 18 Pro draw: shown only while the form saves sign-ups (API set) and until it closes. Add ?preview=draw to the address to look at it.
+// iPhone 18 Pro draw: shown while the signup form is available and until it closes. Add ?preview=draw to inspect it.
 // Keep DRAW_ON and DRAW_CLOSE in step with apps/api/src/modules/website/service.ts, so the assistant on the server says the same.
 const DRAW_ON=true, DRAW_CLOSE=new Date('2027-01-31T23:59:59+02:00');
-const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!API&&Date.now()<=DRAW_CLOSE);
+const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!SUPABASE_URL&&Date.now()<=DRAW_CLOSE);
 document.querySelectorAll('[data-draw]').forEach(e=>e.hidden=!drawLive);
 if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Do these five steps by 31 January 2027:<br>1. Pre-register free on this page, as a rider or a driver, with a South African or Zimbabwean mobile number, and press the button in the email we send you.<br>2. Follow our official FUO Instagram page.<br>3. Like the iPhone 18 Pro reel.<br>4. Comment “MY FUO” on it.<br>5. Tag at least 5 friends in the comments.</p><p>One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
 // One of three is on the screen: the form (f), "Check your email" (sent) or "You're on the list" (listed).
 function show(id){for(const x of ['f','sent','listed'])$(x).hidden=x!==id}
-let signup=null,links=[],asks=0;
+let signup=null;
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();const m=$('msg');
  const nm=$('name').value.trim().split(/\s+/);
@@ -770,29 +776,53 @@ $('f').addEventListener('submit',async e=>{
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent=email?'Please check your email address.':'Please enter your email address.';$('email').focus();return}
  if(role==='driver'&&(!$('car').value||!$('prdp').value)){m.textContent='Please tell us about your car and permit.';return}
  if(!$('ok').checked){m.textContent='Please tick the box so we may contact you.';return}
-$('cta').onclick=()=>{if($('sent').hidden)show('f');setTimeout(()=>$('name').focus(),400)};
-$('promo-cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
+ signup={role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),email,
+  marketing:true,consentVersion:'website-2026-12',details:role==='driver'?{vehicle:$('car').value,prdp:$('prdp').value}:{},submittedAt:new Date().toISOString()};
+ const button=$('go');button.disabled=true;m.textContent='Sending…';
+ const problem=await requestSignupEmail(signup);button.disabled=false;
+ if(problem){m.textContent=problem;return}
+ $('sentto').textContent=email;$('sentmsg').textContent='';show('sent');$('sent').focus({preventScroll:true});
 });
-// Saves the sign-up on the FUO server, which sends the email with the link. Returns what went wrong, or nothing.
-async function sendSignup(){
- try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(signup)}),j=await r.json();
-  if(r.ok){links.push(j.verification.ref);asks=120;return ''}
-  if(['rate_limited','email_off'].includes(j.error.code))return j.error.message;
-  return r.status===429?'Please wait a minute, then try again.':'That didn\u2019t go through. Please check your details and try again.';
- }catch{return 'We couldn\u2019t reach FUO just now. Please try again.'}
+async function requestSignupEmail(data){
+ if(!SUPABASE_URL||!SUPABASE_PUBLISHABLE_KEY)return 'Pre-registration is temporarily unavailable. Please try again later.';
+ const redirectTo=location.origin+location.pathname;
+ try{const r=await fetch(SUPABASE_URL+'/auth/v1/otp?redirect_to='+encodeURIComponent(redirectTo),{method:'POST',headers:{'content-type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({email:data.email,create_user:true,data:{fuo_prelaunch:data}})});
+  if(r.ok)return '';
+  const j=await r.json().catch(()=>({})),raw=(j.msg||j.message||j.error_description||j.error||'').toLowerCase();
+  if(r.status===429)return 'Too many email requests. Please wait a few minutes and try again.';
+  if(raw.includes('already')||raw.includes('registered')){
+   const resent=await resendSignupConfirmation(data.email,redirectTo);
+   if(resent.ok)return '';
+   if(resent.status===429)return 'Too many email requests. Please wait a few minutes and try again.';
+   return 'This email already has an FUO account, but Supabase could not resend its confirmation email. Check Custom SMTP and try again.';
+  }
+  if(raw.includes('redirect'))return 'Supabase rejected the return address. Add this site URL to Authentication → URL Configuration and save it.';
+  if(raw.includes('api key')||raw.includes('apikey')||raw.includes('jwt'))return 'Supabase rejected the public project key. Check the project URL and publishable key in the website settings.';
+  if(raw.includes('smtp')||raw.includes('email')||raw.includes('mail'))return 'Supabase could not send the email. Check that Custom SMTP is enabled and saved, and that the sender address is verified in Resend.';
+  return `Supabase rejected the signup request (HTTP ${r.status}). Check the Supabase Auth settings and try again.`;
+ }catch{return 'We could not reach the email service just now. Please try again.'}
 }
-$('again').onclick=async()=>{const b=$('again'),m=$('sentmsg');b.disabled=true;m.textContent='Sending\u2026';
- const problem=await sendSignup();m.textContent=problem||'Sent again. It can take a minute to arrive.';setTimeout(()=>b.disabled=false,problem?5000:60000)};
+async function resendSignupConfirmation(email,redirectTo){
+ try{const r=await fetch(SUPABASE_URL+'/auth/v1/resend?redirect_to='+encodeURIComponent(redirectTo),{method:'POST',headers:{'content-type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({type:'signup',email})});return {ok:r.ok,status:r.status}}
+ catch{return {ok:false,status:0}}
+}
+$('again').onclick=async()=>{const b=$('again'),m=$('sentmsg');b.disabled=true;m.textContent='Sending…';
+ const redirectTo=location.origin+location.pathname;
+ const r=await resendSignupConfirmation(signup?.email||$('sentto').textContent,redirectTo);
+ m.textContent=r.ok?'Sent again. It can take a minute to arrive.':r.status===429?'Please wait a few minutes before requesting another email.':'We could not resend the email. Check Custom SMTP and try again.';
+ setTimeout(()=>b.disabled=false,60000)};
 $('other').onclick=()=>{show('f');$('email').focus();$('email').select()};
-// "Check your email" notices by itself that the link was used, also on another phone or computer: it asks the server every
-// 5 seconds for 10 minutes, and whenever the person comes back to this page.
-async function askVerified(){
- if($('sent').hidden||document.hidden)return;
- try{const r=await fetch(API+'/v1/prelaunch/verification?refs='+links);if(!r.ok||!(await r.json()).verified||$('sent').hidden)return}catch{return}
- $('indraw').hidden=!(drawLive&&/^\+(27|263)/.test(signup.phone));$('f').reset();show('listed');$('listed').focus({preventScroll:true});
+async function finishSupabaseConfirmation(){
+ const params=new URLSearchParams(location.hash.slice(1)),accessToken=params.get('access_token');
+ if(!accessToken)return;
+ history.replaceState(null,'',location.pathname+location.search);
+ try{const r=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,authorization:'Bearer '+accessToken}}),user=await r.json();
+  const saved=user?.user_metadata?.fuo_prelaunch;
+  if(!r.ok||!user?.email_confirmed_at||!saved){show('f');$('msg').textContent='The email link could not finish this pre-registration. Please submit the form again or contact FUO.';return}
+  $('indraw').hidden=!(drawLive&&/^\+(27|263)/.test(saved.phone||''));$('f').reset();show('listed');$('listed').focus({preventScroll:true});
+ }catch{show('f');$('msg').textContent='We could not confirm the email just now. Please open the link again or try later.'}
 }
-setInterval(()=>{if(asks>0){asks--;askVerified()}},5000);
-document.addEventListener('visibilitychange',askVerified);
+finishSupabaseConfirmation();
 // ---------- dialogs: news articles and the legal pages ----------
 const dlg=$('dlg');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
