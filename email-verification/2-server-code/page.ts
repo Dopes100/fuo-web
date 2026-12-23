@@ -1,5 +1,6 @@
-/** The page behind "Verify my email", in the same look as the email. No scripts: one plain form that works in every browser. */
+/** The pages behind "Verify my email", in the same look as the email. No scripts: one plain form that works in every browser. */
 import { logoSvg } from '../../lib/brand.js';
+import type { SignupLink } from '../prelaunch/signup-email.js';
 import { escapeHtml } from './template.js';
 import type { VerifyLink } from './verify.js';
 
@@ -25,22 +26,34 @@ footer a{display:inline-block;margin-bottom:10px;color:#1E1B15;font-size:16px;li
 
 const TICK = '<svg class="tick" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#CDB877"/><path d="M17 28.6l7.6 7.6L39.4 21" fill="none" stroke="#1E1B15" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-const ask = (l: VerifyLink) => `<h1>Verify your email</h1>
-<p>Is this your email address?<br><b>${escapeHtml(l.email)}</b></p>
-${l.phoneEnd ? `<p>It is on the FUO account with the phone number ending in <b>${escapeHtml(l.phoneEnd)}</b>.</p>\n` : ''}<form method="post"><button type="submit">Verify my email</button></form>
-<p class="note">Not your account? Close this page and nothing changes.</p>`;
+const ask = (email: string, where: string, not: string) => `<h1>Verify your email</h1>
+<p>Is this your email address?<br><b>${escapeHtml(email)}</b></p>
+${where}<form method="post"><button type="submit">Verify my email</button></form>
+<p class="note">${not} Close this page and nothing changes.</p>`;
 
-const done = (l: VerifyLink) => `${TICK}<h1>Your email is verified</h1>
-<p><b>${escapeHtml(l.email)}</b><br>is verified for your FUO account.</p>
-<p>Thank you. You can close this page and go back to the FUO app.</p>`;
-
-const GONE = `<h1>This link no longer works</h1>
-<p>The link in our email works for 30 minutes, and only for the email address that is on your account now.</p>
-<p>To get a new one, open the FUO app and go to <b>Account</b>, then <b>Verify your email</b>. If you don’t see it there, your email is already verified.</p>`;
-
-/** link: what the link is for; null = it no longer works. */
+/** An account in the app. link: what the link is for; null = it no longer works. */
 export function verifyPage(link: VerifyLink | null, year: number) {
-  const [title, body] = !link ? ['This link no longer works', GONE] : link.verified ? ['Your email is verified', done(link)] : ['Verify your email', ask(link)];
+  if (!link) return page('This link no longer works', `<h1>This link no longer works</h1>
+<p>The link in our email works for 30 minutes, and only for the email address that is on your account now.</p>
+<p>To get a new one, open the FUO app and go to <b>Account</b>, then <b>Verify your email</b>. If you don’t see it there, your email is already verified.</p>`, year);
+  if (link.verified) return page('Your email is verified', `${TICK}<h1>Your email is verified</h1>
+<p><b>${escapeHtml(link.email)}</b><br>is verified for your FUO account.</p>
+<p>Thank you. You can close this page and go back to the FUO app.</p>`, year);
+  return page('Verify your email', ask(link.email, link.phoneEnd ? `<p>It is on the FUO account with the phone number ending in <b>${escapeHtml(link.phoneEnd)}</b>.</p>\n` : '', 'Not your account?'), year);
+}
+
+/** A pre-registration on the website. */
+export function signupPage(link: SignupLink | null, year: number) {
+  if (!link) return page('This link no longer works', `<h1>This link no longer works</h1>
+<p>The link in our email works for 24 hours.</p>
+<p>If you have already verified your email, you’re on the list and there is nothing more to do. If not, pre-register again at <b>www.myfuo.com</b> and we’ll send you a new link.</p>`, year);
+  if (link.verified) return page('You’re on the list', `${TICK}<h1>You’re on the list</h1>
+<p>Thank you. Your email address is verified:<br><b>${escapeHtml(link.email)}</b></p>
+<p>We’ll message you on launch day.${link.inDraw ? ' You’re also in the iPhone 18 Pro draw.' : ''}</p>`, year);
+  return page('Verify your email', ask(link.email, `<p>It was used to pre-register with FUO, with the phone number ending in <b>${escapeHtml(link.phoneEnd)}</b>.</p>\n`, 'Not you?'), year);
+}
+
+function page(title: string, body: string, year: number) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no"><meta name="robots" content="noindex">

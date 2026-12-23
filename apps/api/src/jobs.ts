@@ -85,7 +85,8 @@ export async function applyRetention(ctx: Ctx) {
   const chat = await run(`DELETE FROM trip_messages m USING trips t WHERE m.trip_id = t.id AND m.sent_at < $1::timestamptz - $2 * interval '1 day'
     AND NOT EXISTS (SELECT 1 FROM incidents i WHERE i.trip_id = t.id)`, [now, days('chat', 30)]);
   const otp = await run(`DELETE FROM otp_challenges WHERE created_at < $1::timestamptz - $2 * interval '1 day'`, [now, days('otp', 1)]);
+  const signupEmails = await run(`DELETE FROM email_outbox WHERE user_id IS NULL AND created_at < $1::timestamptz - $2 * interval '1 day'`, [now, days('signupEmail', 30)]);   // to people who pre-registered on the website
   const sessions = await run(`DELETE FROM sessions WHERE expires_at < $1::timestamptz - interval '30 days'`, [now]);
   const uploads = await run(`UPDATE uploads SET status = 'deleted' WHERE status = 'pending' AND created_at < $1::timestamptz - interval '1 day'`, [now]);
-  return { recordings: expired.length, gpsPoints: gps, chatMessages: chat, otpCodes: otp, sessions, abandonedUploads: uploads };
+  return { recordings: expired.length, gpsPoints: gps, chatMessages: chat, otpCodes: otp, signupEmails, sessions, abandonedUploads: uploads };
 }

@@ -5,14 +5,18 @@ Static site: `index.html`, `account.html`, `news.json`, `img/` and `vendor/leafl
 ## Email verification
 The "Verify your email" email is finished. **All its code is in one folder: [`email-verification/`](../../email-verification/).** The guide, [docs/EMAIL_VERIFICATION.md](../../docs/EMAIL_VERIFICATION.md), explains how it works and how to switch sending on.
 
-It runs on the FUO server, not in this folder: everything here is public, and the email account's secret token must never be. The website's part is keeping the two links under [Privacy and Terms links](#privacy-and-terms-links) working.
+It runs on the FUO server, not in this folder: everything here is public, and the email account's secret token must never be. The website's part:
+
+- **The pre-register form asks for an email address.** The server emails a link to it, and the form shows *Check your email* with *Send it again* and *Use another email address*. When the person presses the button in the email, the page changes to *You're on the list* by itself.
+- **Until an email service is connected to the server, the form says "Pre-registration isn't open yet"** and saves nothing.
+- Keep the two links under [Privacy and Terms links](#privacy-and-terms-links) working.
 
 ## Connect it to the FUO server
 Set `const API=''` near the end of `index.html` to the server address (for example `https://api.example.com`).
 While it is empty, the forms tell visitors honestly that nothing was sent, and the assistant uses its built-in answers.
 
 With the server connected:
-- Pre-register form → `POST /v1/prelaunch/signups`
+- Pre-register form → `POST /v1/prelaunch/signups`, then `GET /v1/prelaunch/verification` every 5 seconds while *Check your email* is open
 - Contact form → `POST /v1/website/contact` (staff read them at `GET /v1/admin/website/messages`)
 - FUO Assistant → `POST /v1/website/assistant` (uses Claude when the server has an Anthropic key, otherwise built-in answers; chats are not stored)
 
@@ -43,14 +47,14 @@ Setup:
 - Pre-registering doesn't reserve a place: places go to the first 1,000 riders who verify their ID in the app. The page and the rules say so.
 
 ## iPhone 18 Pro draw (pre-registration)
-- Two prizes: one iPhone 18 Pro for a rider and one for a driver. For people aged 18 and over in South Africa and Zimbabwe who pre-register with a +27 or +263 number. Closes 31 January 2027 at 23:59 (South African time); winners drawn by 7 February 2027.
-- **It shows by itself only while the form saves sign-ups** (`API` is set) and until the closing time: a note at the top of the form, the section `id="iphone-draw"` after the R150 offer, an FAQ line, the rules (`draw` in `LEGAL`), a line in the Privacy notice and a FUO Assistant answer. While `API` is empty nobody can enter, so it stays hidden. To look at it before then, add `?preview=draw` to the address (e.g. `myfuo.com/?preview=draw`). To switch it off early, set `DRAW_ON=false` here and in `apps/api/src/modules/website/service.ts`.
+- Two prizes: one iPhone 18 Pro for a rider and one for a driver. For people aged 18 and over in South Africa and Zimbabwe who pre-register with a +27 or +263 number and verify their email address. Closes 31 January 2027 at 23:59 (South African time); winners drawn by 7 February 2027.
+- **It shows by itself only while the form is connected** (`API` is set) and until the closing time: a note at the top of the form, the section `id="iphone-draw"` after the R150 offer, an FAQ line, the rules (`draw` in `LEGAL`), a line in the Privacy notice and a FUO Assistant answer. While `API` is empty nobody can enter, so it stays hidden. To look at it before then, add `?preview=draw` to the address (e.g. `myfuo.com/?preview=draw`). To switch it off early, set `DRAW_ON=false` here and in `apps/api/src/modules/website/service.ts`.
 - The prize picture (`img/iphone18pro.webp`) is a photo of the iPhone 18 Pro that FUO supplied, cut out of its black background. It looks like Apple's own product photo, with the Apple logo, and Apple's guidelines ask other companies not to use their photos or logo in promotions. If Apple objects, or you can get your own photo of the prize (for example from the shop that sells you the phones), swap the file. Keep the lines "Picture for illustration only. Colour may differ." and "Apple is not a participant in or sponsor of this draw".
 - **Before switching it on** (South Africa: Consumer Protection Act, section 36 and regulation 11):
   - appoint an independent attorney or registered auditor (not FUO staff) to oversee and certify the draw. The rules promise this;
   - ask a Zimbabwean lawyer whether the draw needs approval from Zimbabwe's Lotteries and Gaming Board;
   - keep the draw records for at least three years: the rules, the entries, how and when the winners were drawn, who won and proof that the prizes were delivered.
-- **Running the draw:** download the sign-ups (`GET /v1/admin/prelaunch/export.csv`). Keep riders and drivers with a +27 or +263 number whose `createdAt` is before the closing time. The database keeps one sign-up per role and phone number, so each person has one entry per draw. With the independent person present, draw one rider and one driver at random; if the same person comes up in both, draw again for the second prize. Contact the winners on the number they gave. They have 7 days to reply and show an ID or passport that proves they are 18 or older; if they don't, draw again. Announce winners by first name and surname initial only.
+- **Running the draw:** download the sign-ups (`GET /v1/admin/prelaunch/export.csv`). Keep riders and drivers with a +27 or +263 number whose `emailVerifiedAt` is filled in and before the closing time (staff can also tick *Verified email only* in the console and press *CSV*). The database keeps one sign-up per role and phone number, so each person has one entry per draw. With the independent person present, draw one rider and one driver at random; if the same person comes up in both, draw again for the second prize. Contact the winners on the number they gave. They have 7 days to reply and show an ID or passport that proves they are 18 or older; if they don't, draw again. Announce winners by first name and surname initial only.
 
 ## Privacy and Terms links
 `https://www.myfuo.com/#privacy` and `/#terms` open the Privacy and Terms pop-ups. FUO's emails link to them, so keep both addresses working.

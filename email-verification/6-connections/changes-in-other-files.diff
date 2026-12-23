@@ -82,7 +82,7 @@ index 9012da8..9c25288 100644
  
    await app.register(swagger, { mode: 'static', specification: { document: openApiDoc() as any } });
 diff --git a/apps/api/src/config.ts b/apps/api/src/config.ts
-index 7d29daf..4f8b082 100644
+index 7d29daf..d56a2e7 100644
 --- a/apps/api/src/config.ts
 +++ b/apps/api/src/config.ts
 @@ -1,5 +1,8 @@
@@ -124,7 +124,7 @@ index 7d29daf..4f8b082 100644
    /** 32-byte key (base64) that encrypts ID numbers and bank account numbers at rest. */
    DATA_ENCRYPTION_KEY: z.string().default('ZGV2LW9ubHktZGF0YS1rZXktY2hhbmdlLW1lLTMyYiE='),
  
-@@ -128,9 +139,10 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
+@@ -128,10 +139,11 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
      if (cfg.SMS_PROVIDER === 'console') throw new Error('SMS_PROVIDER=console is not allowed in production (codes would be written to logs). Use clickatell or twilio.');
      if (cfg.DATA_ENCRYPTION_KEY.startsWith('ZGV2LW9ubHkt')) throw new Error('Set DATA_ENCRYPTION_KEY to a new random 32-byte key in production');
      if (cfg.KYC_PROVIDER === 'mock') throw new Error('KYC_PROVIDER=mock is not allowed in production (identities would not be checked). Use smileid.');
@@ -132,10 +132,12 @@ index 7d29daf..4f8b082 100644
      if (cfg.STORAGE_PROVIDER === 'local') console.warn('WARNING: STORAGE_PROVIDER=local keeps files on this server only; use s3 when running more than one server.');
      if (cfg.TRUST_PROXY === false) console.warn('WARNING: TRUST_PROXY is off. Behind a load balancer every client looks like the balancer to the per-address limits: set TRUST_PROXY to its addresses.');
 -    for (const [k, v] of [['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
+-      if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
 +    for (const [k, v] of [['EMAIL_PROVIDER', 'outbox'], ['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
-       if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
++      if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.${k === 'EMAIL_PROVIDER' ? ' No emails are sent, and the pre-register form on the website stays closed.' : ''}`);
      if (cfg.ROUTING_PROVIDER === 'straight') console.warn('WARNING: ROUTING_PROVIDER=straight estimates distance; use osrm or google before charging real riders.');
    }
+   // Without a key every AI call would fail quietly and FUO would understand English only: say so at start-up instead.
 diff --git a/apps/api/src/context.ts b/apps/api/src/context.ts
 index 6841862..1e11ac3 100644
 --- a/apps/api/src/context.ts
@@ -210,7 +212,7 @@ index 6eaf5b3..59a4473 100644
    };
    process.on('SIGTERM', stop); process.on('SIGINT', stop);
 diff --git a/apps/api/src/jobs.ts b/apps/api/src/jobs.ts
-index defc92f..0a3883d 100644
+index defc92f..046f539 100644
 --- a/apps/api/src/jobs.ts
 +++ b/apps/api/src/jobs.ts
 @@ -4,7 +4,6 @@
@@ -230,6 +232,16 @@ index defc92f..0a3883d 100644
      } finally {
        await c.query('SELECT pg_advisory_unlock($1)', [LOCK]);
      }
+@@ -86,7 +85,8 @@ export async function applyRetention(ctx: Ctx) {
+   const chat = await run(`DELETE FROM trip_messages m USING trips t WHERE m.trip_id = t.id AND m.sent_at < $1::timestamptz - $2 * interval '1 day'
+     AND NOT EXISTS (SELECT 1 FROM incidents i WHERE i.trip_id = t.id)`, [now, days('chat', 30)]);
+   const otp = await run(`DELETE FROM otp_challenges WHERE created_at < $1::timestamptz - $2 * interval '1 day'`, [now, days('otp', 1)]);
++  const signupEmails = await run(`DELETE FROM email_outbox WHERE user_id IS NULL AND created_at < $1::timestamptz - $2 * interval '1 day'`, [now, days('signupEmail', 30)]);   // to people who pre-registered on the website
+   const sessions = await run(`DELETE FROM sessions WHERE expires_at < $1::timestamptz - interval '30 days'`, [now]);
+   const uploads = await run(`UPDATE uploads SET status = 'deleted' WHERE status = 'pending' AND created_at < $1::timestamptz - interval '1 day'`, [now]);
+-  return { recordings: expired.length, gpsPoints: gps, chatMessages: chat, otpCodes: otp, sessions, abandonedUploads: uploads };
++  return { recordings: expired.length, gpsPoints: gps, chatMessages: chat, otpCodes: otp, signupEmails, sessions, abandonedUploads: uploads };
+ }
 diff --git a/apps/api/src/modules/auth/service.ts b/apps/api/src/modules/auth/service.ts
 index a91568a..6011ea5 100644
 --- a/apps/api/src/modules/auth/service.ts
@@ -402,6 +414,190 @@ index 87d146c..7a243ca 100644
 -  return rows.length;
 +  return { queued: true, to: u.email.replace(/^(.).*(@.*)$/, '$1•••$2'), outboxId };
  }
+diff --git a/apps/api/src/modules/prelaunch/routes.ts b/apps/api/src/modules/prelaunch/routes.ts
+index f05318d..61515b9 100644
+--- a/apps/api/src/modules/prelaunch/routes.ts
++++ b/apps/api/src/modules/prelaunch/routes.ts
+@@ -3,6 +3,7 @@ import { z } from 'zod';
+ import type { Ctx } from '../../context.js';
+ import { route, IdParam } from '../../http/route.js';
+ import * as s from './service.js';
++import { signupVerified } from './signup-email.js';
+ 
+ /** International phone number in E.164 (+ country code), spaces and dashes allowed. The website's country picker adds the code. */
+ const IntlPhone = z.string().transform((v) => v.replace(/[\s().-]/g, '')).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use the international format, e.g. +27 82 123 4567'));
+@@ -20,7 +21,7 @@ const Partner = z.object({ type: z.enum(['fleet', 'security', 'corporate', 'othe
+ 
+ const Signup = z.object({
+   role: z.enum(['driver', 'rider', 'partner']),
+-  firstName: Name, lastName: Name, phone: IntlPhone, email: z.string().trim().email().max(200).nullish(),
++  firstName: Name, lastName: Name, phone: IntlPhone, email: z.string().trim().email().max(200),
+   country: z.string().trim().length(2), city: z.string().trim().min(1).max(80),
+   locale: z.string().trim().max(10).optional(),
+   consent: z.literal(true, { message: 'Please agree to the privacy notice' }),
+@@ -31,13 +32,19 @@ const Signup = z.object({
+   utm: z.record(z.string().max(40), z.string().max(120)).optional(),
+ }).superRefine((b, c) => { if (!b.website && !b[b.role]) c.addIssue({ code: 'custom', path: [b.role], message: `Answer the ${b.role} questions` }); });
+ 
+-const Filter = z.object({ role: z.enum(['driver', 'rider', 'partner']).optional(), country: z.string().length(2).optional(), city: z.string().max(80).optional(), q: z.string().max(80).optional() });
++const Filter = z.object({ role: z.enum(['driver', 'rider', 'partner']).optional(), country: z.string().length(2).optional(), city: z.string().max(80).optional(), q: z.string().max(80).optional(),
++  verified: z.enum(['true', 'false']).optional().transform((v) => (v ? v === 'true' : undefined)) });
+ 
+ export function prelaunchRoutes(app: FastifyInstance, ctx: Ctx) {
+   const tags = ['Pre-launch website'];
+   route(app, ctx, { method: 'POST', url: '/v1/prelaunch/signups', auth: 'public', tags, rateLimit: { max: 10, timeWindow: '1 minute' },
+-    summary: 'Website: pre-register as a driver, rider or partner. Signing up again with the same phone updates the details. Returns a referral code.', body: Signup },
++    summary: 'Website: pre-register as a driver, rider or partner. Sends the "Verify your email" email; the button in it (24 hours) puts them on the list as verified. Send the same form again to send the email again', body: Signup },
+   ({ body }) => { const { driver, rider, partner, ...b } = body; return s.signup(ctx, { ...b, details: (driver ?? rider ?? partner ?? {}) as Record<string, unknown> } as s.SignupIn); });
++  // Asked every few seconds by each open "Check your email" page. Many phones share one address at a mobile network, so the limit is high.
++  route(app, ctx, { method: 'GET', url: '/v1/prelaunch/verification', auth: 'public', tags, rateLimit: { max: 600, timeWindow: '1 minute' },
++    summary: 'Website: has the link in the email been used? refs: the verification.ref of each email this page asked for, separated by commas',
++    query: z.object({ refs: z.string().transform((v) => v.split(',')).pipe(z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(10)) }) },
++  ({ query }) => signupVerified(ctx, query.refs));
+   route(app, ctx, { method: 'POST', url: '/v1/prelaunch/withdraw', auth: 'public', tags, rateLimit: { max: 5, timeWindow: '1 minute' },
+     summary: 'Website: remove my pre-registration (phone + the referral code shown after signing up)',
+     body: z.object({ phone: IntlPhone, referralCode: z.string().trim().min(4).max(12) }) },
+diff --git a/apps/api/src/modules/prelaunch/service.ts b/apps/api/src/modules/prelaunch/service.ts
+index 53cc455..170b660 100644
+--- a/apps/api/src/modules/prelaunch/service.ts
++++ b/apps/api/src/modules/prelaunch/service.ts
+@@ -1,77 +1,79 @@
+ /**
+  * Pre-launch sign-ups from the website (drivers, riders, partners).
+- * Public: sign up, withdraw. Staff: summary, list, CSV export, delete. Every staff read of personal data is audited.
++ * Public: sign up, verify the email address (signup-email.ts), withdraw. Staff: summary, list, CSV export, delete. Every
++ * staff read of personal data is audited.
+  * The form proves nothing about who owns a phone number, so a second form with a number already on the list changes
+  * nothing and gets the same kind of answer as a new sign-up (never the first person's referral code).
+  */
+-import { randomBytes } from 'node:crypto';
+ import type { AuthUser, Ctx } from '../../context.js';
+ import { audit } from '../../lib/audit.js';
+-import { notFound } from '../../lib/errors.js';
++import { AppError, notFound, tooMany } from '../../lib/errors.js';
++import { mayEmail, newCode, noEmail, saveSignup, sendSignupEmail, type Role, type Signup } from './signup-email.js';
+ 
+-export const CONSENT_VERSION = 'prelaunch-2026-12';
+-export type Role = 'driver' | 'rider' | 'partner';
++/** The website's privacy notice they agreed to. Change it whenever that notice changes. */
++export const CONSENT_VERSION = 'prelaunch-2026-12-23';
+ export interface SignupIn {
+-  role: Role; firstName: string; lastName: string; phone: string; email?: string | null; country: string; city: string;
++  role: Role; firstName: string; lastName: string; phone: string; email: string; country: string; city: string;
+   locale?: string; consent: true; marketing?: boolean; referralCode?: string | null; website?: string;
+   details?: Record<string, unknown>; utm?: Record<string, string>;
+ }
+ 
+-const code = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...randomBytes(7)].map((b) => a[b % a.length]).join(''); };
+-
+ export async function signup(ctx: Ctx, b: SignupIn) {
+-  // Bots fill the hidden "website" field. Answer as if it worked and store nothing.
+-  if (b.website) return { ok: true, referralCode: code(), already: false };
+-  const ref = b.referralCode ? (await ctx.db.query('SELECT id FROM prelaunch_signups WHERE referral_code = $1', [b.referralCode.toUpperCase()])).rows[0]?.id ?? null : null;
+-  for (let i = 0; i < 5; i++) {
+-    const r = await ctx.db.query(
+-      `INSERT INTO prelaunch_signups (role, first_name, last_name, phone, email, country, city, locale, details, consent_version, marketing_opt_in, referral_code, referred_by, source)
+-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+-       ON CONFLICT (role, phone) DO NOTHING
+-       RETURNING referral_code`,
+-      [b.role, b.firstName, b.lastName, b.phone, b.email || null, b.country.toUpperCase(), b.city, b.locale ?? 'en', b.details ?? {}, CONSENT_VERSION,
+-        !!b.marketing, code(), ref, b.utm ?? {}],
+-    ).catch((e) => { if (e.code === '23505' && /referral_code/.test(e.constraint ?? '')) return null; throw e; });
+-    if (r) {
+-      const already = !r.rows.length;
+-      ctx.log.info({ role: b.role, country: b.country, already }, 'prelaunch signup');
+-      // Already on the list: answer as if it worked (like a new sign-up), store nothing, show a code that is not theirs.
+-      // Changes go through Contact us; the person who signed up can still withdraw with their own code.
+-      if (already) return { ok: true, referralCode: code(), already: false };
+-      return { ok: true, referralCode: r.rows[0].referral_code as string, already: false };
+-    }
++  // Bots fill the hidden "website" field. Answer as if it worked, store nothing and send nothing.
++  if (b.website) return { ok: true, referralCode: newCode(), already: false, verification: noEmail() };
++  // Without an email service nobody could finish. Say so, instead of telling people to look for an email that never comes.
++  if (!ctx.email && !ctx.cfg.OTP_DEV_ECHO) {
++    ctx.log.error('A website sign-up was refused: connect an email service (EMAIL_PROVIDER), so people can verify their address');
++    throw new AppError(503, 'email_off', 'Pre-registration isn’t open yet. Please try again soon.');
+   }
+-  throw new Error('could not make a referral code');
++  if (!(await mayEmail(ctx, b.email))) throw tooMany('We’ve already sent several emails to this address. Look in your spam or junk folder, or use another email address.');
++  const s: Signup = {
++    role: b.role, firstName: b.firstName, lastName: b.lastName, phone: b.phone, email: b.email, country: b.country.toUpperCase(), city: b.city,
++    locale: b.locale ?? 'en', details: b.details ?? {}, marketing: !!b.marketing, source: b.utm ?? {}, consentVersion: CONSENT_VERSION,
++    consentAt: ctx.now().toISOString(), referralCode: newCode(), referredBy: b.referralCode?.toUpperCase() ?? null,
++  };
++  const already = !(await saveSignup(ctx, s, false));
++  ctx.log.info({ role: b.role, country: b.country, already }, 'prelaunch signup');
++  // Already on the list: nothing was saved, and the answer is the same as for a new sign-up, with a code that is not theirs.
++  // Changes go through Contact us; the person who signed up can still withdraw with their own code.
++  return { ok: true, referralCode: s.referralCode, already: false, verification: await sendSignupEmail(ctx, s) };
+ }
+ 
++/** The emails we sent about a sign-up are deleted with it. */
++const forgetEmails = (ctx: Ctx, to: string | null) => ctx.db.query('DELETE FROM email_outbox WHERE user_id IS NULL AND lower(to_email) = lower($1)', [to]);
++
+ /** Self-service: remove my sign-up. Needs the phone number and the referral code we showed after signing up. */
+ export async function withdraw(ctx: Ctx, phone: string, referralCode: string) {
+-  const r = await ctx.db.query('DELETE FROM prelaunch_signups WHERE phone = $1 AND referral_code = $2 RETURNING id', [phone, referralCode.toUpperCase()]);
+-  if (r.rowCount) await audit(ctx.db, 'system', 'prelaunch.withdrawn', 'prelaunch_signup', r.rows[0].id);
++  const r = await ctx.db.query('DELETE FROM prelaunch_signups WHERE phone = $1 AND referral_code = $2 RETURNING id, email', [phone, referralCode.toUpperCase()]);
++  if (r.rowCount) {
++    await forgetEmails(ctx, r.rows[0].email);
++    await audit(ctx.db, 'system', 'prelaunch.withdrawn', 'prelaunch_signup', r.rows[0].id);
++  }
+   return { ok: true };   // same answer either way, so nobody can test which numbers signed up
+ }
+ 
+ export async function summary(ctx: Ctx) {
+   const q = (sql: string) => ctx.db.query(sql).then((r) => r.rows);
+   const [byRole, byPlace, last7] = await Promise.all([
+-    q('SELECT role, count(*)::int AS n, count(*) FILTER (WHERE marketing_opt_in)::int AS marketing FROM prelaunch_signups GROUP BY role ORDER BY role'),
++    q('SELECT role, count(*)::int AS n, count(email_verified_at)::int AS verified, count(*) FILTER (WHERE marketing_opt_in)::int AS marketing FROM prelaunch_signups GROUP BY role ORDER BY role'),
+     q('SELECT role, country, city, count(*)::int AS n FROM prelaunch_signups GROUP BY role, country, city ORDER BY n DESC LIMIT 50'),
+     q(`SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, role, count(*)::int AS n FROM prelaunch_signups
+        WHERE created_at > now() - interval '7 days' GROUP BY 1, 2 ORDER BY 1`),
+   ]);
+-  return { total: byRole.reduce((s, r) => s + r.n, 0), byRole, byPlace, last7 };
++  return { total: byRole.reduce((s, r) => s + r.n, 0), verified: byRole.reduce((s, r) => s + r.verified, 0), byRole, byPlace, last7 };
+ }
+ 
+-export interface ListQ { role?: Role; country?: string; city?: string; q?: string; limit: number; offset: number }
++export interface ListQ { role?: Role; country?: string; city?: string; q?: string; verified?: boolean; limit: number; offset: number }
+ function where(f: Omit<ListQ, 'limit' | 'offset'>) {
+   const w: string[] = [], v: unknown[] = [];
+   if (f.role) { v.push(f.role); w.push(`role = $${v.length}`); }
+   if (f.country) { v.push(f.country.toUpperCase()); w.push(`country = $${v.length}`); }
+   if (f.city) { v.push(f.city); w.push(`lower(city) = lower($${v.length})`); }
+   if (f.q) { v.push(`%${f.q}%`); w.push(`(first_name || ' ' || last_name || ' ' || phone || ' ' || coalesce(email::text, '')) ILIKE $${v.length}`); }
++  if (f.verified !== undefined) w.push(`email_verified_at IS ${f.verified ? 'NOT ' : ''}NULL`);
+   return { sql: w.length ? `WHERE ${w.join(' AND ')}` : '', v };
+ }
+-const COLS = `id, role, first_name AS "firstName", last_name AS "lastName", phone, email, country, city, locale, details, marketing_opt_in AS "marketing",
++const COLS = `id, role, first_name AS "firstName", last_name AS "lastName", phone, email, email_verified_at AS "emailVerifiedAt", country, city, locale, details, marketing_opt_in AS "marketing",
+   referral_code AS "referralCode", (SELECT count(*)::int FROM prelaunch_signups r WHERE r.referred_by = s.id) AS referrals, source, status, created_at AS "createdAt"`;
+ 
+ export async function list(ctx: Ctx, user: AuthUser, f: ListQ) {
+@@ -90,8 +92,8 @@ export async function exportCsv(ctx: Ctx, user: AuthUser, f: Omit<ListQ, 'limit'
+   const extra = f.marketingOnly ? `${sql ? ' AND' : 'WHERE'} marketing_opt_in` : '';
+   const rows = (await ctx.db.query(`SELECT ${COLS} FROM prelaunch_signups s ${sql}${extra} ORDER BY created_at`, v)).rows;
+   await audit(ctx.db, user, 'prelaunch.exported', 'prelaunch_signup', undefined, { filter: { ...f, q: f.q ? '(search)' : undefined }, rows: rows.length });
+-  const head = ['id', 'role', 'firstName', 'lastName', 'phone', 'email', 'country', 'city', 'locale', 'marketing', 'referralCode', 'referrals', 'status', 'createdAt', 'details', 'source'];
+-  return [head.join(','), ...rows.map((r) => head.map((h) => cell(h === 'createdAt' ? new Date(r[h]).toISOString() : r[h])).join(','))].join('\r\n') + '\r\n';
++  const head = ['id', 'role', 'firstName', 'lastName', 'phone', 'email', 'country', 'city', 'locale', 'marketing', 'referralCode', 'referrals', 'status', 'emailVerifiedAt', 'createdAt', 'details', 'source'];
++  return [head.join(','), ...rows.map((r) => head.map((h) => cell(r[h] instanceof Date ? r[h].toISOString() : r[h])).join(','))].join('\r\n') + '\r\n';
+ }
+ 
+ export async function setStatus(ctx: Ctx, user: AuthUser, id: string, status: string) {
+@@ -102,8 +104,9 @@ export async function setStatus(ctx: Ctx, user: AuthUser, id: string, status: st
+ }
+ 
+ export async function remove(ctx: Ctx, user: AuthUser, id: string) {
+-  const r = await ctx.db.query('DELETE FROM prelaunch_signups WHERE id = $1 RETURNING id', [id]);
++  const r = await ctx.db.query('DELETE FROM prelaunch_signups WHERE id = $1 RETURNING email', [id]);
+   if (!r.rowCount) throw notFound('Sign-up');
++  await forgetEmails(ctx, r.rows[0].email);
+   await audit(ctx.db, user, 'prelaunch.deleted', 'prelaunch_signup', id);
+   return { ok: true };
+ }
 diff --git a/apps/api/src/modules/users/routes.ts b/apps/api/src/modules/users/routes.ts
 index 89e60a6..e04b71a 100644
 --- a/apps/api/src/modules/users/routes.ts
@@ -428,6 +624,30 @@ index 89e60a6..e04b71a 100644
      if (b.chatLang !== undefined) await ctx.db.query('UPDATE users SET chat_lang = $2 WHERE id = $1', [user.id, b.chatLang]);
      if (b.access) {
        // Only the needs that are switched on are kept.
+diff --git a/apps/api/src/modules/website/service.ts b/apps/api/src/modules/website/service.ts
+index c6b074b..4ed7573 100644
+--- a/apps/api/src/modules/website/service.ts
++++ b/apps/api/src/modules/website/service.ts
+@@ -19,7 +19,7 @@ export const FACTS = [
+   'Special services: FUO Women (women passengers matched only with approved women drivers, subject to driver availability; riders confirm their details in the app first), Drive My Car (a driver for your own car), VIP Escort (protection from registered security companies), FUO Assist (extra help for riders who need it), Pets, Parcels (send and receive, tracked to the door).',
+   'Safety: riders see the driver name, photo, rating, car and plate before pickup; a trip PIN at pickup so only the right driver can start the trip; a trip pass with route, fare and driver checks; Route Lock keeps the rider on the approved route and the app checks in with them if the car leaves it; a silent alert by giving the trip PIN backwards; private calls and chat without sharing numbers; one-tap SOS; trip sharing with trusted contacts.',
+   'Drivers: keep 90% of each fare on their first 20 rides, then 80%. Tips and waiting fees are 100% theirs. They need a driver\'s licence, a professional driving permit (PrDP in South Africa) and a roadworthy car, and can take trips only once their application is approved.',
+-  'The app will be on the App Store and Google Play at launch. People can pre-register on the website to hear first.',
++  'The app will be on the App Store and Google Play at launch. People can pre-register on the website to hear first. After they send the form, FUO emails them a link: they are on the list once they press "Verify my email" in that email. The link works for 24 hours. If the email is not there, they should look in their spam or junk folder, or press "Send it again" on the website.',
+   'Founding Riders offer: the first 1,000 riders who verify their ID in the FUO app get R150 promotional credit in their FUO Wallet, locked. It unlocks automatically after 25 paid rides of R50 or more each, all within 60 days of joining, and can then be used on FUO rides for 60 days. One reward per person. It has no cash value: it cannot be withdrawn, transferred or exchanged for cash. Drivers are paid their normal earnings; FUO pays for the credit. Pre-registering on the website does not reserve a place: places go to the first 1,000 riders who verify their ID in the app. The full rules are on the website.',
+   'For anything about a specific account, trip or payment, people should use the Contact us form on the website; staff reply by email or phone.',
+ ];
+@@ -28,8 +28,8 @@ export const FACTS = [
+ export const DRAW_ON = true;
+ export const DRAW_CLOSE = new Date('2027-01-31T23:59:59+02:00');
+ export const drawOpen = (now = new Date()) => DRAW_ON && now.getTime() <= DRAW_CLOSE.getTime();
+-const DRAW_FACT = 'iPhone 18 Pro draw, open until 31 January 2027 at 23:59 South African time: people aged 18 or older in South Africa or Zimbabwe who pre-register free on the website, as a rider or a driver, with a South African (+27) or Zimbabwean (+263) mobile number, are entered into a draw. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027 under the oversight of an independent attorney or auditor. Winners are contacted by phone. Pre-registering again does not add entries. Apple is not a participant in or sponsor of the draw. The full rules are on the website.';
+-const DRAW_TOPIC: [RegExp, string] = [/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i, 'Pre-register free on this page by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.'];
++const DRAW_FACT = 'iPhone 18 Pro draw, open until 31 January 2027 at 23:59 South African time: people aged 18 or older in South Africa or Zimbabwe who pre-register free on the website, as a rider or a driver, with a South African (+27) or Zimbabwean (+263) mobile number, and verify their email address with the link FUO emails them, both before the closing time, are entered into a draw. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027 under the oversight of an independent attorney or auditor. Winners are contacted by phone. Pre-registering again does not add entries. Apple is not a participant in or sponsor of the draw. The full rules are on the website.';
++const DRAW_TOPIC: [RegExp, string] = [/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i, 'Pre-register free on this page and verify your email by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.'];
+ 
+ const systemPrompt = (now = new Date()) => `You are FUO Assistant on FUO's public website. Answer in two to four short sentences, in the language the person writes in. ` +
+   `Use only these facts; if the answer is not in them, say you don't know and suggest the Contact us form. Never invent prices, dates, ` +
 diff --git a/apps/api/test/helpers.ts b/apps/api/test/helpers.ts
 index 8f3313a..9835e97 100644
 --- a/apps/api/test/helpers.ts
@@ -458,6 +678,103 @@ index 2f91462..f350881 100644
      const a = await t.call('POST', '/v1/auth/otp/request', null, { email: 'Naledi@Example.com' });
      expect(a.status).toBe(200);
      expect(a.body.sentTo).toBe('email');
+diff --git a/apps/api/test/prelaunch.test.ts b/apps/api/test/prelaunch.test.ts
+index efb2530..8d9f240 100644
+--- a/apps/api/test/prelaunch.test.ts
++++ b/apps/api/test/prelaunch.test.ts
+@@ -26,7 +26,7 @@ describe('pre-launch sign-ups from the website', () => {
+     expect(r.body.referralCode).toMatch(/^[A-Z2-9]{7}$/);
+     code = r.body.referralCode;
+     const row = (await t.db.query('SELECT * FROM prelaunch_signups WHERE phone = $1', ['+27825550701'])).rows[0];
+-    expect(row).toMatchObject({ role: 'driver', country: 'ZA', city: 'Johannesburg', marketing_opt_in: true, consent_version: 'prelaunch-2026-12' });
++    expect(row).toMatchObject({ role: 'driver', country: 'ZA', city: 'Johannesburg', marketing_opt_in: true, consent_version: 'prelaunch-2026-12-23' });
+     expect(row.details).toMatchObject({ vehicle: 'own', prdp: 'yes', services: ['rides', 'parcels'] });
+     expect(row.source).toMatchObject({ utm_source: 'billboard' });
+   });
+@@ -42,7 +42,7 @@ describe('pre-launch sign-ups from the website', () => {
+ 
+   it('a rider from another country signs up with a friend\'s referral code', async () => {
+     const r = await t.call('POST', '/v1/prelaunch/signups', null, {
+-      role: 'rider', firstName: 'Amina', lastName: 'Okafor', phone: '+234 803 555 0102', country: 'NG', city: 'Lagos', locale: 'en-NG',
++      role: 'rider', firstName: 'Amina', lastName: 'Okafor', phone: '+234 803 555 0102', email: 'amina@example.com', country: 'NG', city: 'Lagos', locale: 'en-NG',
+       consent: true, referralCode: code.toLowerCase(), rider: { services: ['rides', 'women'], business: true } });
+     expect(r.status).toBe(200);
+     const row = (await t.db.query('SELECT referred_by, country, locale FROM prelaunch_signups WHERE phone = $1', ['+2348035550102'])).rows[0];
+@@ -52,7 +52,7 @@ describe('pre-launch sign-ups from the website', () => {
+ 
+   it('a security company registers interest as a partner', async () => {
+     const r = await t.call('POST', '/v1/prelaunch/signups', null, {
+-      role: 'partner', firstName: 'Lerato', lastName: 'M', phone: '+27115550199', country: 'ZA', city: 'Sandton', consent: true,
++      role: 'partner', firstName: 'Lerato', lastName: 'M', phone: '+27115550199', email: 'lerato@example.com', country: 'ZA', city: 'Sandton', consent: true,
+       partner: { type: 'security', company: 'Sample Guarding (Pty) Ltd', size: '40 vehicles' } });
+     expect(r.status).toBe(200);
+   });
+diff --git a/apps/console/js/sections/prelaunch.js b/apps/console/js/sections/prelaunch.js
+index 100499f..dc8c8ee 100644
+--- a/apps/console/js/sections/prelaunch.js
++++ b/apps/console/js/sections/prelaunch.js
+@@ -11,11 +11,11 @@ export default {
+   mount({ head, body }, app) {
+     const isAdmin = app.has('admin');
+     const f = { role: '', country: '', city: '', q: '' };
+-    let summary = null, page = null, offset = 0, marketingOnly = false, alive = true, timer = null;
++    let summary = null, page = null, offset = 0, marketingOnly = false, verifiedOnly = false, alive = true, timer = null;
+ 
+     const query = (extra = {}) => {
+       const p = new URLSearchParams();
+-      for (const [k, v] of Object.entries({ ...f, ...extra })) if (v !== '' && v != null) p.set(k, v);
++      for (const [k, v] of Object.entries({ ...f, verified: verifiedOnly ? 'true' : '', ...extra })) if (v !== '' && v != null) p.set(k, v);
+       return p.toString();
+     };
+ 
+@@ -24,6 +24,7 @@ export default {
+       const n = (r) => s ? (s.byRole.find((x) => x.role === r)?.n ?? 0) : '…';
+       set(head, header({ title: 'Pre-registrations', sub: 'The people who signed up on the launch website, ready to invite on launch day', kpis: [
+         { icon: 'inbox', value: s ? s.total : '…', label: 'sign-ups' },
++        { icon: 'check', value: s ? s.verified : '…', label: 'verified email' },
+         { icon: 'car', value: n('driver'), label: 'drivers' },
+         { icon: 'user', value: n('rider'), label: 'riders' },
+         { icon: 'building', value: n('partner'), label: 'partners' },
+@@ -36,7 +37,7 @@ export default {
+       const s = summary;
+       return html`<div class="grid2">
+         <div class="card flush"><h3>By role</h3>
+-          <div class="list" style="margin-top:10px">${s.byRole.length ? s.byRole.map((r) => { const [k, l] = ROLE[r.role] || ['', words(r.role)]; return html`<div class="li"><span>${tag(k, l)}</span><span class="sm"><b>${r.n}</b> · ${r.marketing} opted in to news</span></div>`; }) : empty('Nobody has signed up yet.')}</div></div>
++          <div class="list" style="margin-top:10px">${s.byRole.length ? s.byRole.map((r) => { const [k, l] = ROLE[r.role] || ['', words(r.role)]; return html`<div class="li"><span>${tag(k, l)}</span><span class="sm"><b>${r.n}</b> · ${r.verified} verified · ${r.marketing} opted in to news</span></div>`; }) : empty('Nobody has signed up yet.')}</div></div>
+         <div class="card flush"><h3>Top places</h3>
+           ${s.byPlace.length ? html`<div class="tbl" style="margin-top:10px;box-shadow:none"><table><thead><tr><th>Place</th><th>Role</th><th class="num">Sign-ups</th></tr></thead><tbody>
+             ${s.byPlace.map((p) => html`<tr><td>${p.city}, ${p.country}</td><td>${(ROLE[p.role] || ['', words(p.role)])[1]}</td><td class="num">${p.n}</td></tr>`)}
+@@ -54,6 +55,7 @@ export default {
+             <select id="pl-role" aria-label="Role"><option value="">Everyone</option>${Object.entries(ROLE).map(([k, [, l]]) => html`<option value="${k}"${k === f.role ? ' selected' : ''}>${l}</option>`)}</select>
+             <input id="pl-country" placeholder="Country (ZA)" maxlength="2" aria-label="Country code" style="width:110px" value="${f.country}">
+             <input id="pl-city" placeholder="City" aria-label="City" style="width:130px" value="${f.city}">
++            <label class="chk"><input type="checkbox" id="pl-vf"${verifiedOnly ? ' checked' : ''}> Verified email only</label>
+             <label class="chk"><input type="checkbox" id="pl-mk"${marketingOnly ? ' checked' : ''}> News opt-in only</label>
+             <button class="btn ghost" data-a="csv">${ic('download')}CSV</button>
+           </span></div>` : ''}
+@@ -74,7 +76,7 @@ export default {
+         ${rows.length ? rows.map((r) => { const [k, l] = ROLE[r.role] || ['', words(r.role)]; const [sk, sl] = PST[r.status] || ['', words(r.status)]; return html`<tr>
+           <td><b>${r.firstName} ${r.lastName}</b></td>
+           <td>${tag(k, l)}</td>
+-          <td>${r.phone}${r.email ? html`<span class="xs mut">${r.email}</span>` : ''}</td>
++          <td>${r.phone}${r.email ? html`<span class="xs mut">${r.email}</span>${r.emailVerifiedAt ? tag('ok', 'Verified') : tag('warn', 'Not verified')}` : ''}</td>
+           <td>${r.city}, ${r.country}</td>
+           <td class="num">${r.referrals || 0}</td>
+           <td>${r.marketing ? tag('ok', 'Yes') : html`<span class="mut">No</span>`}</td>
+@@ -102,11 +104,12 @@ export default {
+     }
+ 
+     const offIn = on(body, 'input', '#pl-q', (e, i) => { f.q = i.value.trim(); offset = 0; clearTimeout(timer); timer = setTimeout(loadList, 300); });
+-    const offCh = on(body, 'change', '#pl-role, #pl-country, #pl-city, #pl-mk', () => {
++    const offCh = on(body, 'change', '#pl-role, #pl-country, #pl-city, #pl-mk, #pl-vf', () => {
+       f.role = body.querySelector('#pl-role').value;
+       f.country = body.querySelector('#pl-country').value.trim();
+       f.city = body.querySelector('#pl-city').value.trim();
+       marketingOnly = body.querySelector('#pl-mk').checked;
++      verifiedOnly = body.querySelector('#pl-vf').checked;
+       offset = 0;
+       loadList();
+     });
 diff --git a/apps/mobile/src/app/account.tsx b/apps/mobile/src/app/account.tsx
 index ed8302c..46dd627 100644
 --- a/apps/mobile/src/app/account.tsx
@@ -511,11 +828,192 @@ index 71c8e30..9101fba 100644
 +
    return <Ctx.Provider value={{ ready, me, mode, setMode, signIn, signOut, reload }}>{children}</Ctx.Provider>;
  }
+diff --git a/apps/website/account.html b/apps/website/account.html
+index b9c494c..69feff5 100644
+--- a/apps/website/account.html
++++ b/apps/website/account.html
+@@ -233,7 +233,7 @@ dialog::backdrop{background:rgba(20,18,14,.6)}
+ 
+ <script src="vendor/leaflet/leaflet.js"></script>
+ <script>
+-// The FUO server address. Same value as in index.html, e.g. 'https://api.fuo.co.za'. Empty: sign-in is switched off.
++// The FUO server address. Same value as in index.html, e.g. 'https://api.myfuo.com'. Empty: sign-in is switched off.
+ const API='';
+ const $=id=>document.getElementById(id);
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 diff --git a/apps/website/index.html b/apps/website/index.html
-index ba654d9..52b1d32 100644
+index ba654d9..6265f54 100644
 --- a/apps/website/index.html
 +++ b/apps/website/index.html
-@@ -728,6 +728,11 @@ const LEGAL={
+@@ -68,11 +68,24 @@ form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;marg
+ input,select{font:15px Inter,sans-serif;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid #E2DED3;background:#FAF9F5;color:#1E1B15;width:100%}
+ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--olive);background:#fff}
+ .tel{display:flex;gap:6px}.tel select{flex:0 0 88px;padding:0 6px}
+-#name,#go,#msg,.fine{grid-column:1/-1}
++#name,#email,#go,#msg,.fine{grid-column:1/-1}
+ #go{background:#25221B;color:#F3EFE4;min-height:44px;font-size:15px;border-radius:10px}
+ #msg{font-size:13px;color:#5E5844;padding:0 2px}#msg:empty{display:none}
+ .fine{font-size:12.5px;color:#6A6452;display:flex;gap:8px;align-items:center;padding:0 2px}
+ .fine input{width:16px;min-height:16px;flex:none;accent-color:#25221B}
++#go:disabled,#again:disabled{opacity:.55;cursor:default}
++/* after the form is sent: "Check your email", then "You're on the list" */
++.after{margin-top:24px;max-width:520px;padding:28px 26px;border-radius:18px;background:#fff;box-shadow:0 16px 40px -28px rgba(37,34,27,.45);color:#5E5844;outline:none}
++.after svg{display:block;margin-bottom:18px}
++.after h2{font-size:26px;margin-bottom:10px;color:#1E1B15}
++.after p+p{margin-top:10px}
++.after b{color:#1E1B15;font-weight:600;overflow-wrap:anywhere}
++.after .fine{display:block;padding:0;font-size:13.5px}
++.after .do{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:20px}
++#again{background:#25221B;color:#F3EFE4;min-height:44px;font-size:15px;border-radius:10px}
++#other{padding:10px 0;color:#5E5844;font-size:15px;font-weight:600;text-decoration:underline}
++#other:hover{color:#1E1B15}
++#sentmsg{font-size:13.5px}#sentmsg:empty{display:none}
+ .scene{position:relative;aspect-ratio:1/1;width:100%;max-width:600px;margin-inline:auto}
+ .scene svg{position:absolute;inset:0;width:100%;height:100%}
+ .scene img{position:absolute;filter:drop-shadow(0 22px 18px rgba(37,34,27,.22))}
+@@ -351,19 +364,35 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
+       <p class="lead" id="sub">Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we'll tell you first.</p>
+       <div class="cashless"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#CDB877" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>100% cashless. Every fare is paid by card in the app.</div>
+       <form id="f" novalidate>
+-        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Stand a chance to win an iPhone 18 Pro.</b> Pre-register by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
++        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Stand a chance to win an iPhone 18 Pro.</b> Pre-register and verify your email by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
+         <input id="name" placeholder="First and last name" aria-label="First and last name" autocomplete="name">
+         <div class="tel">
+           <select id="cc" aria-label="Country code"><option value="+27">ZA +27</option><option value="+263">ZW +263</option><option value="+267">BW +267</option><option value="+264">NA +264</option><option value="+258">MZ +258</option><option value="+260">ZM +260</option><option value="+254">KE +254</option><option value="+234">NG +234</option><option value="+233">GH +233</option><option value="+44">UK +44</option></select>
+           <input id="phone" type="tel" inputmode="tel" placeholder="Mobile number" aria-label="Mobile number" autocomplete="tel-national">
+         </div>
+         <input id="city" placeholder="Your city" aria-label="City" autocomplete="address-level2">
++        <input id="email" type="email" inputmode="email" placeholder="Email address" aria-label="Email address" aria-describedby="emailnote" autocomplete="email" autocapitalize="off" spellcheck="false">
++        <p class="fine" id="emailnote">We’ll email you a link to verify this address.</p>
+         <select id="car" aria-label="Your car" hidden><option value="">Your car…</option><option value="own">I have my own car</option><option value="fleet">I drive a fleet car</option><option value="none">I need a car</option></select>
+         <select id="prdp" aria-label="Professional driving permit" hidden><option value="">Professional driving permit…</option><option value="yes">I have a PrDP</option><option value="applying">I'm applying for one</option><option value="no">I don't have one yet</option></select>
+         <button class="btn" id="go" type="submit">Pre-register to ride</button>
+         <label class="fine"><input id="ok" type="checkbox">I agree that FUO may contact me about the launch.</label>
+         <p id="msg" role="status"></p>
++        <input id="web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+       </form>
++      <div class="after" id="sent" tabindex="-1" hidden>
++        <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#CDB877"/><path d="M15 21.5a3 3 0 0 1 3-3h20a3 3 0 0 1 3 3v13.5a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3zM16 20.5l12 9 12-9" stroke="#1E1B15" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
++        <h2>Check your email</h2>
++        <p>We’ve sent a link to <b id="sentto"></b>. Open the email and press <b>Verify my email</b> to get on the list.</p>
++        <p class="fine">It can take a few minutes. If it isn’t there, look in your spam or junk folder. The link works for 24 hours.</p>
++        <div class="do"><button class="btn" type="button" id="again">Send it again</button><button class="fl" type="button" id="other">Use another email address</button></div>
++        <p id="sentmsg" role="status"></p>
++      </div>
++      <div class="after" id="listed" tabindex="-1" hidden>
++        <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#CDB877"/><path d="M17 28.6l7.6 7.6L39.4 21" stroke="#1E1B15" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
++        <h2>You’re on the list</h2>
++        <p>Your email is verified. We’ll message you on launch day.<span id="indraw"> You’re also in the iPhone 18 Pro draw.</span></p>
++      </div>
+     </div>
+     <div class="scene" aria-label="Two FUO cars on a route between pickup and drop-off" role="img">
+       <svg viewBox="0 0 600 600" aria-hidden="true">
+@@ -419,7 +448,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
+     <div>
+       <p class="dw-top"><span class="dw-pill">Pre-registration draw</span><span class="dw-eb">Closes 31 January 2027</span></p>
+       <h2 id="dwh">Stand a chance<br>to win<br><span>an&nbsp;iPhone&nbsp;18&nbsp;Pro.</span></h2>
+-      <p class="lead">Two to win: one for a rider and one for a driver. Pre-registering is free, and it puts you in the draw.</p>
++      <p class="lead">Two to win: one for a rider and one for a driver. Pre-register free, verify your email, and you’re in the draw.</p>
+       <div class="dw-prizes">
+         <div><strong>1</strong><span>iPhone 18 Pro<br>for a rider</span></div>
+         <div><strong>1</strong><span>iPhone 18 Pro<br>for a driver</span></div>
+@@ -657,40 +686,64 @@ let role='rider';
+ const copy={rider:['Ride safe.<br>Arrive calm.','Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we\u2019ll tell you first.','Pre-register to ride'],
+  driver:['Drive with FUO.<br>Keep more.','Keep 90% of every fare on your first 20 rides, then 80%. Tips and waiting fees are always 100% yours.','Pre-register to drive']};
+ function setRole(r){role=r;$('t-ride').setAttribute('aria-selected',r==='rider');$('t-drive').setAttribute('aria-selected',r==='driver');
+- $('car').hidden=$('prdp').hidden=r!=='driver';const [h,s,b]=copy[r];$('h1').innerHTML=h;$('sub').textContent=s;$('go').textContent=b;$('msg').textContent='';}
++ $('car').hidden=$('prdp').hidden=r!=='driver';const [h,s,b]=copy[r];$('h1').innerHTML=h;$('sub').textContent=s;$('go').textContent=b;$('msg').textContent='';show('f');}
+ $('t-ride').onclick=()=>setRole('rider');$('t-drive').onclick=()=>setRole('driver');
+ $('drv').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
+-$('cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
++$('cta').onclick=()=>{if($('sent').hidden)show('f');setTimeout(()=>$('name').focus(),400)};
+ $('rwgo').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
+ $('dwride').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
+ $('dwdrive').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
+ 
+-// The FUO server address goes here when it is online, e.g. 'https://api.fuo.co.za'.
++// The FUO server address goes here when it is online, e.g. 'https://api.myfuo.com'. The server needs an email service (docs/EMAIL_VERIFICATION.md).
+ const API='';
+ // iPhone 18 Pro draw: shown only while the form saves sign-ups (API set) and until it closes. Add ?preview=draw to the address to look at it.
+ // Keep DRAW_ON and DRAW_CLOSE in step with apps/api/src/modules/website/service.ts, so the assistant on the server says the same.
+ const DRAW_ON=true, DRAW_CLOSE=new Date('2027-01-31T23:59:59+02:00');
+ const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!API&&Date.now()<=DRAW_CLOSE);
+ document.querySelectorAll('[data-draw]').forEach(e=>e.hidden=!drawLive);
+-if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Pre-register free on this page by 31 January 2027, as a rider or a driver, with a South African or Zimbabwean mobile number. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
++if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Pre-register free on this page, as a rider or a driver, with a South African or Zimbabwean mobile number, and press the button in the email we send you. Do both by 31 January 2027. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
++// One of three is on the screen: the form (f), "Check your email" (sent) or "You're on the list" (listed).
++function show(id){for(const x of ['f','sent','listed'])$(x).hidden=x!==id}
++let signup=null,links=[],asks=0;
+ $('f').addEventListener('submit',async e=>{
+  e.preventDefault();const m=$('msg');
+  const nm=$('name').value.trim().split(/\s+/);
+  const num=$('phone').value.replace(/\D/g,'').replace(/^0/,'');
++ const email=$('email').value.trim();
+  if(nm.length<2){m.textContent='Please enter your first and last name.';$('name').focus();return}
+  if(num.length<7){m.textContent='Please enter your mobile number.';$('phone').focus();return}
+  if(!$('city').value.trim()){m.textContent='Please enter your city.';$('city').focus();return}
++ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent=email?'Please check your email address.':'Please enter your email address.';$('email').focus();return}
+  if(role==='driver'&&(!$('car').value||!$('prdp').value)){m.textContent='Please tell us about your car and permit.';return}
+  if(!$('ok').checked){m.textContent='Please tick the box so we may contact you.';return}
+  if(!API){m.textContent='Thank you. Pre-registration opens when the FUO server goes live, so your details have not been sent yet.';return}
+- m.textContent='Sending\u2026';
+- try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},
+-  body:JSON.stringify({role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,
+-   ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})})});
+-  m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.'+(drawLive&&['+27','+263'].includes($('cc').value)?' You\u2019re also in the iPhone 18 Pro draw.':''):'That didn\u2019t go through. Please check your details and try again.';
+-  if(r.ok)$('f').reset();
+- }catch{m.textContent='We couldn\u2019t reach FUO just now. Please try again.'}
++ signup={role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,email,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,website:$('web').value,
++  ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})};
++ links=[];$('go').disabled=true;m.textContent='Sending\u2026';
++ const problem=await sendSignup();
++ $('go').disabled=false;m.textContent=problem;if(problem)return;
++ $('sentto').textContent=email;$('sentmsg').textContent='';show('sent');$('sent').focus({preventScroll:true});$('sent').scrollIntoView({block:'nearest'});
+ });
++// Saves the sign-up on the FUO server, which sends the email with the link. Returns what went wrong, or nothing.
++async function sendSignup(){
++ try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(signup)}),j=await r.json();
++  if(r.ok){links.push(j.verification.ref);asks=120;return ''}
++  if(['rate_limited','email_off'].includes(j.error.code))return j.error.message;
++  return r.status===429?'Please wait a minute, then try again.':'That didn\u2019t go through. Please check your details and try again.';
++ }catch{return 'We couldn\u2019t reach FUO just now. Please try again.'}
++}
++$('again').onclick=async()=>{const b=$('again'),m=$('sentmsg');b.disabled=true;m.textContent='Sending\u2026';
++ const problem=await sendSignup();m.textContent=problem||'Sent again. It can take a minute to arrive.';setTimeout(()=>b.disabled=false,problem?5000:60000)};
++$('other').onclick=()=>{show('f');$('email').focus();$('email').select()};
++// "Check your email" notices by itself that the link was used, also on another phone or computer: it asks the server every
++// 5 seconds for 10 minutes, and whenever the person comes back to this page.
++async function askVerified(){
++ if($('sent').hidden||document.hidden)return;
++ try{const r=await fetch(API+'/v1/prelaunch/verification?refs='+links);if(!r.ok||!(await r.json()).verified||$('sent').hidden)return}catch{return}
++ $('indraw').hidden=!(drawLive&&/^\+(27|263)/.test(signup.phone));$('f').reset();show('listed');$('listed').focus({preventScroll:true});
++}
++setInterval(()=>{if(asks>0){asks--;askVerified()}},5000);
++document.addEventListener('visibilitychange',askVerified);
+ // ---------- dialogs: news articles and the legal pages ----------
+ const dlg=$('dlg');
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+@@ -698,8 +751,8 @@ function openDlg(title,html){$('dlgt').textContent=title;$('dlgb').innerHTML=htm
+ $('dlgx').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+ const LEGAL={
+  privacy:['Privacy',`<p>This notice covers the FUO website. The FUO app will have its own privacy notice at launch.</p>
+-  <h4>What we collect</h4><p>When you pre-register: your name, mobile number, city and, for drivers, your car and permit details. When you contact us: your name, email or phone, and your message. FUO Assistant chats are not stored.</p>
+-  <h4>Why</h4><p>To tell you when FUO launches in your city, to reply to your message, and to plan where to launch first. If you pre-register while the iPhone draw is open, we also use your details to run the draw and contact the winners. We do not sell your details.</p>
++  <h4>What we collect</h4><p>When you pre-register: your name, mobile number, email address, city and, for drivers, your car and permit details. When you contact us: your name, email or phone, and your message. FUO Assistant chats are not stored.</p>
++  <h4>Why</h4><p>To check that your email address is yours, to tell you when FUO launches in your city, to reply to your message, and to plan where to launch first. If you pre-register while the iPhone draw is open, we also use your details to run the draw and contact the winners. We do not sell your details.</p>
+   <h4>Your choices</h4><p>You can ask us to see, correct or delete your details at any time through Contact us. In South Africa this is your right under POPIA.</p>`],
+  terms:['Terms',`<p>The information on this website describes FUO before launch and may change. Prices, services and cities are confirmed in the app.</p>
+   <p>The full terms for riders and drivers will be published before launch and must be accepted in the app before the first trip.</p>
+@@ -708,7 +761,7 @@ const LEGAL={
+   <p>It stores one small setting in your browser to remember that you have seen the cookie notice. Our fonts are loaded from Google Fonts, which receives your IP address to send them.</p>`],
+  careers:['Careers',`<p>We are building the FUO team ahead of launch. There are no open roles right now.</p><p>To introduce yourself, use Contact us and choose Careers as the topic.</p>`],
+  draw:['iPhone 18 Pro draw: rules',`<p>FUO Technologies (“FUO”) runs this draw for people who pre-register on myfuo.com.</p>
+-  <ol><li><b>How to enter.</b> Pre-register free on myfuo.com as a rider or a driver, from the day this draw appears on the website until 31 January 2027 at 23:59 (South African time). No purchase or payment is needed; normal data costs may apply.</li>
++  <ol><li><b>How to enter.</b> Pre-register free on myfuo.com as a rider or a driver, and verify your email address with the link we email you. Do both between the day this draw appears on the website and 31 January 2027 at 23:59 (South African time). No purchase or payment is needed; normal data costs may apply.</li>
+   <li><b>Who can enter.</b> People aged 18 or older who live in South Africa or Zimbabwe and pre-register with a South African (+27) or Zimbabwean (+263) mobile number. Directors, employees, agents and consultants of FUO and Intellik Africa, anyone who supplies goods or services for this draw, and their spouses, life partners, business partners and immediate family can’t enter.</li>
+   <li><b>Entries.</b> One entry per person in each draw: pre-registering again with the same number doesn’t add entries. Riders go into the rider draw and drivers into the driver draw. If you pre-register as both, you’re in both draws, but one person can win only one iPhone.</li>
+   <li><b>Prizes.</b> Two prizes: one Apple iPhone 18 Pro for the rider draw and one for the driver draw, with colour and storage chosen by FUO. A prize can’t be exchanged for cash or transferred. If a prize can’t be supplied, FUO replaces it with a phone of equal or greater value.</li>
+@@ -728,6 +781,11 @@ const LEGAL={
    <li>FUO may pause or cancel a reward if it finds fraud, rider-driver collusion or more than one account per person.</li></ol>
    <p>Pre-registering on this website means we message you as soon as the app opens. Places go to the first 1,000 riders who verify their ID in the app, and the rules shown in the app when you join are the ones that apply.</p>`]};
  document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){e.preventDefault();const [t,h]=LEGAL[b.dataset.d];openDlg(t,h)}});
@@ -527,3 +1025,12 @@ index ba654d9..52b1d32 100644
  
  // ---------- newsroom: edit news.json to add a story (newest first) ----------
  const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'});
+@@ -764,7 +822,7 @@ $('cf').addEventListener('submit',async e=>{
+ // ---------- FUO Assistant ----------
+ const TOPICS=[
+  [/^(?!.*driv).*(\br ?150\b|150 ?rand|founding|reward|first 1,?000)/i,'The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet, locked. It unlocks after 25 paid rides of R50 or more within 60 days, and you can then use it on FUO rides for 60 days. It has no cash value. Pre-register at the top of this page and we\u2019ll message you when the app opens.'],
+- ...(drawLive?[[/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i,'Pre-register free on this page by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.']]:[]),
++ ...(drawLive?[[/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i,'Pre-register free on this page and verify your email by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.']]:[]),
+  [/escort|bodyguard|body guard|protect|vip|security compan/i,'VIP Escort gives you a chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked. You choose a package and how many officers you need, and the escort keeps to the rules of the road.'],
+  [/drive my car|my own car|my car|drunk|drink/i,'With Drive My Car, a checked FUO driver takes you home in your own car. A support car follows and takes the driver back afterwards.'],
+  [/chauffeur|airport|flight|shuttle|executive|multi.?day|day hire/i,'Executive and Shuttle gives you a professional chauffeur for airport runs, meetings, events and groups of up to five, by the trip or for several days. You can add your flight so the pickup is planned around it.'],

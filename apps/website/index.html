@@ -68,11 +68,24 @@ form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;marg
 input,select{font:15px Inter,sans-serif;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid #E2DED3;background:#FAF9F5;color:#1E1B15;width:100%}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--olive);background:#fff}
 .tel{display:flex;gap:6px}.tel select{flex:0 0 88px;padding:0 6px}
-#name,#go,#msg,.fine{grid-column:1/-1}
+#name,#email,#go,#msg,.fine{grid-column:1/-1}
 #go{background:#25221B;color:#F3EFE4;min-height:44px;font-size:15px;border-radius:10px}
 #msg{font-size:13px;color:#5E5844;padding:0 2px}#msg:empty{display:none}
 .fine{font-size:12.5px;color:#6A6452;display:flex;gap:8px;align-items:center;padding:0 2px}
 .fine input{width:16px;min-height:16px;flex:none;accent-color:#25221B}
+#go:disabled,#again:disabled{opacity:.55;cursor:default}
+/* after the form is sent: "Check your email", then "You're on the list" */
+.after{margin-top:24px;max-width:520px;padding:28px 26px;border-radius:18px;background:#fff;box-shadow:0 16px 40px -28px rgba(37,34,27,.45);color:#5E5844;outline:none}
+.after svg{display:block;margin-bottom:18px}
+.after h2{font-size:26px;margin-bottom:10px;color:#1E1B15}
+.after p+p{margin-top:10px}
+.after b{color:#1E1B15;font-weight:600;overflow-wrap:anywhere}
+.after .fine{display:block;padding:0;font-size:13.5px}
+.after .do{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:20px}
+#again{background:#25221B;color:#F3EFE4;min-height:44px;font-size:15px;border-radius:10px}
+#other{padding:10px 0;color:#5E5844;font-size:15px;font-weight:600;text-decoration:underline}
+#other:hover{color:#1E1B15}
+#sentmsg{font-size:13.5px}#sentmsg:empty{display:none}
 .scene{position:relative;aspect-ratio:1/1;width:100%;max-width:600px;margin-inline:auto}
 .scene svg{position:absolute;inset:0;width:100%;height:100%}
 .scene img{position:absolute;filter:drop-shadow(0 22px 18px rgba(37,34,27,.22))}
@@ -351,19 +364,35 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
       <p class="lead" id="sub">Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we'll tell you first.</p>
       <div class="cashless"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#CDB877" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>100% cashless. Every fare is paid by card in the app.</div>
       <form id="f" novalidate>
-        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Stand a chance to win an iPhone 18 Pro.</b> Pre-register by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
+        <p class="drawtag" data-draw hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/></svg><span><b>Stand a chance to win an iPhone 18 Pro.</b> Pre-register and verify your email by 31 January 2027 to enter the draw: one for a rider, one for a driver. <button class="fl" type="button" data-d="draw">Rules</button></span></p>
         <input id="name" placeholder="First and last name" aria-label="First and last name" autocomplete="name">
         <div class="tel">
           <select id="cc" aria-label="Country code"><option value="+27">ZA +27</option><option value="+263">ZW +263</option><option value="+267">BW +267</option><option value="+264">NA +264</option><option value="+258">MZ +258</option><option value="+260">ZM +260</option><option value="+254">KE +254</option><option value="+234">NG +234</option><option value="+233">GH +233</option><option value="+44">UK +44</option></select>
           <input id="phone" type="tel" inputmode="tel" placeholder="Mobile number" aria-label="Mobile number" autocomplete="tel-national">
         </div>
         <input id="city" placeholder="Your city" aria-label="City" autocomplete="address-level2">
+        <input id="email" type="email" inputmode="email" placeholder="Email address" aria-label="Email address" aria-describedby="emailnote" autocomplete="email" autocapitalize="off" spellcheck="false">
+        <p class="fine" id="emailnote">We’ll email you a link to verify this address.</p>
         <select id="car" aria-label="Your car" hidden><option value="">Your car…</option><option value="own">I have my own car</option><option value="fleet">I drive a fleet car</option><option value="none">I need a car</option></select>
         <select id="prdp" aria-label="Professional driving permit" hidden><option value="">Professional driving permit…</option><option value="yes">I have a PrDP</option><option value="applying">I'm applying for one</option><option value="no">I don't have one yet</option></select>
         <button class="btn" id="go" type="submit">Pre-register to ride</button>
         <label class="fine"><input id="ok" type="checkbox">I agree that FUO may contact me about the launch.</label>
         <p id="msg" role="status"></p>
+        <input id="web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
       </form>
+      <div class="after" id="sent" tabindex="-1" hidden>
+        <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#CDB877"/><path d="M15 21.5a3 3 0 0 1 3-3h20a3 3 0 0 1 3 3v13.5a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3zM16 20.5l12 9 12-9" stroke="#1E1B15" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h2>Check your email</h2>
+        <p>We’ve sent a link to <b id="sentto"></b>. Open the email and press <b>Verify my email</b> to get on the list.</p>
+        <p class="fine">It can take a few minutes. If it isn’t there, look in your spam or junk folder. The link works for 24 hours.</p>
+        <div class="do"><button class="btn" type="button" id="again">Send it again</button><button class="fl" type="button" id="other">Use another email address</button></div>
+        <p id="sentmsg" role="status"></p>
+      </div>
+      <div class="after" id="listed" tabindex="-1" hidden>
+        <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#CDB877"/><path d="M17 28.6l7.6 7.6L39.4 21" stroke="#1E1B15" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h2>You’re on the list</h2>
+        <p>Your email is verified. We’ll message you on launch day.<span id="indraw"> You’re also in the iPhone 18 Pro draw.</span></p>
+      </div>
     </div>
     <div class="scene" aria-label="Two FUO cars on a route between pickup and drop-off" role="img">
       <svg viewBox="0 0 600 600" aria-hidden="true">
@@ -419,7 +448,7 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
     <div>
       <p class="dw-top"><span class="dw-pill">Pre-registration draw</span><span class="dw-eb">Closes 31 January 2027</span></p>
       <h2 id="dwh">Stand a chance<br>to win<br><span>an&nbsp;iPhone&nbsp;18&nbsp;Pro.</span></h2>
-      <p class="lead">Two to win: one for a rider and one for a driver. Pre-registering is free, and it puts you in the draw.</p>
+      <p class="lead">Two to win: one for a rider and one for a driver. Pre-register free, verify your email, and you’re in the draw.</p>
       <div class="dw-prizes">
         <div><strong>1</strong><span>iPhone 18 Pro<br>for a rider</span></div>
         <div><strong>1</strong><span>iPhone 18 Pro<br>for a driver</span></div>
@@ -657,40 +686,64 @@ let role='rider';
 const copy={rider:['Ride safe.<br>Arrive calm.','Fair fixed prices, a PIN at pickup and one-tap SOS on every trip. FUO is launching soon. Pre-register and we\u2019ll tell you first.','Pre-register to ride'],
  driver:['Drive with FUO.<br>Keep more.','Keep 90% of every fare on your first 20 rides, then 80%. Tips and waiting fees are always 100% yours.','Pre-register to drive']};
 function setRole(r){role=r;$('t-ride').setAttribute('aria-selected',r==='rider');$('t-drive').setAttribute('aria-selected',r==='driver');
- $('car').hidden=$('prdp').hidden=r!=='driver';const [h,s,b]=copy[r];$('h1').innerHTML=h;$('sub').textContent=s;$('go').textContent=b;$('msg').textContent='';}
+ $('car').hidden=$('prdp').hidden=r!=='driver';const [h,s,b]=copy[r];$('h1').innerHTML=h;$('sub').textContent=s;$('go').textContent=b;$('msg').textContent='';show('f');}
 $('t-ride').onclick=()=>setRole('rider');$('t-drive').onclick=()=>setRole('driver');
 $('drv').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
-$('cta').onclick=()=>setTimeout(()=>$('name').focus(),400);
+$('cta').onclick=()=>{if($('sent').hidden)show('f');setTimeout(()=>$('name').focus(),400)};
 $('rwgo').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
 $('dwride').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
 $('dwdrive').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
 
-// The FUO server address goes here when it is online, e.g. 'https://api.fuo.co.za'.
+// The FUO server address goes here when it is online, e.g. 'https://api.myfuo.com'. The server needs an email service (docs/EMAIL_VERIFICATION.md).
 const API='';
 // iPhone 18 Pro draw: shown only while the form saves sign-ups (API set) and until it closes. Add ?preview=draw to the address to look at it.
 // Keep DRAW_ON and DRAW_CLOSE in step with apps/api/src/modules/website/service.ts, so the assistant on the server says the same.
 const DRAW_ON=true, DRAW_CLOSE=new Date('2027-01-31T23:59:59+02:00');
 const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!API&&Date.now()<=DRAW_CLOSE);
 document.querySelectorAll('[data-draw]').forEach(e=>e.hidden=!drawLive);
-if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Pre-register free on this page by 31 January 2027, as a rider or a driver, with a South African or Zimbabwean mobile number. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
+if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Pre-register free on this page, as a rider or a driver, with a South African or Zimbabwean mobile number, and press the button in the email we send you. Do both by 31 January 2027. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
+// One of three is on the screen: the form (f), "Check your email" (sent) or "You're on the list" (listed).
+function show(id){for(const x of ['f','sent','listed'])$(x).hidden=x!==id}
+let signup=null,links=[],asks=0;
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();const m=$('msg');
  const nm=$('name').value.trim().split(/\s+/);
  const num=$('phone').value.replace(/\D/g,'').replace(/^0/,'');
+ const email=$('email').value.trim();
  if(nm.length<2){m.textContent='Please enter your first and last name.';$('name').focus();return}
  if(num.length<7){m.textContent='Please enter your mobile number.';$('phone').focus();return}
  if(!$('city').value.trim()){m.textContent='Please enter your city.';$('city').focus();return}
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){m.textContent=email?'Please check your email address.':'Please enter your email address.';$('email').focus();return}
  if(role==='driver'&&(!$('car').value||!$('prdp').value)){m.textContent='Please tell us about your car and permit.';return}
  if(!$('ok').checked){m.textContent='Please tick the box so we may contact you.';return}
  if(!API){m.textContent='Thank you. Pre-registration opens when the FUO server goes live, so your details have not been sent yet.';return}
- m.textContent='Sending\u2026';
- try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},
-  body:JSON.stringify({role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,
-   ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})})});
-  m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.'+(drawLive&&['+27','+263'].includes($('cc').value)?' You\u2019re also in the iPhone 18 Pro draw.':''):'That didn\u2019t go through. Please check your details and try again.';
-  if(r.ok)$('f').reset();
- }catch{m.textContent='We couldn\u2019t reach FUO just now. Please try again.'}
+ signup={role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,email,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,website:$('web').value,
+  ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})};
+ links=[];$('go').disabled=true;m.textContent='Sending\u2026';
+ const problem=await sendSignup();
+ $('go').disabled=false;m.textContent=problem;if(problem)return;
+ $('sentto').textContent=email;$('sentmsg').textContent='';show('sent');$('sent').focus({preventScroll:true});$('sent').scrollIntoView({block:'nearest'});
 });
+// Saves the sign-up on the FUO server, which sends the email with the link. Returns what went wrong, or nothing.
+async function sendSignup(){
+ try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(signup)}),j=await r.json();
+  if(r.ok){links.push(j.verification.ref);asks=120;return ''}
+  if(['rate_limited','email_off'].includes(j.error.code))return j.error.message;
+  return r.status===429?'Please wait a minute, then try again.':'That didn\u2019t go through. Please check your details and try again.';
+ }catch{return 'We couldn\u2019t reach FUO just now. Please try again.'}
+}
+$('again').onclick=async()=>{const b=$('again'),m=$('sentmsg');b.disabled=true;m.textContent='Sending\u2026';
+ const problem=await sendSignup();m.textContent=problem||'Sent again. It can take a minute to arrive.';setTimeout(()=>b.disabled=false,problem?5000:60000)};
+$('other').onclick=()=>{show('f');$('email').focus();$('email').select()};
+// "Check your email" notices by itself that the link was used, also on another phone or computer: it asks the server every
+// 5 seconds for 10 minutes, and whenever the person comes back to this page.
+async function askVerified(){
+ if($('sent').hidden||document.hidden)return;
+ try{const r=await fetch(API+'/v1/prelaunch/verification?refs='+links);if(!r.ok||!(await r.json()).verified||$('sent').hidden)return}catch{return}
+ $('indraw').hidden=!(drawLive&&/^\+(27|263)/.test(signup.phone));$('f').reset();show('listed');$('listed').focus({preventScroll:true});
+}
+setInterval(()=>{if(asks>0){asks--;askVerified()}},5000);
+document.addEventListener('visibilitychange',askVerified);
 // ---------- dialogs: news articles and the legal pages ----------
 const dlg=$('dlg');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -698,8 +751,8 @@ function openDlg(title,html){$('dlgt').textContent=title;$('dlgb').innerHTML=htm
 $('dlgx').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 const LEGAL={
  privacy:['Privacy',`<p>This notice covers the FUO website. The FUO app will have its own privacy notice at launch.</p>
-  <h4>What we collect</h4><p>When you pre-register: your name, mobile number, city and, for drivers, your car and permit details. When you contact us: your name, email or phone, and your message. FUO Assistant chats are not stored.</p>
-  <h4>Why</h4><p>To tell you when FUO launches in your city, to reply to your message, and to plan where to launch first. If you pre-register while the iPhone draw is open, we also use your details to run the draw and contact the winners. We do not sell your details.</p>
+  <h4>What we collect</h4><p>When you pre-register: your name, mobile number, email address, city and, for drivers, your car and permit details. When you contact us: your name, email or phone, and your message. FUO Assistant chats are not stored.</p>
+  <h4>Why</h4><p>To check that your email address is yours, to tell you when FUO launches in your city, to reply to your message, and to plan where to launch first. If you pre-register while the iPhone draw is open, we also use your details to run the draw and contact the winners. We do not sell your details.</p>
   <h4>Your choices</h4><p>You can ask us to see, correct or delete your details at any time through Contact us. In South Africa this is your right under POPIA.</p>`],
  terms:['Terms',`<p>The information on this website describes FUO before launch and may change. Prices, services and cities are confirmed in the app.</p>
   <p>The full terms for riders and drivers will be published before launch and must be accepted in the app before the first trip.</p>
@@ -708,7 +761,7 @@ const LEGAL={
   <p>It stores one small setting in your browser to remember that you have seen the cookie notice. Our fonts are loaded from Google Fonts, which receives your IP address to send them.</p>`],
  careers:['Careers',`<p>We are building the FUO team ahead of launch. There are no open roles right now.</p><p>To introduce yourself, use Contact us and choose Careers as the topic.</p>`],
  draw:['iPhone 18 Pro draw: rules',`<p>FUO Technologies (“FUO”) runs this draw for people who pre-register on myfuo.com.</p>
-  <ol><li><b>How to enter.</b> Pre-register free on myfuo.com as a rider or a driver, from the day this draw appears on the website until 31 January 2027 at 23:59 (South African time). No purchase or payment is needed; normal data costs may apply.</li>
+  <ol><li><b>How to enter.</b> Pre-register free on myfuo.com as a rider or a driver, and verify your email address with the link we email you. Do both between the day this draw appears on the website and 31 January 2027 at 23:59 (South African time). No purchase or payment is needed; normal data costs may apply.</li>
   <li><b>Who can enter.</b> People aged 18 or older who live in South Africa or Zimbabwe and pre-register with a South African (+27) or Zimbabwean (+263) mobile number. Directors, employees, agents and consultants of FUO and Intellik Africa, anyone who supplies goods or services for this draw, and their spouses, life partners, business partners and immediate family can’t enter.</li>
   <li><b>Entries.</b> One entry per person in each draw: pre-registering again with the same number doesn’t add entries. Riders go into the rider draw and drivers into the driver draw. If you pre-register as both, you’re in both draws, but one person can win only one iPhone.</li>
   <li><b>Prizes.</b> Two prizes: one Apple iPhone 18 Pro for the rider draw and one for the driver draw, with colour and storage chosen by FUO. A prize can’t be exchanged for cash or transferred. If a prize can’t be supplied, FUO replaces it with a phone of equal or greater value.</li>
@@ -769,7 +822,7 @@ $('cf').addEventListener('submit',async e=>{
 // ---------- FUO Assistant ----------
 const TOPICS=[
  [/^(?!.*driv).*(\br ?150\b|150 ?rand|founding|reward|first 1,?000)/i,'The first 1,000 riders who verify their ID in the FUO app get R150 in their FUO Wallet, locked. It unlocks after 25 paid rides of R50 or more within 60 days, and you can then use it on FUO rides for 60 days. It has no cash value. Pre-register at the top of this page and we\u2019ll message you when the app opens.'],
- ...(drawLive?[[/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i,'Pre-register free on this page by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.']]:[]),
+ ...(drawLive?[[/\b(win|wins|winner|winners|winning|prize|prizes|draw|competition|giveaway|lucky)\b|iphone ?18|18 ?pro/i,'Pre-register free on this page and verify your email by 31 January 2027, as a rider or a driver, to enter the draw for an iPhone 18 Pro: one goes to a rider and one to a driver, drawn at random by 7 February 2027. It\u2019s for people aged 18 and over in South Africa and Zimbabwe. The rules are in the iPhone draw section.']]:[]),
  [/escort|bodyguard|body guard|protect|vip|security compan/i,'VIP Escort gives you a chauffeur with protection officers, provided only by PSIRA-licensed security companies that FUO has checked. You choose a package and how many officers you need, and the escort keeps to the rules of the road.'],
  [/drive my car|my own car|my car|drunk|drink/i,'With Drive My Car, a checked FUO driver takes you home in your own car. A support car follows and takes the driver back afterwards.'],
  [/chauffeur|airport|flight|shuttle|executive|multi.?day|day hire/i,'Executive and Shuttle gives you a professional chauffeur for airport runs, meetings, events and groups of up to five, by the trip or for several days. You can add your flight so the pickup is planned around it.'],

@@ -70,11 +70,11 @@ Run `npm run doctor` first and send its output. Common causes:
 
 ## Pre-launch website sign-ups
 
-`POST /v1/prelaunch/signups` stores driver, rider and partner pre-registrations in `prelaunch_signups`. Admin endpoints give counts, a list, CSV export and deletion. The website brief, with page layouts and images, is in [docs/website/index.html](docs/website/index.html). Add the website's address to `CORS_ORIGINS`.
+`POST /v1/prelaunch/signups` stores driver, rider and partner pre-registrations in `prelaunch_signups` and emails each person a link to verify their email address. Admin endpoints give counts, a list, CSV export and deletion. The website brief, with page layouts and images, is in [docs/website/index.html](docs/website/index.html). Add the website's address to `CORS_ORIGINS`.
 
 ## Email verification
 
-[docs/EMAIL_VERIFICATION.md](docs/EMAIL_VERIFICATION.md) explains the "Verify your email" email, its button and the page it opens, and how to switch sending on. No email goes out until an email service is connected. All its code is also in one folder: [email-verification/](email-verification/).
+[docs/EMAIL_VERIFICATION.md](docs/EMAIL_VERIFICATION.md) explains the "Verify your email" email for the app and the website, its button and the page it opens, and how to switch sending on. No email goes out until an email service is connected, and until then the website's pre-register form stays closed. All its code is also in one folder: [email-verification/](email-verification/).
 
 ## Mobile app (riders and drivers)
 

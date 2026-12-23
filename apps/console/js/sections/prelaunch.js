@@ -11,11 +11,11 @@ export default {
   mount({ head, body }, app) {
     const isAdmin = app.has('admin');
     const f = { role: '', country: '', city: '', q: '' };
-    let summary = null, page = null, offset = 0, marketingOnly = false, alive = true, timer = null;
+    let summary = null, page = null, offset = 0, marketingOnly = false, verifiedOnly = false, alive = true, timer = null;
 
     const query = (extra = {}) => {
       const p = new URLSearchParams();
-      for (const [k, v] of Object.entries({ ...f, ...extra })) if (v !== '' && v != null) p.set(k, v);
+      for (const [k, v] of Object.entries({ ...f, verified: verifiedOnly ? 'true' : '', ...extra })) if (v !== '' && v != null) p.set(k, v);
       return p.toString();
     };
 
@@ -24,6 +24,7 @@ export default {
       const n = (r) => s ? (s.byRole.find((x) => x.role === r)?.n ?? 0) : '…';
       set(head, header({ title: 'Pre-registrations', sub: 'The people who signed up on the launch website, ready to invite on launch day', kpis: [
         { icon: 'inbox', value: s ? s.total : '…', label: 'sign-ups' },
+        { icon: 'check', value: s ? s.verified : '…', label: 'verified email' },
         { icon: 'car', value: n('driver'), label: 'drivers' },
         { icon: 'user', value: n('rider'), label: 'riders' },
         { icon: 'building', value: n('partner'), label: 'partners' },
@@ -36,7 +37,7 @@ export default {
       const s = summary;
       return html`<div class="grid2">
         <div class="card flush"><h3>By role</h3>
-          <div class="list" style="margin-top:10px">${s.byRole.length ? s.byRole.map((r) => { const [k, l] = ROLE[r.role] || ['', words(r.role)]; return html`<div class="li"><span>${tag(k, l)}</span><span class="sm"><b>${r.n}</b> · ${r.marketing} opted in to news</span></div>`; }) : empty('Nobody has signed up yet.')}</div></div>
+          <div class="list" style="margin-top:10px">${s.byRole.length ? s.byRole.map((r) => { const [k, l] = ROLE[r.role] || ['', words(r.role)]; return html`<div class="li"><span>${tag(k, l)}</span><span class="sm"><b>${r.n}</b> · ${r.verified} verified · ${r.marketing} opted in to news</span></div>`; }) : empty('Nobody has signed up yet.')}</div></div>
         <div class="card flush"><h3>Top places</h3>
           ${s.byPlace.length ? html`<div class="tbl" style="margin-top:10px;box-shadow:none"><table><thead><tr><th>Place</th><th>Role</th><th class="num">Sign-ups</th></tr></thead><tbody>
             ${s.byPlace.map((p) => html`<tr><td>${p.city}, ${p.country}</td><td>${(ROLE[p.role] || ['', words(p.role)])[1]}</td><td class="num">${p.n}</td></tr>`)}
@@ -54,6 +55,7 @@ export default {
             <select id="pl-role" aria-label="Role"><option value="">Everyone</option>${Object.entries(ROLE).map(([k, [, l]]) => html`<option value="${k}"${k === f.role ? ' selected' : ''}>${l}</option>`)}</select>
             <input id="pl-country" placeholder="Country (ZA)" maxlength="2" aria-label="Country code" style="width:110px" value="${f.country}">
             <input id="pl-city" placeholder="City" aria-label="City" style="width:130px" value="${f.city}">
+            <label class="chk"><input type="checkbox" id="pl-vf"${verifiedOnly ? ' checked' : ''}> Verified email only</label>
             <label class="chk"><input type="checkbox" id="pl-mk"${marketingOnly ? ' checked' : ''}> News opt-in only</label>
             <button class="btn ghost" data-a="csv">${ic('download')}CSV</button>
           </span></div>` : ''}
@@ -74,7 +76,7 @@ export default {
         ${rows.length ? rows.map((r) => { const [k, l] = ROLE[r.role] || ['', words(r.role)]; const [sk, sl] = PST[r.status] || ['', words(r.status)]; return html`<tr>
           <td><b>${r.firstName} ${r.lastName}</b></td>
           <td>${tag(k, l)}</td>
-          <td>${r.phone}${r.email ? html`<span class="xs mut">${r.email}</span>` : ''}</td>
+          <td>${r.phone}${r.email ? html`<span class="xs mut">${r.email}</span>${r.emailVerifiedAt ? tag('ok', 'Verified') : tag('warn', 'Not verified')}` : ''}</td>
           <td>${r.city}, ${r.country}</td>
           <td class="num">${r.referrals || 0}</td>
           <td>${r.marketing ? tag('ok', 'Yes') : html`<span class="mut">No</span>`}</td>
@@ -102,11 +104,12 @@ export default {
     }
 
     const offIn = on(body, 'input', '#pl-q', (e, i) => { f.q = i.value.trim(); offset = 0; clearTimeout(timer); timer = setTimeout(loadList, 300); });
-    const offCh = on(body, 'change', '#pl-role, #pl-country, #pl-city, #pl-mk', () => {
+    const offCh = on(body, 'change', '#pl-role, #pl-country, #pl-city, #pl-mk, #pl-vf', () => {
       f.role = body.querySelector('#pl-role').value;
       f.country = body.querySelector('#pl-country').value.trim();
       f.city = body.querySelector('#pl-city').value.trim();
       marketingOnly = body.querySelector('#pl-mk').checked;
+      verifiedOnly = body.querySelector('#pl-vf').checked;
       offset = 0;
       loadList();
     });

@@ -26,7 +26,7 @@ describe('pre-launch sign-ups from the website', () => {
     expect(r.body.referralCode).toMatch(/^[A-Z2-9]{7}$/);
     code = r.body.referralCode;
     const row = (await t.db.query('SELECT * FROM prelaunch_signups WHERE phone = $1', ['+27825550701'])).rows[0];
-    expect(row).toMatchObject({ role: 'driver', country: 'ZA', city: 'Johannesburg', marketing_opt_in: true, consent_version: 'prelaunch-2026-12' });
+    expect(row).toMatchObject({ role: 'driver', country: 'ZA', city: 'Johannesburg', marketing_opt_in: true, consent_version: 'prelaunch-2026-12-23' });
     expect(row.details).toMatchObject({ vehicle: 'own', prdp: 'yes', services: ['rides', 'parcels'] });
     expect(row.source).toMatchObject({ utm_source: 'billboard' });
   });
@@ -42,7 +42,7 @@ describe('pre-launch sign-ups from the website', () => {
 
   it('a rider from another country signs up with a friend\'s referral code', async () => {
     const r = await t.call('POST', '/v1/prelaunch/signups', null, {
-      role: 'rider', firstName: 'Amina', lastName: 'Okafor', phone: '+234 803 555 0102', country: 'NG', city: 'Lagos', locale: 'en-NG',
+      role: 'rider', firstName: 'Amina', lastName: 'Okafor', phone: '+234 803 555 0102', email: 'amina@example.com', country: 'NG', city: 'Lagos', locale: 'en-NG',
       consent: true, referralCode: code.toLowerCase(), rider: { services: ['rides', 'women'], business: true } });
     expect(r.status).toBe(200);
     const row = (await t.db.query('SELECT referred_by, country, locale FROM prelaunch_signups WHERE phone = $1', ['+2348035550102'])).rows[0];
@@ -52,7 +52,7 @@ describe('pre-launch sign-ups from the website', () => {
 
   it('a security company registers interest as a partner', async () => {
     const r = await t.call('POST', '/v1/prelaunch/signups', null, {
-      role: 'partner', firstName: 'Lerato', lastName: 'M', phone: '+27115550199', country: 'ZA', city: 'Sandton', consent: true,
+      role: 'partner', firstName: 'Lerato', lastName: 'M', phone: '+27115550199', email: 'lerato@example.com', country: 'ZA', city: 'Sandton', consent: true,
       partner: { type: 'security', company: 'Sample Guarding (Pty) Ltd', size: '40 vehicles' } });
     expect(r.status).toBe(200);
   });

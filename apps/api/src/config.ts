@@ -143,7 +143,7 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
     if (cfg.STORAGE_PROVIDER === 'local') console.warn('WARNING: STORAGE_PROVIDER=local keeps files on this server only; use s3 when running more than one server.');
     if (cfg.TRUST_PROXY === false) console.warn('WARNING: TRUST_PROXY is off. Behind a load balancer every client looks like the balancer to the per-address limits: set TRUST_PROXY to its addresses.');
     for (const [k, v] of [['EMAIL_PROVIDER', 'outbox'], ['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
-      if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
+      if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.${k === 'EMAIL_PROVIDER' ? ' No emails are sent, and the pre-register form on the website stays closed.' : ''}`);
     if (cfg.ROUTING_PROVIDER === 'straight') console.warn('WARNING: ROUTING_PROVIDER=straight estimates distance; use osrm or google before charging real riders.');
   }
   // Without a key every AI call would fail quietly and FUO would understand English only: say so at start-up instead.

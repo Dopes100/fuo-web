@@ -168,17 +168,17 @@ footer img{height:46px;background:#fff;border-radius:8px;padding:4px 8px}
 
 <section class="band" id="status"><div class="in">
  <h2>What is ready and what the developers build</h2>
- <p class="mut">The database side is done. The website, the content manager and the confirmation messages are still to build.</p>
+ <p class="mut">The database side, the website and the verification email are done. The content manager is still to build.</p>
  <div class="bars" style="margin-top:18px">
-  <div><span>Sign-up API and database table</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · 10 tests pass</span></div>
+  <div><span>Sign-up API and database table</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · 27 tests pass</span></div>
   <div><span>Staff counts, list, CSV export, delete</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · tested</span></div>
   <div><span>Self-service withdraw</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · tested</span></div>
-  <div><span>Website pages and forms</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
+  <div><span>Website with the pre-register form</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built</span></div>
   <div><span>Content manager for promotions</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
-  <div><span>Confirmation SMS or email</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
-  <div><span>Sign-up page in the staff console</span><span class="t"><i style="width:0%"></i></span><span class="tag todo">To build</span></div>
+  <div><span>Email with a link to verify the address</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built · tested</span></div>
+  <div><span>Sign-up page in the staff console</span><span class="t"><i style="width:100%"></i></span><span class="tag ok">Built</span></div>
  </div>
- <p class="sm mut" style="margin-top:14px">Code: <code>apps/api/src/modules/prelaunch/</code>, migration <code>db/migrations/029_prelaunch_signups.sql</code>, tests <code>apps/api/test/prelaunch.test.ts</code> in the <code>Takarima/fuo-platform</code> repository.</p>
+ <p class="sm mut" style="margin-top:14px">Code: <code>apps/api/src/modules/prelaunch/</code>, migration <code>db/migrations/029_prelaunch_signups.sql</code>, tests <code>apps/api/test/prelaunch.test.ts</code> and <code>prelaunch-email.test.ts</code>, website <code>apps/website/</code>, email <code>docs/EMAIL_VERIFICATION.md</code> in the <code>Takarima/fuo-platform</code> repository.</p>
 </div></section>
 
 <section class="band" id="sitemap" style="background:var(--pan)"><div class="in">
@@ -300,7 +300,7 @@ footer img{height:46px;background:#fff;border-radius:8px;padding:4px 8px}
    <div class="pick"><div class="on">Drive</div><div>Ride</div><div>Partner</div></div>
    <div class="in2"><div><label>First name</label><div class="f">Sipho</div></div><div><label>Last name</label><div class="f">Dlamini</div></div></div>
    <div><label>Mobile number</label><div class="f">🇿🇦 +27 &nbsp;82 555 0701</div></div>
-   <div><label>Email (optional)</label><div class="f">sipho@example.com</div></div>
+   <div><label>Email</label><div class="f">sipho@example.com</div></div>
    <div class="in2"><div><label>Country</label><div class="f">South Africa</div></div><div><label>City</label><div class="f">Johannesburg</div></div></div>
    <div class="btn">Continue</div>
   </div>
@@ -321,7 +321,7 @@ footer img{height:46px;background:#fff;border-radius:8px;padding:4px 8px}
    <tr><td>I want to</td><td>All</td><td>Drive, Ride or Partner. Preselect from <code>?as=driver</code></td><td><code>role</code></td></tr>
    <tr><td>First and last name</td><td>All</td><td>Required, 1 to 60 characters each</td><td><code>firstName</code>, <code>lastName</code></td></tr>
    <tr><td>Mobile number</td><td>All</td><td>Country code picker plus number; send in international format <code>+27825550701</code>. Validate with libphonenumber-js</td><td><code>phone</code></td></tr>
-   <tr><td>Email</td><td>All</td><td>Optional</td><td><code>email</code></td></tr>
+   <tr><td>Email</td><td>All</td><td>Required. FUO emails a link to it, and the person is on the list as verified once they press the button</td><td><code>email</code></td></tr>
    <tr><td>Country and city</td><td>All</td><td>Country as a two-letter code (ZA, NG, KE ...). City from a list per country, plus "Other"</td><td><code>country</code>, <code>city</code></td></tr>
    <tr><td>Language</td><td>All</td><td>The page language, sent automatically (<code>en</code>, <code>en-NG</code>, <code>fr</code> ...)</td><td><code>locale</code></td></tr>
    <tr><td>Car</td><td>Driver</td><td><code>own</code>, <code>fleet</code> or <code>none</code>; make, model and year if own</td><td><code>driver.vehicle</code>, <code>.make</code>, <code>.model</code>, <code>.year</code></td></tr>
@@ -342,7 +342,7 @@ footer img{height:46px;background:#fff;border-radius:8px;padding:4px 8px}
 
 <section class="band" id="api" style="background:var(--pan)"><div class="in">
  <h2>API and database: already built, the website only calls it</h2>
- <p class="mut">The website talks to the FUO API. Sign-ups land in the <code>prelaunch_signups</code> table in the same PostgreSQL database the app uses. Signing up twice with the same phone number for the same role updates the details and keeps the referral code.</p>
+ <p class="mut">The website talks to the FUO API. Sign-ups land in the <code>prelaunch_signups</code> table in the same PostgreSQL database the app uses. Each sign-up is saved as not verified, and FUO emails the person a link. While nobody has verified for a phone number and role, the first person to verify gets it; after that the form can't change it. Everyone gets the same answer, so nobody can test which numbers are on the list.</p>
  <div class="grid2" style="margin-top:18px">
   <div>
    <h3>Send a sign-up</h3>
@@ -371,19 +371,21 @@ Content-Type: application/json
 }
 
 200 OK
-{ "ok": true, "referralCode": "Q4TZ8RM", "already": false }</pre>
-   <p class="sm mut" style="margin-top:10px">The API address is an example. Errors come back as <code>400</code> with <code>error.details[].path</code> and a message for each wrong field, or <code>429</code> after more than 10 tries a minute from one address.</p>
+{ "ok": true, "referralCode": "Q4TZ8RM", "already": false,
+  "verification": { "ref": "9f2c…", "expiresInS": 86400 } }</pre>
+   <p class="sm mut" style="margin-top:10px">The API address is an example. Errors come back as <code>400</code> with <code>error.details[].path</code> and a message for each wrong field, <code>429</code> after more than 10 tries a minute from one place or 5 emails an hour to one address, or <code>503</code> while no email service is connected.</p>
   </div>
   <div>
    <h3>All endpoints</h3>
    <div class="scroll"><table class="stack">
     <thead><tr><th>Call</th><th>Who</th><th>Does</th></tr></thead>
     <tbody>
-     <tr><td><code>POST /v1/prelaunch/signups</code></td><td>Public</td><td>Sign up or update; returns the referral code</td></tr>
+     <tr><td><code>POST /v1/prelaunch/signups</code></td><td>Public</td><td>Sign up. Emails a link to verify the address; returns the referral code</td></tr>
+     <tr><td><code>GET /v1/prelaunch/verification?refs=…</code></td><td>Public</td><td>Was the link in the email used? For the "Check your email" screen</td></tr>
      <tr><td><code>POST /v1/prelaunch/withdraw</code></td><td>Public</td><td>Delete my sign-up with phone and code. Gives the same answer whether or not it matched</td></tr>
      <tr><td><code>GET /v1/admin/prelaunch/summary</code></td><td>Admin, analyst</td><td>Counts by role, country, city and the last 7 days. No names</td></tr>
      <tr><td><code>GET /v1/admin/prelaunch/signups</code></td><td>Admin</td><td>Search and page through sign-ups. Every view is written to the audit log</td></tr>
-     <tr><td><code>GET /v1/admin/prelaunch/export.csv</code></td><td>Admin</td><td>CSV for launch invitations; <code>marketingOnly=true</code> for offers. Audited</td></tr>
+     <tr><td><code>GET /v1/admin/prelaunch/export.csv</code></td><td>Admin</td><td>CSV for launch invitations; <code>verified=true</code> for verified emails only, <code>marketingOnly=true</code> for offers. Audited</td></tr>
      <tr><td><code>POST /v1/admin/prelaunch/signups/:id/status</code></td><td>Admin</td><td>new, contacted, invited, joined</td></tr>
      <tr><td><code>DELETE /v1/admin/prelaunch/signups/:id</code></td><td>Admin</td><td>Delete on a privacy request. Audited</td></tr>
     </tbody>
@@ -507,7 +509,7 @@ Content-Type: application/json
     <tr><td>Forms</td><td>Post to the FUO API from the browser; libphonenumber-js for phone numbers</td></tr>
     <tr><td>Bot check</td><td>Cloudflare Turnstile or hCaptcha</td></tr>
     <tr><td>Analytics</td><td>Privacy-friendly (Plausible), or GA4 with consent mode</td></tr>
-    <tr><td>Messages</td><td>Confirmation by SMS or email through the API's existing SMS and email providers (to build)</td></tr>
+    <tr><td>Messages</td><td>The email with the link to verify the address goes through the API's email provider (Postmark). SMS is not used</td></tr>
    </tbody>
   </table></div>
  </div>

@@ -4,7 +4,7 @@ VERIFY YOUR EMAIL
 
 Hi {{#first_name}}{{first_name}}{{/first_name}}{{^first_name}}there{{/first_name}},
 
-Welcome to FUO. Please confirm that this email address is yours, so your trip receipts and account messages reach you.
+{{#pre_registered}}Thank you for pre-registering with FUO. Please confirm that this email address is yours, and you're on the list.{{/pre_registered}}{{^pre_registered}}Welcome to FUO. Please confirm that this email address is yours, so your trip receipts and account messages reach you.{{/pre_registered}}
 
 Verify my email:
 {{verify_url}}
