@@ -183,6 +183,7 @@ What a rider sees: no pop-ups and no extra confirmation step on the booking scre
 | Refunds (partial and full) | ✅ | Ledger entries, receipts and the notice that banks usually show it within 3 to 10 working days. A step-up code is needed above `refund_step_up_cents`. |
 | Receipts | ✅ | In the app, PDF (signed 5-minute link to open on the phone), email. Trip, additional payment, cancellation and refund receipts. |
 | Email delivery | 🟡 | `EMAIL_PROVIDER=outbox` stores emails; the Postmark sender is written but **not tested** with a real account. |
+| Verification email design | 🟡 | Template, plain-text version and sample in `design-reference/email/` (23 December 2026). **Not connected:** the server still emails a 6-digit code, and the button needs a one-time link. Not opened in the real Gmail, Outlook or Apple Mail yet. |
 | Split fares | ✅ | Friends must accept before the trip; a hold goes on their own card. Declining means the booker pays; a friend is never charged without accepting. |
 | Saved cards | ✅ | Only gateway tokens are stored. Anything that looks like a card number is refused. No CVV, PIN or bank password is ever stored. Make default, remove (not while in use), expired cards refused, 5 new cards a day. |
 | Cash | ✅ | Off by default; when on, FUO's 20% is taken from the driver's balance. |

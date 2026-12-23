@@ -1,0 +1,17 @@
+import { verifyEmail } from './fill.mjs';
+const ok=(n,c)=>{console.log(c?'ok  ':'FAIL',n);if(!c)process.exitCode=1}; const U='https://www.myfuo.com/verify-email?token=abc&lang=en';
+let m=verifyEmail({firstName:`<b>O'Brien & "Co"</b>`,verifyUrl:U});
+ok('a name with code in it is shown as plain text',m.html.includes('Hi &lt;b&gt;O&#39;Brien &amp; &quot;Co&quot;&lt;/b&gt;,')&&!m.html.includes('<b>O'));
+ok('the plain-text part shows the name as typed',m.text.includes(`Hi <b>O'Brien & "Co"</b>,`));
+ok('the link is escaped in the HTML and untouched in the text',m.html.split('token=abc&amp;lang=en').length>=4&&m.text.includes(U));
+ok('no social links given: no icons and no "Follow FUO"',!/instagram|facebook|tiktok/i.test(m.html)&&!m.text.includes('Follow FUO'));
+m=verifyEmail({verifyUrl:U,social:{instagram:'https://www.instagram.com/example'}});
+ok('no name: "Hi there,"',m.html.includes('Hi there,')&&m.text.includes('Hi there,'));
+ok('one social link: only that icon',(m.html.match(/alt="(Instagram|Facebook|TikTok|X)"/g)||[]).join()==='alt="Instagram"'&&m.text.includes('Instagram: https://www.instagram.com/example')&&!m.text.includes('Facebook'));
+ok('nothing left unfilled',!/\{\{|\}\}/.test(m.html+m.text+m.subject));
+ok('the year follows the date',verifyEmail({verifyUrl:U,now:new Date('2027-01-02T10:00:00')}).html.includes('&copy; 2027 FUO')&&verifyEmail({verifyUrl:U,now:new Date('2031-06-01T10:00:00')}).text.includes('(c) 2031 FUO'));
+const bad=(f)=>{try{f();return false}catch{return true}};
+ok('a link that is not https is refused',bad(()=>verifyEmail({verifyUrl:'javascript:alert(1)'}))&&bad(()=>verifyEmail({verifyUrl:'http://x.y'}))&&bad(()=>verifyEmail({firstName:'A'})));
+ok('a line break in the name cannot add lines',!verifyEmail({firstName:'A\r\nBcc: x',verifyUrl:U}).text.includes('\nBcc'));
+ok('subject has no line breaks',!/[\r\n]/.test(m.subject)); ok('website, Privacy and Terms are in both parts',['https://www.myfuo.com','/#privacy','/#terms'].every(x=>m.html.includes(x)&&m.text.includes(x)));
+const style=m.html.match(/<style>[\s\S]*?<\/style>/g).join('').length; console.log('size',(m.html.length/1024).toFixed(1),'KB (Gmail cuts at 102) | style code',style,'characters (Gmail limit 8192)');
