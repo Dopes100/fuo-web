@@ -59,7 +59,7 @@ export async function setup(opts: { launchOffer?: boolean; riderVerification?: b
       .setAudience(opts.aud ?? (provider === 'apple' ? 'co.fuo.app' : 'fuo-google-client'))
       .setIssuedAt().setExpirationTime('5m').sign(opts.key ?? idKeys.privateKey);
   const ctx: Ctx = {
-    cfg, db, redis, sms, gateway: new MockGateway(), router: new StraightLineRouter(),
+    cfg, db, redis, sms, email: null, gateway: new MockGateway(), router: new StraightLineRouter(),
     storage, push, whatsapp: null, calls, flights: new MockFlights(() => new Date(clock.t)), kyc: new MockKyc(), payouts: new ManualPayouts(), ai: new RulesAi(), idp,
     log: { info: () => {}, warn: () => {}, error: (...a: any[]) => console.error(...a) },
     publish: async (channel, event) => { events.push({ channel, event }); await redis.publish(channel, JSON.stringify(event)); },

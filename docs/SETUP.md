@@ -58,7 +58,7 @@ npm test
 ```
 
 The tests run against a real PostgreSQL database (`fuo_test`) and Redis database 15. They never touch your `fuo` data.
-Expected result: **316 passed** in 20 files under `apps/api/test` (unit, integration, coverage, payments, cancellation, Route Lock, parcels, Getaway, VIP Escort, launch offer, pre-launch sign-ups and more).
+Expected result: **553 passed** in 68 files under `apps/api/test` (unit, integration, coverage, payments, cancellation, Route Lock, parcels, Getaway, VIP Escort, launch offer, pre-launch sign-ups, email verification and more).
 
 If anything fails, run `npm run doctor` first: it checks every part of the setup and prints the fix.
 
@@ -132,6 +132,7 @@ The server **refuses to start** with `NODE_ENV=production` if any of these is st
 - Gateway webhooks: point the gateway at `https://<api>/v1/payments/webhooks/peach` (or `/adyen`) and set `PEACH_WEBHOOK_KEY` or `ADYEN_HMAC_KEY`. Unsigned or wrongly signed events are refused.
 - `KYC_PROVIDER` cannot be `mock`. Use `smileid`, with keys.
 - `DATA_ENCRYPTION_KEY` must be a new random 32-byte key (it encrypts bank account numbers): `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+- Emails are kept in the database, not sent, until `EMAIL_PROVIDER=postmark` is set (allowed, but logs a warning). When it is set, `PUBLIC_URL` must be the server's `https://` address. Steps: [EMAIL_VERIFICATION.md](EMAIL_VERIFICATION.md).
 - `ROUTING_PROVIDER=straight` is allowed but logs a warning. Use `osrm` or `google` so prices use road distance.
 - `CORS_ORIGINS` should list your real web addresses, not `*`.
 - `TRUST_PROXY`: set it to your load balancer's addresses or CIDRs (comma-separated), for example `10.0.0.0/8`. It says which proxy may report the client's address. Left off behind a load balancer, every person looks like the balancer to the per-address limits, so 20 sign-in codes an hour would block everyone. The server warns at start-up when it is off in production.

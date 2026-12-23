@@ -4,5 +4,6 @@
 - `FUO-Product-Specification-v1.pdf`: the 22-page product specification.
 - `fuo-logo.svg`: the logo, in the client's olive, used everywhere (over the photo on the app's home screen it is slightly brighter, `#8C8569`). Never white. More sizes in `logo-pack/`.
 - `car/`: the vehicle images used by the prototype and the app.
+- The verification email's design is in `apps/api/emails/`, where the server uses it. See `docs/EMAIL_VERIFICATION.md`.
 
 The prototype keeps its data in the browser and has no real security. Use it for **how things look and behave**, never as server logic. The server logic is in `apps/api`.

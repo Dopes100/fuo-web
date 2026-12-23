@@ -670,21 +670,18 @@ $('rwgo').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
 $('dwride').onclick=()=>{setRole('rider');setTimeout(()=>$('name').focus(),400)};
 $('dwdrive').onclick=()=>{setRole('driver');setTimeout(()=>$('name').focus(),400)};
 
-<<<<<<< HEAD
 // Public Supabase project URL and publishable/anon key. These are safe to ship
 // only with the INSERT-only row-level security policy in supabase-prelaunch.sql.
 const SUPABASE_URL='https://eyikuqdyvcvhomvfxizq.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_ayTZ6a_AHoFSq0G1ghd76A_grw_vbli';
-=======
-// The FUO server address goes here when it is online, e.g. 'https://api.fuo.co.za'.
-const API='';
+// Public FUO API endpoint. DNS A record: api.fuo.co.za -> 153.92.208.58.
+const API='https://api.fuo.co.za';
 // iPhone 18 Pro draw: shown only while the form saves sign-ups (API set) and until it closes. Add ?preview=draw to the address to look at it.
 // Keep DRAW_ON and DRAW_CLOSE in step with apps/api/src/modules/website/service.ts, so the assistant on the server says the same.
 const DRAW_ON=true, DRAW_CLOSE=new Date('2027-01-31T23:59:59+02:00');
 const drawLive=new URLSearchParams(location.search).get('preview')==='draw'||(DRAW_ON&&!!API&&Date.now()<=DRAW_CLOSE);
 document.querySelectorAll('[data-draw]').forEach(e=>e.hidden=!drawLive);
 if(drawLive)$('qs').firstElementChild.insertAdjacentHTML('afterend','<details><summary>How do I enter the iPhone 18 Pro draw?</summary><p>Pre-register free on this page by 31 January 2027, as a rider or a driver, with a South African or Zimbabwean mobile number. One iPhone 18 Pro goes to a rider and one to a driver, drawn at random by 7 February 2027. You must be 18 or older. The rules have the details.</p></details>');
->>>>>>> upstream/main
 $('f').addEventListener('submit',async e=>{
  e.preventDefault();const m=$('msg');
  const nm=$('name').value.trim().split(/\s+/);
@@ -696,17 +693,10 @@ $('f').addEventListener('submit',async e=>{
  if(!$('ok').checked){m.textContent='Please tick the box so we may contact you.';return}
  if(!SUPABASE_URL||!SUPABASE_ANON_KEY){m.textContent='Pre-registration is temporarily unavailable. Please try again later.';return}
  m.textContent='Sending\u2026';
-<<<<<<< HEAD
  try{const r=await fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/prelaunch_signups',{method:'POST',headers:{'content-type':'application/json',apikey:SUPABASE_ANON_KEY,authorization:'Bearer '+SUPABASE_ANON_KEY,Prefer:'return=minimal'},
   body:JSON.stringify({role,first_name:nm[0],last_name:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent_version:'website-2026-12',marketing_opt_in:true,
    details:role==='driver'?{vehicle:$('car').value,prdp:$('prdp').value}:{}})});
   m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.':'That didn\u2019t go through. Please check your details and try again.';
-=======
- try{const r=await fetch(API+'/v1/prelaunch/signups',{method:'POST',headers:{'content-type':'application/json'},
-  body:JSON.stringify({role,firstName:nm[0],lastName:nm.slice(1).join(' '),phone:$('cc').value+num,country:$('cc').selectedOptions[0].text.slice(0,2),city:$('city').value.trim(),consent:true,marketing:true,
-   ...(role==='driver'?{driver:{vehicle:$('car').value,prdp:$('prdp').value,services:[]}}:{rider:{services:[]}})})});
-  m.textContent=r.ok?'You\u2019re on the list. We\u2019ll message you on launch day.'+(drawLive&&['+27','+263'].includes($('cc').value)?' You\u2019re also in the iPhone 18 Pro draw.':''):'That didn\u2019t go through. Please check your details and try again.';
->>>>>>> upstream/main
   if(r.ok)$('f').reset();
  }catch{m.textContent='We couldn\u2019t reach FUO just now. Please try again.'}
 });
@@ -747,6 +737,11 @@ const LEGAL={
   <li>FUO may pause or cancel a reward if it finds fraud, rider-driver collusion or more than one account per person.</li></ol>
   <p>Pre-registering on this website means we message you as soon as the app opens. Places go to the first 1,000 riders who verify their ID in the app, and the rules shown in the app when you join are the ones that apply.</p>`]};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){e.preventDefault();const [t,h]=LEGAL[b.dataset.d];openDlg(t,h)}});
+// The Privacy Policy and Terms links in FUO's emails open here: https://www.myfuo.com/#privacy and /#terms
+const legalLink=()=>['#privacy','#terms'].includes(location.hash)&&location.hash.slice(1);
+const openLegalLink=()=>{const k=legalLink();if(k)openDlg(...LEGAL[k])};
+addEventListener('hashchange',openLegalLink);openLegalLink();
+dlg.addEventListener('close',()=>{if(legalLink())history.replaceState(null,'',location.pathname+location.search)});
 
 // ---------- newsroom: edit news.json to add a story (newest first) ----------
 const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'});

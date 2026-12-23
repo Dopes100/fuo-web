@@ -33,8 +33,7 @@ Base address: `http://localhost:8080` in development. Every endpoint is versione
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/v1/me` | My account, roles and rider preferences; `email_verified` says whether my email is confirmed |
-| `POST` | `/v1/me/email/code` | Send a 6-digit code to my email to confirm it (also sent when the email changes). Only a confirmed email can be used for email sign-in. `{ alreadyConfirmed: true }` if it is confirmed already |
-| `POST` | `/v1/me/email/verify` | Confirm my email with `{ code }` |
+| `POST` | `/v1/me/email/verification` | Send the "Verify your email" email again (also sent when the email changes). The button in it verifies the address. Only a verified email can be used for email sign-in. `{ sentTo: "email", expiresInS: 1800 }`, or `{ alreadyVerified: true }`. `429` after 5 in an hour. See [EMAIL_VERIFICATION.md](EMAIL_VERIFICATION.md) |
 | `PATCH` | `/v1/me` | Update my name, language, gender and ride preferences. Also `chatLang` (the language chat is translated into for me: any code from `/v1/languages`, e.g. `sn` Shona, `zh` Chinese; `null` = same as the app language) and `access` (`{ blind, guideDog, hearing }`: what my driver is told before pickup), and `favouritesFirst` (`true`/`false`: offer my trips to my favourite drivers first; on by default) |
 | `GET` | `/v1/languages` | The 40 chat languages, and `translation: true/false` (whether a translation service is connected) |
 | `GET` | `/v1/me/contacts` | Trusted contacts (get an SMS when I press SOS) |
@@ -390,6 +389,8 @@ Some actions need a **step-up code** (SMS to the staff member's phone): get one 
 | `GET /health` | Database, Redis and the provider in use for each service (no sign-in) |
 | `GET /metrics` | Prometheus metrics. Off unless `METRICS_TOKEN` is set; send `Authorization: Bearer <token>` |
 | `GET /brand/fuo-logo.png` | The FUO logo as a PNG, used in emails (email apps do not show SVG). No sign-in, cached for a day |
+| `GET /verify-email?token=…` | The page behind the button in the verification email. Opening it changes nothing; the button on it (`POST`, same address) verifies. `410` when the link no longer works. No sign-in |
+| `GET /email/{file}` | The pictures in FUO's emails. No sign-in, cached for a week |
 | `PUT/GET /v1/uploads/local/*` | Development file storage behind the signed links (not present when `STORAGE_PROVIDER=s3`) |
 | `GET /v1/ws` | WebSocket for live events |
 
@@ -421,8 +422,7 @@ The reviewers' check-up found 90 problems; all are fixed and each has an automat
 
 | Method | Path | What it does |
 |---|---|---|
-| `POST` | `/v1/me/email/code` | Send a code to confirm my email (see *Me*) |
-| `POST` | `/v1/me/email/verify` | Confirm my email with the code |
+| `POST` | `/v1/me/email/verification` | Send the email that verifies my address (see *Me*). On 23 December 2026 it replaced `/v1/me/email/code` and `/v1/me/email/verify`: a button instead of a code |
 | `POST` | `/v1/track/{token}/call` | From a tracking link: FUO calls the phone the link was sent to and connects it to the driver. Numbers stay hidden *(no sign-in)* |
 
 **New error codes**

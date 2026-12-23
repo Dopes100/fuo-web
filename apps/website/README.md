@@ -53,6 +53,9 @@ Setup:
   - keep the draw records for at least three years: the rules, the entries, how and when the winners were drawn, who won and proof that the prizes were delivered.
 - **Running the draw:** download the sign-ups (`GET /v1/admin/prelaunch/export.csv`). Keep riders and drivers with a +27 or +263 number whose `createdAt` is before the closing time. The database keeps one sign-up per role and phone number, so each person has one entry per draw. With the independent person present, draw one rider and one driver at random; if the same person comes up in both, draw again for the second prize. Contact the winners on the number they gave. They have 7 days to reply and show an ID or passport that proves they are 18 or older; if they don't, draw again. Announce winners by first name and surname initial only.
 
+## Privacy and Terms links
+`https://www.myfuo.com/#privacy` and `/#terms` open the Privacy and Terms pop-ups. FUO's emails link to them, so keep both addresses working.
+
 ## Add news
 Add an entry to `news.json` (`id`, `date` as YYYY-MM-DD, `tag`, `title`, `summary`, `body` as a list of paragraphs). Newest shows first.
 

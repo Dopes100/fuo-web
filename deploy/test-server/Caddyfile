@@ -1,10 +1,14 @@
-# FUO private test server: one HTTPS address for the API and the staff console.
-# FUO_DOMAIN comes from .env (written by install.sh).
+# FUO API on its own HTTPS host; Caddy obtains and renews its certificate.
 {$FUO_DOMAIN} {
 	encode zstd gzip
+	handle {
+		reverse_proxy api:8080
+	}
+}
 
-	# Staff console at /console/. Its settings file comes from install.sh, so the console
-	# talks to the API on this same address.
+	# Optional staff console host. When unset, use https://api.fuo.co.za/console/.
+{$CONSOLE_DOMAIN:{$FUO_DOMAIN}} {
+	encode zstd gzip
 	redir /console /console/ 308
 	handle /console/config.js {
 		header Cache-Control no-store
@@ -18,8 +22,7 @@
 		file_server
 	}
 
-	# Everything else is the FUO API, including the live trip connection (/v1/ws).
 	handle {
-		reverse_proxy api:8080
+		redir * https://{$FUO_DOMAIN}{uri} 308
 	}
 }

@@ -1,14 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import { api, clearTokens, loadTokens, saveTokens, setSignedOutHandler, store } from './api';
-import { connect, disconnect } from './realtime';
+import { connect, disconnect, subscribe } from './realtime';
 import { registerForPush } from './push';
 import { cacheContacts } from './sos';
 import { stopBackgroundLocation } from './bglocation';
 
 export interface Me { id: string; phone: string; full_name: string; gender: string; locale: string; id_verified: boolean; gender_verified: boolean; roles: string[]; wait_until_inside: boolean; women_only_pref: boolean;
   chat_lang?: string | null; access_needs?: { blind?: boolean; guideDog?: boolean; hearing?: boolean }; email?: string | null; photoUrl?: string | null;
-  /** Only a confirmed email can be used to sign in (POST /v1/me/email/code, then /v1/me/email/verify). */
+  /** Only a verified email can be used to sign in. The button in the email from POST /v1/me/email/verification verifies it. */
   email_verified?: boolean;
   /** Decided by the server (GET /v1/me); the app only shows it. */
   accountState?: AccountState; canBook?: boolean;
@@ -61,6 +62,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     });
     loadTokens().then((has) => (has ? reload() : undefined)).finally(() => setReady(true));
   }, [reload]);
+
+  useEffect(() => {
+    // The email is verified outside the app, with the button in the email. Until it is, look again when the person comes back
+    // to the app and when the server says so, so every screen shows it straight away.
+    const look = () => {
+      const m = meRef.current;
+      if (m?.email && m.email_verified === false) api<Me>('GET', '/v1/me').then((u) => { if (meRef.current?.id === u.id) setMe(u); }).catch(() => {});
+    };
+    const back = AppState.addEventListener('change', (s) => { if (s === 'active') look(); });
+    const live = subscribe((ev) => { if (ev?.type === 'email_verified' || ev?.type === 'reconnected') look(); });
+    return () => { back.remove(); live(); };
+  }, []);
 
   return <Ctx.Provider value={{ ready, me, mode, setMode, signIn, signOut, reload }}>{children}</Ctx.Provider>;
 }

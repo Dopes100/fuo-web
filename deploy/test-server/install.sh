@@ -96,10 +96,11 @@ first_run() {
 # FUO test server settings, written by install.sh on $(date -u +%F). Private: it holds keys and passwords.
 # TEST MODE: sign-in codes show on screen, cards are test cards, ID checks are simulated. Not for real riders.
 FUO_DOMAIN=$domain
+CONSOLE_DOMAIN=$domain
 NODE_ENV=development
 PORT=8080
 PUBLIC_URL=https://$domain
-CORS_ORIGINS=https://$domain
+CORS_ORIGINS=https://$domain,https://fuo.co.za,https://www.fuo.co.za
 # The API sits behind Caddy on Docker's private network.
 TRUST_PROXY=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 

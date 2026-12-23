@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** An https address, or empty. */
+const HttpsUrl = z.string().regex(/^https:\/\/[^\s"'<>]+$/, 'must be an https:// address').optional();
+
 /** All configuration comes from environment variables (see .env.example). */
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -48,9 +51,17 @@ const Env = z.object({
   ADYEN_HMAC_KEY: z.string().optional(),           // hex key for webhook signatures
   PAYSTACK_SECRET_KEY: z.string().optional(),
   MOCK_WEBHOOK_SECRET: z.string().default('dev-only-mock-webhook-secret'),
+
+  // Emails (verification, sign-in codes, receipts): outbox (kept in the database, not sent) | postmark
   EMAIL_PROVIDER: z.enum(['outbox', 'postmark']).default('outbox'),
   POSTMARK_TOKEN: z.string().optional(),
-  EMAIL_FROM: z.string().default('FUO Receipts <receipts@fuo.co.za>'),
+  /** Who the emails come from. The domain must be verified with the email service. */
+  EMAIL_FROM: z.string().default('FUO <no-reply@myfuo.com>'),
+  // FUO's official social pages. An icon shows at the bottom of an email only when its address is set.
+  SOCIAL_INSTAGRAM_URL: HttpsUrl,
+  SOCIAL_FACEBOOK_URL: HttpsUrl,
+  SOCIAL_TIKTOK_URL: HttpsUrl,
+  SOCIAL_X_URL: HttpsUrl,
 
   ROUTING_PROVIDER: z.enum(['straight', 'osrm', 'google']).default('straight'),
   OSRM_URL: z.string().default('https://router.project-osrm.org'),
@@ -74,8 +85,8 @@ const Env = z.object({
   LOCATION_STALE_S: z.coerce.number().default(60),
   TIMEZONE: z.string().default('Africa/Johannesburg'),
 
-  /** Address phones use to reach this API (used in signed upload links when STORAGE_PROVIDER=local). */
-  PUBLIC_URL: z.string().default('http://localhost:8080'),
+  /** Address people use to reach this API: the button and pictures in emails, tracking links, and signed upload links when STORAGE_PROVIDER=local. */
+  PUBLIC_URL: z.string().default('http://localhost:8080').transform((v) => v.replace(/\/+$/, '')),
   /** 32-byte key (base64) that encrypts ID numbers and bank account numbers at rest. */
   DATA_ENCRYPTION_KEY: z.string().default('ZGV2LW9ubHktZGF0YS1rZXktY2hhbmdlLW1lLTMyYiE='),
 
@@ -128,9 +139,10 @@ export function loadConfig(overrides: Partial<Record<keyof Config, unknown>> = {
     if (cfg.SMS_PROVIDER === 'console') throw new Error('SMS_PROVIDER=console is not allowed in production (codes would be written to logs). Use clickatell or twilio.');
     if (cfg.DATA_ENCRYPTION_KEY.startsWith('ZGV2LW9ubHkt')) throw new Error('Set DATA_ENCRYPTION_KEY to a new random 32-byte key in production');
     if (cfg.KYC_PROVIDER === 'mock') throw new Error('KYC_PROVIDER=mock is not allowed in production (identities would not be checked). Use smileid.');
+    if (cfg.EMAIL_PROVIDER !== 'outbox' && !cfg.PUBLIC_URL.startsWith('https://')) throw new Error('Set PUBLIC_URL to the https:// address of this server: the button and the pictures in emails use it.');
     if (cfg.STORAGE_PROVIDER === 'local') console.warn('WARNING: STORAGE_PROVIDER=local keeps files on this server only; use s3 when running more than one server.');
     if (cfg.TRUST_PROXY === false) console.warn('WARNING: TRUST_PROXY is off. Behind a load balancer every client looks like the balancer to the per-address limits: set TRUST_PROXY to its addresses.');
-    for (const [k, v] of [['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
+    for (const [k, v] of [['EMAIL_PROVIDER', 'outbox'], ['PUSH_PROVIDER', 'console'], ['CALL_PROVIDER', 'console'], ['FLIGHT_PROVIDER', 'mock']] as const)
       if (cfg[k] === v) console.warn(`WARNING: ${k}=${v} is a test-mode provider.`);
     if (cfg.ROUTING_PROVIDER === 'straight') console.warn('WARNING: ROUTING_PROVIDER=straight estimates distance; use osrm or google before charging real riders.');
   }

@@ -8,6 +8,7 @@ import { encrypt, decrypt } from '../../lib/crypto.js';
 import { signOutDevices } from '../../lib/sessions.js';
 import { audit } from '../../lib/audit.js';
 import { notify } from '../../lib/notify.js';
+import { queueEmail } from '../email/outbox.js';
 import { SignJWT, jwtVerify } from 'jose';
 import type { IdProvider } from '../../providers/identity.js';
 
@@ -37,7 +38,7 @@ export async function requestOtp(ctx: Ctx, phone: string, ip: string) {
  * Sign-in code by email, for people who already have an account with that email. The code signs in to that account
  * (the challenge carries the account's phone). The answer is the same whether or not the email is known, so nobody
  * can use this to find out who has a FUO account: for an unknown email the challenge can never be passed.
- * Only a confirmed address signs in (confirmed with the code sent to it, or by Apple/Google): an address typed into
+ * Only a verified address signs in (verified with the link sent to it, or by Apple/Google): an address typed into
  * a profile is not proof that the account owns it.
  */
 export async function requestEmailOtp(ctx: Ctx, email: string, ip: string) {
@@ -50,8 +51,8 @@ export async function requestEmailOtp(ctx: Ctx, email: string, ip: string) {
     `INSERT INTO otp_challenges (phone, purpose, code_hash, expires_at, ip) VALUES ($1,'login',$2, now() + $3 * interval '1 second', $4) RETURNING id`,
     [u?.phone ?? '', u ? hmac(ctx.cfg.OTP_PEPPER, `${u.phone}:${code}`) : randomToken(32), OTP_TTL_S, ip]);
   if (u) {
-    await ctx.db.query(`INSERT INTO email_outbox (user_id, to_email, subject, html) VALUES ($1,$2,$3,$4)`, [u.id, e, `Your FUO code: ${code}`,
-      `<p>Your FUO sign-in code is <b style="font-size:20px;letter-spacing:3px">${code}</b>.</p><p>It expires in 5 minutes. FUO will never ask you for this code.</p>`]);
+    await queueEmail(ctx.db, { userId: u.id, to: e, subject: `Your FUO code: ${code}`, validForS: OTP_TTL_S,
+      html: `<p>Your FUO sign-in code is <b style="font-size:20px;letter-spacing:3px">${code}</b>.</p><p>It expires in 5 minutes. FUO will never ask you for this code.</p>` });
   }
   return { challengeId: ch!.id, expiresInS: OTP_TTL_S, sentTo: 'email' as const, ...(ctx.cfg.OTP_DEV_ECHO && u ? { devCode: code } : {}) };
 }
