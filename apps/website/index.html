@@ -728,6 +728,11 @@ const LEGAL={
   <li>FUO may pause or cancel a reward if it finds fraud, rider-driver collusion or more than one account per person.</li></ol>
   <p>Pre-registering on this website means we message you as soon as the app opens. Places go to the first 1,000 riders who verify their ID in the app, and the rules shown in the app when you join are the ones that apply.</p>`]};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){e.preventDefault();const [t,h]=LEGAL[b.dataset.d];openDlg(t,h)}});
+// The Privacy Policy and Terms links in FUO's emails open here: https://www.myfuo.com/#privacy and /#terms
+const legalLink=()=>['#privacy','#terms'].includes(location.hash)&&location.hash.slice(1);
+const openLegalLink=()=>{const k=legalLink();if(k)openDlg(...LEGAL[k])};
+addEventListener('hashchange',openLegalLink);openLegalLink();
+dlg.addEventListener('close',()=>{if(legalLink())history.replaceState(null,'',location.pathname+location.search)});
 
 // ---------- newsroom: edit news.json to add a story (newest first) ----------
 const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'});

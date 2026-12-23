@@ -11,7 +11,8 @@ import { evaluate, myReferral } from '../payments/promos.js';
 import { LANGUAGES } from '../../providers/ai.js';
 import { requireUpload, removeStored } from '../uploads/service.js';
 import { audit } from '../../lib/audit.js';
-import { accountView, setEmail, sendEmailCode } from '../identity/profile.js';
+import { accountView, setEmail } from '../identity/profile.js';
+import { sendVerificationEmail } from '../email/verify.js';
 
 /** What a rider can tell the driver before pickup. */
 export const AccessNeeds = z.object({
@@ -78,9 +79,9 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     await ctx.db.query(`UPDATE users SET full_name = coalesce($2, full_name), locale = coalesce($3, locale), gender = coalesce($4, gender) WHERE id = $1`,
       [user.id, b.fullName ?? null, b.locale ?? null, b.gender ?? null]);
-    // A new email is not a way to sign in until the code sent to it is entered (POST /v1/me/email/verify).
+    // A new email is not a way to sign in until the button in the email sent to it is used.
     const email = b.email;
-    if (email && await tx(ctx.db, (c) => setEmail(c, user.id, email))) await sendEmailCode(ctx, user.id);
+    if (email && await tx(ctx.db, (c) => setEmail(c, user.id, email))) await sendVerificationEmail(ctx, user.id);
     if (b.chatLang !== undefined) await ctx.db.query('UPDATE users SET chat_lang = $2 WHERE id = $1', [user.id, b.chatLang]);
     if (b.access) {
       // Only the needs that are switched on are kept.

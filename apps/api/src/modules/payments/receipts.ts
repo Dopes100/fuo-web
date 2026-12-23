@@ -13,6 +13,7 @@ import { rands } from '../../lib/money.js';
 import { getSetting } from '../../lib/settings.js';
 import { audit } from '../../lib/audit.js';
 import { drawLogo } from '../../lib/brand.js';
+import { queueEmail } from '../email/outbox.js';
 
 const KIND_TITLE: Record<string, string> = { trip: 'Trip receipt', additional_payment: 'Payment confirmation', refund: 'Refund confirmation', cancellation_fee: 'Cancellation fee receipt' };
 const STATUS_TEXT: Record<string, string> = { succeeded: 'Paid', partially_paid: 'Part paid', refund_pending: 'Refund pending', refunded: 'Fully refunded', partially_refunded: 'Partially refunded', disputed: 'Disputed', chargeback: 'Chargeback', pending: 'Pending', failed: 'Failed' };
@@ -169,25 +170,8 @@ export async function emailReceipt(ctx: Ctx, user: AuthUser, number: string) {
   if (!u?.email) throw badRequest('no_email', 'Add an email address to your profile first');
   const n = Number((await one(ctx.db, `SELECT count(*) n FROM email_outbox WHERE user_id = $1 AND created_at > now() - interval '1 hour'`, [user.id]))!.n);
   if (n >= 10) throw tooMany('You can email up to 10 receipts an hour');
-  const row = await one(ctx.db, `INSERT INTO email_outbox (user_id, to_email, subject, html) VALUES ($1,$2,$3,$4) RETURNING id`,
-    [user.id, u.email, `${r.data.title} ${r.data.number}`, receiptHtml(r.data, ctx.cfg.PUBLIC_URL)]);
+  const outboxId = await queueEmail(ctx.db, { userId: user.id, to: u.email, subject: `${r.data.title} ${r.data.number}`, html: receiptHtml(r.data, ctx.cfg.PUBLIC_URL) });
   await ctx.db.query('UPDATE receipts SET emailed_at = now() WHERE id = $1', [r.id]);
   await audit(ctx.db, user, 'receipt.emailed', 'receipt', r.id, {});
-  return { queued: true, to: u.email.replace(/^(.).*(@.*)$/, '$1•••$2'), outboxId: row!.id };
-}
-
-/** Email worker: postmark sends; 'outbox' leaves mail queued (development: read it in email_outbox). */
-export async function sendEmails(ctx: Ctx) {
-  if (ctx.cfg.EMAIL_PROVIDER !== 'postmark' || !ctx.cfg.POSTMARK_TOKEN) return 0;
-  const rows = await many(ctx.db, `SELECT * FROM email_outbox WHERE status = 'queued' ORDER BY created_at LIMIT 20`);
-  for (const m of rows) {
-    try {
-      const res = await fetch('https://api.postmarkapp.com/email', { method: 'POST', headers: { 'X-Postmark-Server-Token': ctx.cfg.POSTMARK_TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ From: ctx.cfg.EMAIL_FROM, To: m.to_email, Subject: m.subject, HtmlBody: m.html, MessageStream: 'outbound' }) });
-      const j: any = await res.json();
-      await ctx.db.query(`UPDATE email_outbox SET status = $2, provider_ref = $3, error = $4, sent_at = CASE WHEN $2 = 'sent' THEN now() END WHERE id = $1`,
-        [m.id, res.ok ? 'sent' : 'failed', j?.MessageID ?? null, res.ok ? null : j?.Message ?? `HTTP ${res.status}`]);
-    } catch (e) { await ctx.db.query(`UPDATE email_outbox SET status = 'failed', error = $2 WHERE id = $1`, [m.id, (e as Error).message]); }
-  }
-  return rows.length;
+  return { queued: true, to: u.email.replace(/^(.).*(@.*)$/, '$1•••$2'), outboxId };
 }

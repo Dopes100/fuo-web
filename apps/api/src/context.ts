@@ -3,6 +3,7 @@ import type { Config } from './config.js';
 import type { Db } from './db/pool.js';
 import type { PaymentGateway } from './providers/payments.js';
 import type { SmsSender } from './providers/sms.js';
+import type { EmailSender } from './providers/email.js';
 import type { Router } from './providers/routing.js';
 import type { Storage } from './providers/storage.js';
 import type { PushSender, WhatsAppSender, CallBridge } from './providers/messaging.js';
@@ -19,6 +20,8 @@ export interface Ctx {
   publish: (channel: string, event: Record<string, unknown>) => Promise<void>;
   gateway: PaymentGateway;
   sms: SmsSender;
+  /** null: emails are kept in email_outbox and not sent. */
+  email: EmailSender | null;
   router: Router;
   storage: Storage;
   push: PushSender;

@@ -20,6 +20,7 @@ import { signOutDevices } from '../../lib/sessions.js';
 import type { Q } from '../../db/pool.js';
 import { allow } from '../auth/service.js';
 import { accountState, loadAccount, riderGate, womenEligibility } from './state.js';
+import { sendVerificationEmail } from '../email/verify.js';
 
 export type ProfileGender = 'female' | 'male' | 'non_binary' | 'self_describe' | 'undisclosed';
 export interface ProfileInput {
@@ -71,17 +72,17 @@ export async function saveProfile(ctx: Ctx, user: AuthUser, p: ProfileInput) {
     await audit(c, user, u.profile_completed_at ? 'profile.updated' : 'profile.completed', 'user', user.id, { country: p.country.toUpperCase() });
     return accountView(ctx, c, user.id);
   });
-  if (emailChanged) await sendEmailCode(ctx, user.id);
+  if (emailChanged) await sendVerificationEmail(ctx, user.id);
   return view;
 }
 
-// ---------- Email address: a way to sign in only once confirmed ----------
-const EMAIL_CODE_S = 1800;
+// ---------- Email address: a way to sign in only once verified ----------
 
 /**
  * Puts an email address on the account. An address another account has confirmed is refused (accounts are never
  * merged by email). An address nobody has confirmed belongs to no one yet: it moves to this account, so a person cannot
- * be locked out of their own address. A new address is unconfirmed until the code sent to it is entered.
+ * be locked out of their own address. A new address is unconfirmed until the button in the email sent to it is used
+ * (modules/email/verify.ts).
  * Returns true when the address changed.
  */
 export async function setEmail(q: Q, userId: string, email: string) {
@@ -96,40 +97,11 @@ export async function setEmail(q: Q, userId: string, email: string) {
   return true;
 }
 
-/** Sends a 6-digit code to the account's unconfirmed email address. */
-export async function sendEmailCode(ctx: Ctx, userId: string) {
-  const u = await one(ctx.db, 'SELECT email, email_verified_at FROM users WHERE id = $1', [userId]);
-  if (!u?.email) throw badRequest('no_email', 'Add an email address to your profile first');
-  if (u.email_verified_at) return { sentTo: 'email' as const, alreadyConfirmed: true };
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  const k = `email:code:${userId}`;
-  await ctx.redis.multi().set(k, JSON.stringify({ email: u.email, h: hmac(ctx.cfg.OTP_PEPPER, `${userId}:${u.email}:${code}`) }), 'EX', EMAIL_CODE_S)
-    .del(`${k}:tries`).exec();
-  await ctx.db.query('INSERT INTO email_outbox (user_id, to_email, subject, html) VALUES ($1,$2,$3,$4)', [userId, u.email, `Confirm your email for FUO: ${code}`,
-    `<p>Your code to confirm this email for your FUO account is <b style="font-size:20px;letter-spacing:3px">${code}</b>.</p><p>It expires in 30 minutes. If you did not add this email to a FUO account, you can ignore this message.</p>`]);
-  return { sentTo: 'email' as const, expiresInS: EMAIL_CODE_S, ...(ctx.cfg.OTP_DEV_ECHO ? { devCode: code } : {}) };
-}
-
-export async function requestEmailCode(ctx: Ctx, user: AuthUser) {
-  if (!(await allow(ctx, `emailcode:${user.id}`, 3, 600))) throw tooMany('Too many codes requested. Wait 10 minutes.');
-  return sendEmailCode(ctx, user.id);
-}
-
-export async function confirmEmail(ctx: Ctx, user: AuthUser, code: string) {
-  const k = `email:code:${user.id}`;
-  const raw = await ctx.redis.get(k);
-  if (!raw) throw badRequest('code_expired', 'That code has expired. Ask for a new one.');
-  const c = JSON.parse(raw) as { email: string; h: string };
-  // Tries are counted in one Redis step, so codes sent together cannot get more than 5 checks.
-  const tries = await ctx.redis.incr(`${k}:tries`);
-  if (tries === 1) await ctx.redis.expire(`${k}:tries`, EMAIL_CODE_S);
-  if (tries > 5) { await ctx.redis.del(k); throw tooMany('Too many wrong codes. Ask for a new one.'); }
-  if (!safeEqualHex(c.h, hmac(ctx.cfg.OTP_PEPPER, `${user.id}:${c.email}:${code}`))) throw badRequest('wrong_code', 'That code is not right.');
-  await ctx.redis.del(k, `${k}:tries`);
-  const r = await ctx.db.query('UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 AND email = $2', [user.id, c.email]);
-  if (!r.rowCount) throw badRequest('email_changed', 'The email on your account changed after the code was sent. Ask for a new code.');
-  await audit(ctx.db, user, 'account.email_confirmed', 'user', user.id);
-  return { email: c.email, confirmed: true };
+/** "Send the email again" in the app. */
+export async function requestVerificationEmail(ctx: Ctx, user: AuthUser) {
+  const sent = await sendVerificationEmail(ctx, user.id);
+  if (!sent) throw tooMany('We have sent several emails already. Check your spam folder, or try again in an hour.');
+  return sent;
 }
 
 /** What GET /v1/me adds: the profile fields, the account state and the FUO Women answer. */

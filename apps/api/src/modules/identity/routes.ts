@@ -48,12 +48,9 @@ export function identityRoutes(app: FastifyInstance, ctx: Ctx) {
     body: z.object({ challengeId: z.string().uuid(), code: z.string().regex(/^\d{6}$/) }) },
   ({ user, body }) => pf.confirmPhoneChange(ctx, user, body.challengeId, body.code));
 
-  route(app, ctx, { method: 'POST', url: '/v1/me/email/code', tags: ['Me'], summary: 'Send a code to confirm my email (also sent when the email changes). Only a confirmed email can sign in',
-    rateLimit: { max: 5, timeWindow: '1 hour' } },
-  ({ user }) => pf.requestEmailCode(ctx, user));
-  route(app, ctx, { method: 'POST', url: '/v1/me/email/verify', tags: ['Me'], summary: 'Confirm my email with the code sent to it',
-    body: z.object({ code: z.string().regex(/^\d{6}$/) }), rateLimit: { max: 10, timeWindow: '15 minutes' } },
-  ({ user, body }) => pf.confirmEmail(ctx, user, body.code));
+  route(app, ctx, { method: 'POST', url: '/v1/me/email/verification', tags: ['Me'],
+    summary: 'Send the "Verify your email" email again (also sent when the email changes). The button in it verifies; only a verified email can sign in' },
+  ({ user }) => pf.requestVerificationEmail(ctx, user));
 
   route(app, ctx, { method: 'POST', url: '/v1/me/devices', tags: ['Me'], summary: 'Register this phone for push notifications',
     body: z.object({ platform: z.enum(['android', 'ios', 'web']), pushToken: z.string().max(300).nullish(), label: z.string().max(80).optional() }) },

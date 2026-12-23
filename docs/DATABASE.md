@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16 with PostGIS 3.4. 114 tables in 40 migrations (counted on 20 December 2026). Every table has a primary key; most have `created_at`, and the tables that change have `updated_at`.
+PostgreSQL 16 with PostGIS 3.4. 114 tables in 41 migrations (counted on 23 December 2026). Every table has a primary key; most have `created_at`, and the tables that change have `updated_at`.
 
 ## How changes are made
 
@@ -31,6 +31,7 @@ PostgreSQL 16 with PostGIS 3.4. 114 tables in 40 migrations (counted on 20 Decem
 | 038 lost-item payments | `payment_intents.purpose` may be `lost_item`: the lost-item delivery fee is written down as its own payment before the card is charged, so a double tap or a retry charges it once |
 | 039 favourite drivers | `favourite_drivers` (rider, driver, the trip it was saved from, when): up to 20 per rider, only drivers of the rider's own trips that started. `rider_profiles.favourites_first` (default on): the rider's switch. `trip_offers.favourite`: this offer went to a favourite first. Deleting either account removes the row |
 | 040 Founding Riders Rewards | `promo_campaigns` (settings, status draft / active / paused, and the counters `participants` and `allocated_cents`: database rules refuse more riders than `max_participants` or more money than `budget_cents`, and only one campaign can be active). `promo_rewards` (one per rider per campaign and one per verified person, by a keyed hash of the ID number; the credit sits in one of six amounts: locked, available, reserved for a ride, redeemed, expired, forfeited, and a database rule makes them always add up to the reward; qualifying and required rides, joining date, deadline, unlock and expiry dates, on hold). `promo_reward_transactions` (append-only: every movement of credit with the balances after it, each with a unique key so it happens once). `promo_trip_checks` (one row per reward and trip: counted, excluded with the reason, or reversed). `promo_flags` (suspicious activity for staff). `trips.use_reward`, `reward_id`, `reward_reserved_cents`, `reward_cents`. Seeds the launch campaign as a **draft** |
+| 041 verification email | `email_outbox` gains `text_body` (the plain-text version), `attempts`, `retry_at` (after a failed try) and `send_before` (too late to send after this). No new tables: the verification links live in Redis, as a hash, for 30 minutes |
 
 Some tables exist so the data model is complete but are not used by any endpoint yet: `family_members`, `camera_installs`, `dress_code_acks`, `recordings`, `vouchers` and `voucher_redemptions`, and `fare_splits` charging. See [STATUS.md](STATUS.md).
 

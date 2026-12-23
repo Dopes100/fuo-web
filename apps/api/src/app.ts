@@ -38,6 +38,7 @@ import { websiteRoutes } from './modules/website/routes.js';
 import { getawayRoutes } from './modules/getaway/routes.js';
 import { favouriteRoutes } from './modules/favourites/routes.js';
 import { rewardRoutes } from './modules/rewards/routes.js';
+import { emailRoutes } from './modules/email/routes.js';
 import { metricsText } from './lib/metrics.js';
 import { LOGO_PNG } from './lib/brand.js';
 
@@ -94,6 +95,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
   vehicleLibraryRoutes(app, ctx);
   prelaunchRoutes(app, ctx);
   websiteRoutes(app, ctx);
+  emailRoutes(app, ctx);
 
   // Prometheus metrics. Off unless METRICS_TOKEN is set; scrape with "Authorization: Bearer <token>".
   app.get('/metrics', async (req, reply) => {
@@ -103,13 +105,13 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean | object } = {
     return metricsText(ctx);
   });
 
-  // The FUO logo for emails (email apps do not show SVG). Public, cached for a day.
-  app.get('/brand/fuo-logo.png', async (_req, reply) => reply.type('image/png').header('cache-control', 'public, max-age=86400').send(LOGO_PNG));
+  // The FUO logo for emails (email apps do not show SVG). Public, cached for a day, and allowed to show on webmail sites.
+  app.get('/brand/fuo-logo.png', async (_req, reply) => reply.type('image/png').headers({ 'cache-control': 'public, max-age=86400', 'cross-origin-resource-policy': 'cross-origin' }).send(LOGO_PNG));
 
   app.get('/health', async () => {
     const db = await ctx.db.query('SELECT 1').then(() => true).catch(() => false);
     const redis = await ctx.redis.ping().then((r) => r === 'PONG').catch(() => false);
-    return { ok: db && redis, db, redis, providers: { payments: ctx.gateway.name, sms: ctx.sms.name, routing: ctx.router.name, storage: ctx.storage.name, push: ctx.push.name, whatsapp: ctx.whatsapp?.name ?? 'none', calls: ctx.calls.name, flights: ctx.flights.name, kyc: ctx.kyc.name, payouts: ctx.payouts.name, ai: ctx.ai.name } };
+    return { ok: db && redis, db, redis, providers: { payments: ctx.gateway.name, sms: ctx.sms.name, email: ctx.email?.name ?? 'outbox', routing: ctx.router.name, storage: ctx.storage.name, push: ctx.push.name, whatsapp: ctx.whatsapp?.name ?? 'none', calls: ctx.calls.name, flights: ctx.flights.name, kyc: ctx.kyc.name, payouts: ctx.payouts.name, ai: ctx.ai.name } };
   });
 
   await app.register(swagger, { mode: 'static', specification: { document: openApiDoc() as any } });
